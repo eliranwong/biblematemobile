@@ -1,11 +1,16 @@
 <template>
   <div class="column full-height no-wrap">
     <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
-      <div class="text-subtitle2 q-px-xs">{{ store.t(toolTitles[tab.title] || tab.title) }}</div>
-      <q-input v-if="tab.title === 'Chronology'" v-model="filter" dense outlined class="col" style="max-width: 280px" :placeholder="store.t('Filter year, event, or reference')" @update:model-value="load" @keyup.enter="load" />
-      <q-btn v-if="tab.title === 'Chronology'" flat dense no-caps icon="content_copy" :label="store.t('Copy')" @click="copyChronology" />
-      <q-btn v-if="tab.title === 'Chronology'" flat dense no-caps icon="table_chart" label="XLSX" @click="exportChronology('xlsx')" />
-      <q-btn v-if="tab.title === 'Chronology'" flat dense no-caps icon="download" label="TXT" @click="exportChronology('txt')" />
+      <q-input v-if="tab.title === 'Chronology'" v-model="filter" dense outlined class="col" style="min-width: 110px; max-width: 280px" :placeholder="store.t('Filter year, event, or reference')" enterkeyhint="search" @update:model-value="load" @keydown.enter.prevent="load" />
+      <q-btn v-if="tab.title === 'Chronology'" flat dense round icon="content_copy" :title="store.t('Copy')" @click="copyChronology">
+        <q-tooltip>{{ store.t('Copy') }}</q-tooltip>
+      </q-btn>
+      <q-btn v-if="tab.title === 'Chronology'" flat dense round icon="table_chart" title="XLSX" @click="exportChronology('xlsx')">
+        <q-tooltip>XLSX</q-tooltip>
+      </q-btn>
+      <q-btn v-if="tab.title === 'Chronology'" flat dense round icon="download" title="TXT" @click="exportChronology('txt')">
+        <q-tooltip>TXT</q-tooltip>
+      </q-btn>
       <template v-if="tab.title === 'Timelines' && currentPeriod">
         <q-btn flat dense round icon="chevron_left" :disable="timelineIndex <= 0" @click="timelineIndex--" />
         <q-select
@@ -20,7 +25,9 @@
         />
         <q-btn flat dense round icon="chevron_right" :disable="timelineIndex >= timelinePeriods.length - 1" @click="timelineIndex++" />
         <q-toggle v-model="fitTimeline" dense :label="store.t('Fit width')" />
-        <q-btn flat dense no-caps icon="image" :label="store.t('Export image')" @click="exportTimeline" />
+        <q-btn flat dense round icon="image" :title="store.t('Export image')" @click="exportTimeline">
+          <q-tooltip>{{ store.t('Export image') }}</q-tooltip>
+        </q-btn>
       </template>
       <template v-if="tab.title === 'Books'">
         <q-select
@@ -31,7 +38,7 @@
           use-input
           input-debounce="0"
           class="bm-one-line"
-          style="min-width: 110px; flex: 1 1 120px"
+          style="min-width: 96px; max-width: 180px; flex: 1 1 100px"
           @filter="filterBookTitles"
           @popup-show="refreshBooks"
           @update:model-value="loadBookChapters()"
@@ -49,13 +56,13 @@
           outlined
           options-dense
           class="bm-one-line"
-          style="min-width: 110px; max-width: 320px"
+          style="min-width: 96px; max-width: 220px; flex: 1 1 100px"
           @filter="filterBookChapters"
           @popup-show="refreshBookChapters"
           @update:model-value="loadBookContent"
         />
         <q-btn flat dense round icon="chevron_right" :disable="bookChapterIndex < 0 || bookChapterIndex >= bookChapters.length - 1" @click="stepBook(1)" />
-        <q-input v-model="bookQuery" dense outlined style="min-width: 100px; flex: 1 1 110px" :placeholder="store.t('Search this book')" @keyup.enter="searchBook" />
+        <q-input v-model="bookQuery" dense outlined style="min-width: 100px; flex: 1 1 110px" :placeholder="store.t('Search this book')" enterkeyhint="search" @keydown.enter.prevent="searchBook" />
         <q-btn dense color="primary" icon="search" @click="searchBook" />
         <q-btn flat dense round icon="content_copy" :title="store.t('Copy')" @click="copyBook" />
       </template>
@@ -72,10 +79,9 @@
         options-dense
         :display-value="selectedAudio"
         class="bm-tight-field"
-        style="min-width: 96px"
+        style="width: 76px; min-width: 68px"
         @filter="filterAudio"
       />
-      <q-space />
       <template v-if="tab.title === 'Audio' || tab.title === 'Podcast'">
         <q-btn flat dense round icon="chevron_left" @click="stepPassage(-1)" />
         <q-select
@@ -89,7 +95,7 @@
           outlined
           options-dense
           class="bm-tight-field"
-          style="min-width: 130px"
+          style="width: 82px; min-width: 72px"
           @filter="filterMediaBooks"
           @update:model-value="goMediaBook"
         >
@@ -111,7 +117,7 @@
           outlined
           options-dense
           class="bm-tight-field"
-          style="min-width: 96px"
+          style="width: 68px; min-width: 60px"
           @filter="filterPodcastChapters"
           @update:model-value="goPodcastChapter"
         />
@@ -129,7 +135,7 @@
           outlined
           options-dense
           class="bm-tight-field"
-          style="min-width: 72px"
+          style="width: 58px; min-width: 52px"
           @filter="filterAudioChapters"
           @update:model-value="goAudioChapter"
         />
@@ -147,7 +153,7 @@
           outlined
           options-dense
           class="bm-tight-field"
-          style="min-width: 72px"
+          style="width: 58px; min-width: 52px"
           @filter="filterAudioVerses"
           @update:model-value="goAudioVerse"
         />
@@ -155,12 +161,18 @@
       </template>
       <template v-else-if="tab.title === 'Indexes' || tab.title === 'Summary'">
         <q-btn flat dense round icon="chevron_left" @click="stepStudy(-1)" />
-        <q-input v-model="passage" dense outlined style="min-width: 110px; flex: 1 1 120px" :placeholder="store.bookName(43, true) + ' 3:16'" @keyup.enter="jumpStudy" />
+        <q-input v-model="passage" dense outlined style="min-width: 110px; flex: 1 1 120px" :placeholder="store.bookName(43, true) + ' 3:16'" enterkeyhint="go" @keydown.enter.prevent="jumpStudy" />
         <q-btn dense color="primary" icon="search" @click="jumpStudy" />
         <q-btn flat dense round icon="chevron_right" @click="stepStudy(1)" />
-        <q-btn v-if="tab.title === 'Summary'" flat dense no-caps icon="content_copy" :label="store.t('Copy')" @click="copySummary" />
-        <q-btn v-if="tab.title === 'Summary'" flat dense no-caps icon="description" label="DOCX" @click="exportSummary('docx')" />
-        <q-btn v-if="tab.title === 'Summary'" flat dense no-caps icon="download" label="TXT" @click="exportSummary('txt')" />
+        <q-btn v-if="tab.title === 'Summary'" flat dense round icon="content_copy" :title="store.t('Copy')" @click="copySummary">
+          <q-tooltip>{{ store.t('Copy') }}</q-tooltip>
+        </q-btn>
+        <q-btn v-if="tab.title === 'Summary'" flat dense round icon="description" title="DOCX" @click="exportSummary('docx')">
+          <q-tooltip>DOCX</q-tooltip>
+        </q-btn>
+        <q-btn v-if="tab.title === 'Summary'" flat dense round icon="download" title="TXT" @click="exportSummary('txt')">
+          <q-tooltip>TXT</q-tooltip>
+        </q-btn>
       </template>
       <template v-else-if="tab.title === 'Analysis'">
         <q-select
@@ -183,8 +195,12 @@
           </template>
         </q-select>
         <q-btn flat dense no-caps icon="content_copy" :label="store.t('Copy')" @click="copyAnalysis" />
-        <q-btn flat dense no-caps icon="description" label="DOCX" @click="exportAnalysis('docx')" />
-        <q-btn flat dense no-caps icon="download" label="TXT" @click="exportAnalysis('txt')" />
+        <q-btn flat dense round icon="description" title="DOCX" @click="exportAnalysis('docx')">
+          <q-tooltip>DOCX</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round icon="download" title="TXT" @click="exportAnalysis('txt')">
+          <q-tooltip>TXT</q-tooltip>
+        </q-btn>
       </template>
     </div>
 
@@ -1500,7 +1516,7 @@ onUnmounted(() => {
 .bm-chron-ref {
   border: 0;
   background: transparent;
-  color: var(--q-primary);
+  color: var(--bm-ref-color);
   cursor: pointer;
   font: inherit;
   padding: 0;
@@ -1525,7 +1541,8 @@ onUnmounted(() => {
 }
 .bm-tight-field :deep(.q-field__input) {
   min-width: 1px !important;
-  width: auto;
+  width: 1px !important;
+  flex: 1 1 1px;
   align-self: center;
 }
 .bm-tight-field :deep(.q-select__selected-value) {

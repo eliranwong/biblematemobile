@@ -11,8 +11,9 @@
         dense
         outlined
         options-dense
+        :display-value="selectedComm"
         class="bm-one-line"
-        style="min-width: 86px; max-width: 145px; flex: 0 1 130px"
+        style="width: 96px; min-width: 84px"
         @filter="filterComm"
         @update:model-value="chooseModule"
       />
@@ -23,7 +24,8 @@
         class="col"
         style="min-width: 72px"
         :placeholder="store.t('Enter bible verse reference(s) here...')"
-        @keyup.enter="load"
+        enterkeyhint="search"
+        @keydown.enter.prevent="load"
         @keyup.up="restoreLast"
         @focus="passageFocused = true"
         @blur="passageFocused = false; suggestOpen = false"

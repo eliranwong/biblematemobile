@@ -1,7 +1,6 @@
 <template>
   <div class="column full-height no-wrap">
     <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
-      <div class="text-subtitle2">{{ store.t(tab.title === 'Promises' ? 'Promises' : 'Parallels') }}</div>
       <q-btn-toggle
         v-model="view"
         dense
@@ -12,15 +11,22 @@
           { label: store.t('Outline'), value: 'outline' },
         ]"
       />
-      <q-input v-model="query" dense outlined class="col" :placeholder="store.t(tab.title === 'Promises' ? 'Search for bible promises' : 'Search for parallel passages')" @keyup.enter="applyQuery" @keyup.up="restoreLast">
+      <q-input v-model="query" dense outlined class="col" style="min-width: 90px" :placeholder="store.t(tab.title === 'Promises' ? 'Search for bible promises' : 'Search for parallel passages')" enterkeyhint="search" @keydown.enter.prevent="applyQuery" @keyup.up="restoreLast">
         <template #append>
           <q-btn flat dense round size="sm" icon="history" :title="store.t('Restore last entry')" @click="restoreLast" />
         </template>
       </q-input>
-      <q-btn color="primary" dense icon="search" :loading="searching" @click="applyQuery" />
-      <q-btn flat dense round :icon="showEntries ? 'menu_open' : 'menu'" :title="store.t(showEntries ? 'Hide entries' : 'Show entries')" @click="showEntries = !showEntries" />
-      <q-btn flat dense no-caps icon="content_copy" :label="store.t('Copy')" :disable="!visible.length" @click="copyVisible" />
-      <q-btn flat dense no-caps icon="download" :label="store.t('Export')" :disable="!visible.length && !activeKey">
+      <q-btn color="primary" dense icon="search" :title="store.t('Search')" :loading="searching" @click="applyQuery">
+        <q-tooltip>{{ store.t('Search') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round :icon="showEntries ? 'menu_open' : 'menu'" :title="store.t(showEntries ? 'Hide entries' : 'Show entries')" @click="showEntries = !showEntries">
+        <q-tooltip>{{ store.t(showEntries ? 'Hide entries' : 'Show entries') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="content_copy" :title="store.t('Copy')" :disable="!visible.length" @click="copyVisible">
+        <q-tooltip>{{ store.t('Copy') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="download" :title="store.t('Export')" :disable="!visible.length && !activeKey">
+        <q-tooltip>{{ store.t('Export') }}</q-tooltip>
         <q-menu>
           <q-list dense>
             <q-item-label header>{{ store.t('Displayed verses') }}</q-item-label>

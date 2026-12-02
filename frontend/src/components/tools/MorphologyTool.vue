@@ -2,7 +2,7 @@
   <div class="column full-height no-wrap">
     <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
       <q-btn flat dense round icon="chevron_left" size="sm" @click="step(-1)" :title="store.t('Previous verse')" />
-      <q-input v-model="passage" dense outlined class="col" :placeholder="store.bookName(43, true) + ' 1:1'" @keyup.enter="jump" />
+      <q-input v-model="passage" dense outlined class="col" :placeholder="store.bookName(43, true) + ' 1:1'" enterkeyhint="go" @keydown.enter.prevent="jump" />
       <q-btn color="primary" dense icon="search" @click="jump" />
       <q-btn flat dense round icon="chevron_right" size="sm" @click="step(1)" :title="store.t('Next verse')" />
       <div class="text-caption text-grey">{{ words.length }} {{ store.t('words') }}</div>

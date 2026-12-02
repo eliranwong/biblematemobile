@@ -107,8 +107,8 @@
                         <q-item-section>{{ store.t('Close Others') }}</q-item-section>
                       </q-item>
                       <q-separator class="q-my-xs" />
-                      <q-item clickable v-close-popup @click="printArea('bible')">
-                        <q-item-section>{{ store.t('Print Bible Tab') }}</q-item-section>
+                      <q-item clickable v-close-popup @click="shareArea('bible')">
+                        <q-item-section>{{ store.t('Share Bible Tab') }}</q-item-section>
                       </q-item>
                     </q-list>
                   </q-menu>
@@ -192,8 +192,8 @@
                         <q-item-section>{{ store.t('Close Others') }}</q-item-section>
                       </q-item>
                       <q-separator class="q-my-xs" />
-                      <q-item clickable v-close-popup @click="printArea('tool')">
-                        <q-item-section>{{ store.t('Print Tool Tab') }}</q-item-section>
+                      <q-item clickable v-close-popup @click="shareArea('tool')">
+                        <q-item-section>{{ store.t('Share Tool Tab') }}</q-item-section>
                       </q-item>
                     </q-list>
                   </q-menu>
@@ -265,18 +265,18 @@
     <SettingsDialog />
     <ShortcutsDialog />
     <LibraryDialog />
-    <q-dialog v-model="printOptionsOpen">
+    <q-dialog v-model="shareOptionsOpen">
       <q-card style="min-width: 300px; max-width: 380px">
         <q-card-section class="row items-center q-pb-sm">
-          <q-icon name="print" color="primary" size="sm" class="q-mr-sm" />
-          <div class="text-h6">{{ store.t('Print') }}</div>
+          <q-icon name="share" color="primary" size="sm" class="q-mr-sm" />
+          <div class="text-h6">{{ store.t('Share') }}</div>
           <q-space />
           <q-btn flat dense round icon="close" v-close-popup />
         </q-card-section>
         <q-card-section class="q-pt-none column q-gutter-sm">
-          <q-btn outline no-caps color="primary" icon="menu_book" :label="store.t('Bible Area Only')" @click="choosePrint('bible')" />
-          <q-btn outline no-caps color="primary" icon="build" :label="store.t('Tool Area Only')" @click="choosePrint('tool')" />
-          <q-btn color="primary" no-caps icon="vertical_split" :label="store.t('Bible + Tool Areas')" @click="choosePrint('both')" />
+          <q-btn outline no-caps color="primary" icon="menu_book" :label="store.t('Bible Area Only')" @click="chooseShare('bible')" />
+          <q-btn outline no-caps color="primary" icon="build" :label="store.t('Tool Area Only')" @click="chooseShare('tool')" />
+          <q-btn color="primary" no-caps icon="vertical_split" :label="store.t('Bible + Tool Areas')" @click="chooseShare('both')" />
         </q-card-section>
       </q-card>
     </q-dialog>
@@ -350,7 +350,7 @@ import NamesTool from './components/tools/NamesTool.vue'
 import AiChatView from './components/ai/AiChatView.vue'
 import { isSearchTool, searchToolIds, studyToolIds, toolLabel, toolOptions } from './utils/toolMenu'
 import { groupedBibleOptions, verseComparisonBibles } from './utils/bibleOptions'
-import { type PrintScope, printActiveArea } from './utils/print'
+import { type PrintScope, shareActiveArea } from './utils/print'
 import {
   type ShortcutAction,
   isEditableTarget,
@@ -360,21 +360,21 @@ import {
 } from './utils/shortcuts'
 
 const mac = isMacPlatform()
-const printOptionsOpen = ref(false)
+const shareOptionsOpen = ref(false)
 function shortcutHint(labelKey: string, action: ShortcutAction) {
   return tooltipWithShortcut(store.t(labelKey), shortcutKeyFor(store.settings, action), mac)
 }
 
-function printArea(scope: PrintScope) {
-  printActiveArea(scope, {
+function shareArea(scope: PrintScope) {
+  void shareActiveArea(scope, {
     bible: store.activeTab1 ? store.tabCaption(store.activeTab1) : store.t('Bible'),
     tool: store.activeTab2 ? store.tabCaption(store.activeTab2) : store.t('Tools'),
   })
 }
 
-function choosePrint(scope: PrintScope) {
-  printOptionsOpen.value = false
-  window.setTimeout(() => printArea(scope), 60)
+function chooseShare(scope: PrintScope) {
+  shareOptionsOpen.value = false
+  window.setTimeout(() => shareArea(scope), 60)
 }
 
 const store = useAppStore()
@@ -722,9 +722,9 @@ function onNavKey(e: KeyboardEvent) {
     }
     if (key === keyFor('print')) {
       e.preventDefault()
-      if (layout.value === 1) printArea('bible')
-      else if (layout.value === 3) printArea('tool')
-      else printOptionsOpen.value = true
+      if (layout.value === 1) shareArea('bible')
+      else if (layout.value === 3) shareArea('tool')
+      else shareOptionsOpen.value = true
       return
     }
     if (key === keyFor('shortcuts')) {
@@ -786,6 +786,7 @@ onMounted(async () => {
     isPortrait.value = window.innerWidth < window.innerHeight
   })
   window.addEventListener('keydown', onNavKey, true)
+  window.addEventListener('bm-open-share', openShare)
   setupGlobalBibleEvents((b, c, v, bible, root) => {
     verseCtxMenu.value?.show(b, c, v, bible, root)
   })
@@ -837,6 +838,7 @@ onUnmounted(() => {
   offDeepLink?.()
   offLibrary?.()
   window.removeEventListener('keydown', onNavKey, true)
+  window.removeEventListener('bm-open-share', openShare)
 })
 </script>
 

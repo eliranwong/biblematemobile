@@ -845,8 +845,11 @@ body.body--dark .bm-xref-source {
 .bm-study-html table {
   width: 100% !important;
   max-width: 100% !important;
-  table-layout: auto;
+  table-layout: fixed;
   border-collapse: collapse;
+}
+.bm-study-html table.bm-index-table {
+  table-layout: auto;
 }
 .tooltip-content table {
   width: 100%;
@@ -860,7 +863,7 @@ body.body--dark .bm-xref-source {
 .tooltip-content th {
   width: auto !important;
   max-width: 100%;
-  white-space: normal;
+  white-space: normal !important;
   overflow-wrap: anywhere;
   word-break: break-word;
   padding: 0.35em 0.5em;

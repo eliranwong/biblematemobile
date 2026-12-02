@@ -8,7 +8,8 @@
         outlined
         :placeholder="store.t('Search for words or refs')"
         class="col bm-search-field"
-        @keyup.enter="runSearch"
+        enterkeyhint="search"
+        @keydown.enter.prevent="runSearch"
         @keyup.up="restoreLast"
         @focus="queryFocused = true"
         @blur="queryFocused = false; suggestOpen = false"
@@ -132,16 +133,39 @@
     </div>
 
     <div v-if="hasHits" class="row items-center q-px-sm q-py-xs q-gutter-xs">
+      <q-btn
+        v-if="chartBars.length"
+        flat
+        dense
+        no-caps
+        size="sm"
+        icon="bar_chart"
+        :color="showChart ? 'primary' : undefined"
+        :label="store.t(showChart ? 'Hide distribution' : 'Distribution Analysis')"
+        @click="showChart = !showChart"
+      />
       <span class="text-caption text-secondary">{{ store.t('OT') }} {{ otCount }} · {{ store.t('NT') }} {{ ntCount }} · {{ matchTotal }}</span>
       <span v-if="showLimitNotice" class="text-caption text-warning">
         {{ store.t('Showing first') }} {{ visible.length }} {{ store.t('of') }} {{ matchTotal }} {{ store.t('matches — click any book in Distribution Analysis to load that book') }}
       </span>
       <q-btn v-if="bookFilter" flat dense no-caps icon="filter_alt_off" :label="store.t('Reset Filter')" @click="clearChartFilter" />
-      <q-btn v-if="chartBars.length" flat dense round icon="image" :title="store.t('Export image')" @click="exportChart" />
+      <q-btn v-if="showChart && chartBars.length" flat dense round icon="image" :title="store.t('Export image')" @click="exportChart" />
+      <q-btn
+        v-if="morphBars.length"
+        flat
+        dense
+        no-caps
+        size="sm"
+        icon="analytics"
+        :color="showMorphChart ? 'primary' : undefined"
+        :label="`${store.t('Morphology Breakdown')} · ${morphTotal}`"
+        @click="showMorphChart = !showMorphChart"
+      />
+      <q-btn v-if="showMorphChart && morphBars.length" flat dense round size="sm" icon="image" :title="store.t('Export image')" @click="exportMorphChart" />
       <q-toggle v-if="canDiff" v-model="diffMode" dense :label="store.t('Highlight Differences')" />
     </div>
 
-    <div v-if="hasHits && chartBars.length" class="q-px-md q-pb-sm" style="max-height: 220px; overflow: auto">
+    <div v-if="hasHits && showChart && chartBars.length" class="q-px-md q-pb-sm" style="max-height: 220px; overflow: auto">
       <div
         v-for="bar in chartBars"
         :key="bar.key"
@@ -156,18 +180,14 @@
       </div>
     </div>
 
-    <div v-if="morphBars.length" class="q-px-md q-pb-sm" style="max-height: 220px; overflow: auto">
-      <div class="row items-center q-mb-xs">
-        <div class="text-caption text-secondary">{{ store.t('Morphology Breakdown') }} · {{ morphTotal }}</div>
-        <q-btn flat dense round size="sm" icon="image" :title="store.t('Export image')" @click="exportMorphChart" />
-      </div>
+    <div v-if="showMorphChart && morphBars.length" class="q-px-md q-pb-sm" style="max-height: 220px; overflow: auto">
       <div
         v-for="bar in morphBars"
         :key="bar.morphology"
         class="row items-center no-wrap q-mb-xs cursor-pointer"
         @click="applyMorph(bar.morphology)"
       >
-        <div class="text-caption ellipsis q-pr-sm" style="width: 280px" :title="bar.morphology">{{ bar.morphology }}</div>
+        <div class="text-caption ellipsis q-pr-sm" style="width: min(55%, 280px)" :title="bar.morphology">{{ bar.morphology }}</div>
         <div class="col bm-xref-track">
           <div class="bm-xref-fill" :style="{ width: bar.pct + '%', background: '#f97316' }" />
         </div>
@@ -272,6 +292,8 @@ interface VerseHit {
 const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()
 const $q = useQuasar()
+const showChart = ref($q.screen.width >= 768)
+const showMorphChart = ref($q.screen.width >= 768)
 
 const query = ref(props.tab.query || '')
 const queryFocused = ref(false)

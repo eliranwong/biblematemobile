@@ -1,15 +1,17 @@
 <template>
   <div class="column full-height no-wrap">
     <div class="row items-center q-gutter-xs q-pa-xs">
-      <div class="text-subtitle2">{{ store.t(isChapter ? 'Chapter Indexes' : 'Book Indexes') }}</div>
       <q-btn flat dense round icon="chevron_left" @click="step(-1)" />
-      <q-input v-model="passage" dense outlined style="min-width: 100px; flex: 1 1 110px; max-width: 240px" :placeholder="store.bookName(43, true) + (isChapter ? ' 3' : '')" @keyup.enter="jump" />
+      <q-input v-model="passage" dense outlined style="min-width: 100px; flex: 1 1 110px; max-width: 240px" :placeholder="store.bookName(43, true) + (isChapter ? ' 3' : '')" enterkeyhint="go" @keydown.enter.prevent="jump" />
       <q-btn dense color="primary" icon="search" @click="jump" />
       <q-btn flat dense round icon="chevron_right" @click="step(1)" />
-      <q-input v-model="chipFilter" dense outlined clearable class="col" style="max-width: 220px" :placeholder="store.t('Type to filter')" />
+      <q-input v-model="chipFilter" dense outlined clearable class="col" style="min-width: 90px; max-width: 220px" :placeholder="store.t('Type to filter')" />
       <q-space />
-      <q-btn flat dense no-caps icon="map" :label="store.t('Map these')" @click="openMap" />
-      <q-btn flat dense no-caps icon="download" :label="store.t('Export Study Sheet')">
+      <q-btn flat dense round icon="map" :title="store.t('Map these')" @click="openMap">
+        <q-tooltip>{{ store.t('Map these') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="download" :title="store.t('Export Study Sheet')">
+        <q-tooltip>{{ store.t('Export Study Sheet') }}</q-tooltip>
         <q-menu>
           <q-list dense>
             <q-item clickable v-close-popup @click="copySheet"><q-item-section>{{ store.t('Copy') }}</q-item-section></q-item>

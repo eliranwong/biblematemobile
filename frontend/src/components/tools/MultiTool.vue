@@ -1,8 +1,11 @@
 <template>
   <div class="column full-height no-wrap">
-    <div class="row wrap items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
-      <q-badge color="primary">{{ store.bookName(tab.b) }} {{ tab.c }}:{{ tab.v }}</q-badge>
-      <q-btn-dropdown dense outline no-caps icon="bookmarks" :label="store.t('Presets')">
+    <div class="row no-wrap items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2); overflow-x: auto">
+      <q-badge color="primary" class="no-wrap">{{ store.bookName(tab.b) }} {{ tab.c }}:{{ tab.v }}</q-badge>
+      <q-btn-dropdown flat dense no-caps icon="bookmarks" :title="store.t('Presets')">
+        <template #label>
+          <q-tooltip>{{ store.t('Presets') }}</q-tooltip>
+        </template>
         <q-list dense style="min-width: 220px">
           <q-item-label header>{{ store.t('Built-in Presets') }}</q-item-label>
           <q-item v-for="(preset, name) in presets" :key="name" clickable v-close-popup @click="applyPreset(preset)">
@@ -20,16 +23,25 @@
           </template>
         </q-list>
       </q-btn-dropdown>
-      <q-btn flat dense round icon="save" :title="store.t('Save Current as Preset')" @click="savePreset" />
-      <q-btn-dropdown dense outline no-caps icon="add" :label="store.t('Add Tool')">
+      <q-btn flat dense round icon="save" :title="store.t('Save Current as Preset')" @click="savePreset">
+        <q-tooltip>{{ store.t('Save Current as Preset') }}</q-tooltip>
+      </q-btn>
+      <q-btn-dropdown flat dense no-caps icon="add" :title="store.t('Add Tool')">
+        <template #label>
+          <q-tooltip>{{ store.t('Add Tool') }}</q-tooltip>
+        </template>
         <q-list dense style="min-width: 220px">
           <q-item v-for="tool in toolChoices" :key="tool.value" clickable v-close-popup @click="addPane(tool.value)">
             <q-item-section>{{ tool.label }}</q-item-section>
           </q-item>
         </q-list>
       </q-btn-dropdown>
-      <q-btn flat dense round icon="sync" color="primary" :title="store.t('Sync All with Bible')" @click="syncFromBible" />
-      <q-select v-model="cols" :options="[1, 2, 3, 4, 5]" dense outlined :label="store.t('Columns')" style="width: 90px" @update:model-value="persist" />
+      <q-btn flat dense round icon="sync" color="primary" :title="store.t('Sync All with Bible')" @click="syncFromBible">
+        <q-tooltip>{{ store.t('Sync All with Bible') }}</q-tooltip>
+      </q-btn>
+      <q-select v-model="cols" :options="[1, 2, 3, 4, 5]" dense outlined :title="store.t('Columns')" style="width: 62px" @update:model-value="persist">
+        <q-tooltip>{{ store.t('Columns') }}</q-tooltip>
+      </q-select>
       <q-select
         v-model="scale"
         :options="heightOptions"
@@ -37,10 +49,12 @@
         map-options
         dense
         outlined
-        :label="store.t('Pane Height')"
-        style="width: 110px"
+        :title="store.t('Pane Height')"
+        style="width: 68px"
         @update:model-value="persist"
-      />
+      >
+        <q-tooltip>{{ store.t('Pane Height') }}</q-tooltip>
+      </q-select>
     </div>
     <q-scroll-area class="col q-pa-sm">
       <div v-if="!panes.length" class="text-grey text-center q-pa-lg">{{ store.t('Choose a tool to open a pane.') }}</div>

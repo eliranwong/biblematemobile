@@ -56,17 +56,21 @@
         </q-item>
 
         <q-separator class="q-my-sm" />
-        <q-item-label header class="text-weight-bold text-primary">{{ store.t('Print') }}</q-item-label>
-        <q-item clickable @click="printFromDrawer('bible')">
-          <q-item-section avatar><q-icon name="print" size="xs" /></q-item-section>
+        <q-item-label header class="text-weight-bold text-primary">{{ store.t('Share') }}</q-item-label>
+        <q-item clickable @click="openShareQR">
+          <q-item-section avatar><q-icon name="qr_code_2" size="xs" /></q-item-section>
+          <q-item-section>{{ store.t('URL & QR Code') }}</q-item-section>
+        </q-item>
+        <q-item clickable @click="shareFromDrawer('bible')">
+          <q-item-section avatar><q-icon name="share" size="xs" /></q-item-section>
           <q-item-section>{{ store.t('Bible Area Only') }}</q-item-section>
         </q-item>
-        <q-item clickable @click="printFromDrawer('tool')">
-          <q-item-section avatar><q-icon name="print" size="xs" /></q-item-section>
+        <q-item clickable @click="shareFromDrawer('tool')">
+          <q-item-section avatar><q-icon name="share" size="xs" /></q-item-section>
           <q-item-section>{{ store.t('Tool Area Only') }}</q-item-section>
         </q-item>
-        <q-item clickable @click="printFromDrawer('both')">
-          <q-item-section avatar><q-icon name="print" size="xs" /></q-item-section>
+        <q-item clickable @click="shareFromDrawer('both')">
+          <q-item-section avatar><q-icon name="share" size="xs" /></q-item-section>
           <q-item-section>{{ store.t('Bible + Tool Areas') }}</q-item-section>
         </q-item>
 
@@ -93,7 +97,7 @@
 import { ref } from 'vue'
 import { callGo } from '../../bridge/wails'
 import { selectionForSearch } from '../../composables/useBibleEvents'
-import { type PrintScope, printActiveArea } from '../../utils/print'
+import { type PrintScope, shareActiveArea } from '../../utils/print'
 import { useAppStore } from '../../stores/appStore'
 import { bibleCode, verseComparisonBibles } from '../../utils/bibleOptions'
 import { isSearchTool } from '../../utils/toolMenu'
@@ -200,10 +204,15 @@ function openTool(id: string) {
   store.openInArea2(id, query ? { query } : {}, false)
 }
 
-function printFromDrawer(scope: PrintScope) {
+function openShareQR() {
+  store.leftDrawerOpen = false
+  window.dispatchEvent(new CustomEvent('bm-open-share'))
+}
+
+function shareFromDrawer(scope: PrintScope) {
   store.leftDrawerOpen = false
   window.setTimeout(() => {
-    printActiveArea(scope, {
+    void shareActiveArea(scope, {
       bible: store.activeTab1 ? store.tabCaption(store.activeTab1) : store.t('Bible'),
       tool: store.activeTab2 ? store.tabCaption(store.activeTab2) : store.t('Tools'),
     })

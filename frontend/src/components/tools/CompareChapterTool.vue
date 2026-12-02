@@ -58,9 +58,15 @@
           <q-chip removable dense :tabindex="scope.tabindex" @remove="scope.removeAtIndex(scope.index)">{{ optionCode(scope.opt) }}</q-chip>
         </template>
       </q-select>
-      <q-btn flat dense no-caps icon="download" :label="store.t('Export Verses')" @click="exportAs('txt')" />
-      <q-btn flat dense no-caps icon="description" label="DOCX" @click="exportAs('docx')" />
-      <q-btn flat dense no-caps icon="table_chart" :label="store.t('Export Table')" @click="exportAs('xlsx')" />
+      <q-btn flat dense round icon="download" :title="store.t('Export Verses')" @click="exportAs('txt')">
+        <q-tooltip>{{ store.t('Export Verses') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="description" title="DOCX" @click="exportAs('docx')">
+        <q-tooltip>DOCX</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="table_chart" :title="store.t('Export Table')" @click="exportAs('xlsx')">
+        <q-tooltip>{{ store.t('Export Table') }}</q-tooltip>
+      </q-btn>
       </div>
     </div>
 

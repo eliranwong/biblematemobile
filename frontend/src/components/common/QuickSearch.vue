@@ -7,6 +7,7 @@
     standout
     :placeholder="store.t('Quick search')"
     class="col q-mx-sm bm-quick-search"
+    enterkeyhint="search"
     @keydown.enter.prevent="run"
     @focus="menu = suggestions.length > 0"
     @blur="menu = false"
@@ -30,7 +31,7 @@ import { callGo } from '../../bridge/wails'
 import { selectionForSearch } from '../../composables/useBibleEvents'
 import { useAppStore } from '../../stores/appStore'
 import { verseComparisonBibles } from '../../utils/bibleOptions'
-import { printActiveArea } from '../../utils/print'
+import { shareActiveArea } from '../../utils/print'
 import { isMacPlatform, shortcutKeyFor, tooltipWithShortcut } from '../../utils/shortcuts'
 import { toolLabel, toolOptions } from '../../utils/toolMenu'
 
@@ -245,10 +246,10 @@ async function run() {
       text.value = ''
       return
     }
-    if (lower === '.print') {
+    if (lower === '.print' || lower === '.share') {
       const layout = store.settings.layout || 2
       const scope = layout === 1 ? 'bible' : layout === 3 ? 'tool' : 'both'
-      printActiveArea(scope, {
+      void shareActiveArea(scope, {
         bible: store.activeTab1 ? store.tabCaption(store.activeTab1) : store.t('Bible'),
         tool: store.activeTab2 ? store.tabCaption(store.activeTab2) : store.t('Tools'),
       })

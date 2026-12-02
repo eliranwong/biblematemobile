@@ -1,14 +1,15 @@
 <template>
   <div class="column full-height no-wrap">
     <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
-      <div class="text-subtitle2">{{ store.t('Names') }}</div>
       <q-input
         v-model="query"
         dense
         outlined
         class="col"
+        style="min-width: 100px"
         :placeholder="store.t('Search for a name or meaning')"
-        @keyup.enter="remember"
+        enterkeyhint="search"
+        @keydown.enter.prevent="remember"
         @keyup.up="restore"
       >
         <template #append>
@@ -16,9 +17,15 @@
         </template>
       </q-input>
       <q-badge color="primary">{{ shown.length }}</q-badge>
-      <q-btn flat dense no-caps icon="table_chart" label="XLSX" :disable="!shown.length" @click="exportAs(true)" />
-      <q-btn flat dense no-caps icon="content_copy" :label="store.t('Copy')" :disable="!shown.length" @click="copyNames" />
-      <q-btn flat dense no-caps icon="download" label="TXT" :disable="!shown.length" @click="exportAs(false)" />
+      <q-btn flat dense round icon="table_chart" title="XLSX" :disable="!shown.length" @click="exportAs(true)">
+        <q-tooltip>XLSX</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="content_copy" :title="store.t('Copy')" :disable="!shown.length" @click="copyNames">
+        <q-tooltip>{{ store.t('Copy') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="download" title="TXT" :disable="!shown.length" @click="exportAs(false)">
+        <q-tooltip>TXT</q-tooltip>
+      </q-btn>
     </div>
     <div v-if="showingSimilar" class="text-caption text-secondary q-px-sm q-pt-xs">{{ store.t('Similar names') }}</div>
     <q-virtual-scroll class="col" :items="shown" :virtual-scroll-item-size="52" v-slot="{ item }">

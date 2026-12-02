@@ -4,11 +4,13 @@
       <q-btn
         flat
         dense
-        no-caps
+        round
         icon="list"
-        :label="isNotepad ? `${store.t('Topics')} (${topicNotes.length})` : `${store.t('Notes')} (${notes.length})`"
+        :title="isNotepad ? `${store.t('Topics')} (${topicNotes.length})` : `${store.t('Notes')} (${notes.length})`"
         @click="showIndex = !showIndex"
-      />
+      >
+        <q-tooltip>{{ isNotepad ? `${store.t('Topics')} (${topicNotes.length})` : `${store.t('Notes')} (${notes.length})` }}</q-tooltip>
+      </q-btn>
       <q-btn v-if="isNotepad" flat dense round icon="note_add" :title="store.t('Add Note')" @click="createTopic" />
       <q-input
         v-if="!isNotepad"
@@ -16,19 +18,22 @@
         dense
         outlined
         class="col"
+        style="min-width: 96px"
         :placeholder="store.t('Enter bible verse reference(s) here...')"
-        @keyup.enter="jump"
+        enterkeyhint="go"
+        @keydown.enter.prevent="jump"
       />
-      <q-badge v-else color="primary">{{ selectedTopic === 'notepad' ? store.t('Notepad') : selectedTopic }}</q-badge>
+      <q-badge v-else-if="selectedTopic !== 'notepad'" color="primary">{{ selectedTopic }}</q-badge>
       <div class="text-subtitle2 ellipsis">{{ isNotepad ? `~/biblemate/notes/${currentTopicRelPath}` : noteKind }}</div>
       <q-space />
       <q-btn flat dense round :icon="reading ? 'edit' : 'visibility'" :title="store.t(reading ? 'Edit' : 'Read')" @click="reading = !reading" />
       <q-btn flat dense round icon="cloud" :title="driveMessage" @click="driveAction">
         <q-tooltip>{{ driveMessage }}</q-tooltip>
       </q-btn>
-      <q-btn color="primary" dense icon="save" :label="store.t('Save')" @click="save" />
+      <q-btn color="primary" dense round icon="save" :title="store.t('Save')" @click="save">
+        <q-tooltip>{{ store.t('Save') }}</q-tooltip>
+      </q-btn>
       <q-btn v-if="!isNotepad || selectedTopic !== 'notepad'" flat dense icon="delete" @click="remove" :title="store.t('Delete this note')" />
-      <q-btn flat dense round icon="print" :title="store.t('Print')" @click="printNote" />
       <q-btn flat dense icon="download" :title="store.t('Save as')">
         <q-menu>
           <q-list dense>
@@ -52,6 +57,10 @@
             </q-item>
             <q-item v-if="isNotepad && selectedTopic === 'notepad'" clickable v-close-popup @click="clearNotepad">
               <q-item-section>{{ store.t('Clear notepad') }}</q-item-section>
+            </q-item>
+            <q-separator />
+            <q-item clickable v-close-popup @click="shareNote">
+              <q-item-section>{{ store.t('Share') }}</q-item-section>
             </q-item>
           </q-list>
         </q-menu>
@@ -120,20 +129,18 @@ import { useQuasar } from 'quasar'
 import { marked } from 'marked'
 import { callGo, onGoEvent } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { printActiveArea } from '../../utils/print'
+import { shareTextContent } from '../../utils/print'
 
-function printNote() {
-  printActiveArea('tool', {
-    bible: '',
-    tool: store.tabCaption(props.tab),
-  })
+function shareNote() {
+  const title = isNotepad.value && selectedTopic.value ? selectedTopic.value : store.tabCaption(props.tab)
+  void shareTextContent(title, content.value || '')
 }
 
 const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()
 const $q = useQuasar()
 const isNotepad = computed(() => props.tab.title === 'Notepad')
-const noteKind = computed(() => store.t(props.tab.c <= 0 ? 'Book Note' : props.tab.v <= 0 ? 'Chapter Note' : 'Verse Note'))
+const noteKind = computed(() => store.t(props.tab.c <= 0 ? 'Book' : props.tab.v <= 0 ? 'Chapter' : 'Verse'))
 const noteLabel = computed(() => {
   if (props.tab.c <= 0) return store.bookName(props.tab.b, true)
   if (props.tab.v <= 0) return `${store.bookName(props.tab.b)} ${props.tab.c}`

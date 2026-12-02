@@ -1,8 +1,6 @@
 <template>
   <div class="column full-height no-wrap">
     <div class="row items-center q-gutter-xs q-pa-sm" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
-      <div class="text-subtitle2">{{ store.t('Bible Reading Plan') }}</div>
-      <q-space />
       <q-btn flat dense round icon="chevron_left" :disable="day <= 1" :title="store.t('Previous Day')" @click="setDay(day - 1)" />
       <q-select
         v-model="day"
@@ -15,12 +13,17 @@
         outlined
         options-dense
         class="bm-one-line"
-        style="width: 120px"
+        style="width: 112px"
         @filter="filterDays"
       />
       <q-btn flat dense round icon="chevron_right" :disable="day >= 365" :title="store.t('Next Day')" @click="setDay(day + 1)" />
-      <q-btn flat dense no-caps icon="today" :label="store.t('Today')" @click="setDay(today)" />
-      <q-btn flat dense no-caps icon="fast_forward" :label="store.t('Next Unread')" @click="jumpUnread" />
+      <q-space />
+      <q-btn flat dense round icon="today" :title="store.t('Today')" @click="setDay(today)">
+        <q-tooltip>{{ store.t('Today') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="fast_forward" :title="store.t('Next Unread')" @click="jumpUnread">
+        <q-tooltip>{{ store.t('Next Unread') }}</q-tooltip>
+      </q-btn>
     </div>
 
     <q-scroll-area class="col q-pa-md">

@@ -1,7 +1,7 @@
 <template>
   <div class="column full-height no-wrap">
     <div class="row items-center q-gutter-xs q-pa-xs">
-      <div class="relative-position col">
+      <div class="relative-position col" style="min-width: 110px">
         <q-input
           v-model="query"
           dense
@@ -9,7 +9,8 @@
           :placeholder="store.t('Search for location(s) or verse reference(s)')"
           @focus="showSuggestions"
           @blur="hideSuggestions"
-          @keyup.enter="search(false)"
+          enterkeyhint="search"
+          @keydown.enter.prevent="search(false)"
           @keyup.up="restoreLast"
         >
           <template #append>
@@ -22,12 +23,24 @@
           </q-item>
         </q-list>
       </div>
-      <q-btn color="primary" dense icon="search" :loading="loading" :title="store.t('Add to the map')" @click="search(false)" />
-      <q-btn flat dense no-caps icon="public" :label="store.t('All')" :title="store.t('Show every mapped place')" :disable="!catalog.length" @click="showAll" />
-      <q-btn flat dense round icon="clear" :title="store.t('Clear markers')" :disable="!places.length" @click="clearPlaces" />
-      <q-btn flat dense round icon="center_focus_strong" :title="store.t('Fit markers')" @click="fit" />
-      <q-btn flat dense no-caps icon="image" :label="store.t('Export image')" :loading="exporting" :disable="!places.length" @click="exportImage" />
-      <q-btn flat dense round icon="route" :title="store.t('Draw a journey from these places')" @click="openJourney" />
+      <q-btn color="primary" dense icon="search" :loading="loading" :title="store.t('Add to the map')" @click="search(false)">
+        <q-tooltip>{{ store.t('Add to the map') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="public" :title="store.t('Show every mapped place')" :disable="!catalog.length" @click="showAll">
+        <q-tooltip>{{ store.t('Show every mapped place') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="clear" :title="store.t('Clear markers')" :disable="!places.length" @click="clearPlaces">
+        <q-tooltip>{{ store.t('Clear markers') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="center_focus_strong" :title="store.t('Fit markers')" @click="fit">
+        <q-tooltip>{{ store.t('Fit markers') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="image" :title="store.t('Export image')" :loading="exporting" :disable="!places.length" @click="exportImage">
+        <q-tooltip>{{ store.t('Export image') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="route" :title="store.t('Draw a journey from these places')" @click="openJourney">
+        <q-tooltip>{{ store.t('Draw a journey from these places') }}</q-tooltip>
+      </q-btn>
     </div>
     <div class="row items-center q-gutter-xs q-px-xs q-pb-xs">
       <q-select
@@ -63,7 +76,7 @@
         @filter="filterTo"
       />
       <q-btn-toggle v-model="unit" dense no-caps toggle-color="primary" :options="[{ label: store.t('km'), value: 'km' }, { label: store.t('miles'), value: 'mi' }]" />
-      <div class="text-subtitle2 text-secondary">{{ distanceLabel }}</div>
+      <div v-if="distanceLabel" class="text-subtitle2 text-secondary">{{ distanceLabel }}</div>
     </div>
     <div ref="mapEl" class="col bm-leaflet" />
     <q-virtual-scroll v-if="places.length" style="height: 120px" :items="places" v-slot="{ item: p }">
@@ -231,7 +244,7 @@ const distanceLabel = computed(() => {
   if ((fromId.value && !toId.value) || (!fromId.value && toId.value)) return store.t('Select one more')
   const a = placeById(fromId.value)
   const b = placeById(toId.value)
-  if (!a || !b) return store.t('Distance')
+  if (!a || !b) return ''
   const km = haversine(a.lat, a.lng, b.lat, b.lng)
   return unit.value === 'mi' ? `${(km * 0.621371).toFixed(2)} ${store.t('miles')}` : `${km.toFixed(2)} ${store.t('km')}`
 })

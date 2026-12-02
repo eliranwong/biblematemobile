@@ -1,3 +1,4 @@
+import { Share } from '@capacitor/share'
 import { callGo } from '../bridge/wails'
 
 export type PrintScope = 'bible' | 'tool' | 'both'
@@ -296,4 +297,63 @@ export function printActiveArea(
     if (panel) sections.push({ title: captions.tool, panel })
   }
   return printSections(sections)
+}
+
+export async function shareTextContent(title: string, text: string): Promise<boolean> {
+  const clean = text.trim()
+  if (!clean) return false
+  try {
+    await Share.share({
+      title: title || 'BibleMate AI',
+      text: clean,
+      dialogTitle: title || 'BibleMate AI',
+    })
+    return true
+  } catch {
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({ title: title || 'BibleMate AI', text: clean })
+        return true
+      } catch {
+        // fall through to clipboard
+      }
+    }
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      await navigator.clipboard.writeText(clean)
+      return true
+    }
+    return false
+  }
+}
+
+export async function shareActiveArea(
+  scope: PrintScope,
+  captions: { bible: string; tool: string },
+): Promise<boolean> {
+  const parts: string[] = []
+  const titles: string[] = []
+  if (scope === 'bible' || scope === 'both') {
+    const panel = activePanelForArea(1)
+    if (panel) {
+      const clone = clonePrintablePanel(panel)
+      const txt = (clone.innerText || clone.textContent || '').replace(/\n{3,}/g, '\n\n').trim()
+      if (txt) {
+        titles.push(captions.bible)
+        parts.push(`${captions.bible}\n\n${txt}`)
+      }
+    }
+  }
+  if (scope === 'tool' || scope === 'both') {
+    const panel = activePanelForArea(2)
+    if (panel) {
+      const clone = clonePrintablePanel(panel)
+      const txt = (clone.innerText || clone.textContent || '').replace(/\n{3,}/g, '\n\n').trim()
+      if (txt) {
+        titles.push(captions.tool)
+        parts.push(`${captions.tool}\n\n${txt}`)
+      }
+    }
+  }
+  if (!parts.length) return false
+  return shareTextContent(titles.join(' — '), parts.join('\n\n---\n\n'))
 }

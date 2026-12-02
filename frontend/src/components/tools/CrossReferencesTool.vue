@@ -7,7 +7,8 @@
         outlined
         class="col"
         :placeholder="store.t('Enter bible verse reference(s) here...')"
-        @keyup.enter="isTreasury ? runTreasury() : runQuery()"
+        enterkeyhint="search"
+        @keydown.enter.prevent="isTreasury ? runTreasury() : runQuery()"
         @keyup.up="restoreLast"
         @focus="queryFocused = true"
         @blur="queryFocused = false; suggestOpen = false"
@@ -29,10 +30,18 @@
     <div v-if="isTreasury && tskeHtml" class="row items-center q-px-sm q-py-xs q-gutter-xs">
       <div class="text-subtitle2">{{ store.t('Treasury of Scripture Knowledge') }}</div>
       <q-space />
-      <q-btn v-if="cited.length" flat dense no-caps icon="open_in_new" :label="`${store.t('Open References in Verses')} (${cited.length})`" @click="openCited" />
-      <q-btn flat dense no-caps icon="content_copy" :label="store.t('Copy')" @click="copyTreasury" />
-      <q-btn flat dense no-caps icon="download" :label="store.t('Export Treasury')" @click="exportTreasury('txt')" />
-      <q-btn flat dense no-caps icon="description" label="DOCX" @click="exportTreasury('docx')" />
+      <q-btn v-if="cited.length" flat dense round icon="open_in_new" :title="`${store.t('Open References in Verses')} (${cited.length})`" @click="openCited">
+        <q-tooltip>{{ store.t('Open References in Verses') }} ({{ cited.length }})</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="content_copy" :title="store.t('Copy')" @click="copyTreasury">
+        <q-tooltip>{{ store.t('Copy') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="download" :title="store.t('Export Treasury')" @click="exportTreasury('txt')">
+        <q-tooltip>{{ store.t('Export Treasury') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="description" title="DOCX" @click="exportTreasury('docx')">
+        <q-tooltip>DOCX</q-tooltip>
+      </q-btn>
     </div>
 
     <div v-if="!isTreasury && verses.length" class="row items-center q-px-sm q-py-xs q-gutter-xs">

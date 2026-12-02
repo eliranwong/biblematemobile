@@ -18,7 +18,9 @@
         @update:model-value="load"
       />
       <q-btn flat dense round icon="person" :title="store.t('Bible Characters')" @click="openCharacter" />
-      <q-btn flat dense no-caps icon="auto_stories" :label="store.t('Show All Verses')" @click="openVerses" />
+      <q-btn flat dense round icon="auto_stories" :title="store.t('Show All Verses')" @click="openVerses">
+        <q-tooltip>{{ store.t('Show All Verses') }}</q-tooltip>
+      </q-btn>
     </div>
     <q-scroll-area class="col q-pa-md bm-family">
       <div v-if="loading" class="text-center q-pa-lg"><q-spinner color="primary" /></div>

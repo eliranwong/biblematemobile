@@ -1,13 +1,15 @@
 <template>
   <div class="column full-height no-wrap">
     <div class="row items-center q-gutter-xs q-pa-xs">
-      <q-input v-model="title" dense outlined class="col" :label="store.t('Journey title')" @change="remember" />
+      <q-input v-model="title" dense outlined class="col" style="min-width: 90px" :label="store.t('Journey title')" @change="remember" />
       <q-btn-toggle v-model="unit" dense no-caps toggle-color="primary" :options="[{ label: store.t('km'), value: 'km' }, { label: store.t('miles'), value: 'mi' }]" />
-      <div class="text-subtitle2 text-secondary">{{ totalLabel }}</div>
+      <div v-if="totalLabel" class="text-subtitle2 text-secondary">{{ totalLabel }}</div>
       <q-btn flat dense round icon="swap_vert" :title="store.t('Reverse the journey')" :disable="stops.length < 2" @click="reverse" />
       <q-btn flat dense round icon="content_copy" :title="store.t('Copy itinerary')" :disable="!stops.length" @click="copyItinerary" />
       <q-btn flat dense round icon="clear" :title="store.t('Clear journey')" :disable="!stops.length" @click="clearStops" />
-      <q-btn color="primary" dense no-caps icon="image" :label="store.t('Export image')" :loading="exporting" :disable="!stops.length" @click="exportImage" />
+      <q-btn color="primary" dense round icon="image" :title="store.t('Export image')" :loading="exporting" :disable="!stops.length" @click="exportImage">
+        <q-tooltip>{{ store.t('Export image') }}</q-tooltip>
+      </q-btn>
     </div>
     <div class="row items-center q-gutter-xs q-px-xs q-pb-xs">
       <div class="relative-position col">
@@ -18,7 +20,8 @@
           :placeholder="store.t('Search for a place or a passage')"
           @focus="showSuggestions"
           @blur="hideSuggestions"
-          @keyup.enter="onEnter"
+          enterkeyhint="search"
+          @keydown.enter.prevent="onEnter"
           @keyup.esc="query = ''"
         />
         <q-list v-if="suggestOpen && suggestions.length" class="bm-suggest absolute full-width" bordered separator>
@@ -126,8 +129,8 @@ const legs = computed(() => {
 const totalKm = computed(() => legs.value.reduce((sum, km) => sum + km, 0))
 
 const totalLabel = computed(() => {
-  if (stops.value.length < 2) return store.t('Straight-line distance')
-  return `${formatKm(totalKm.value)} · ${store.t('Straight-line distance')}`
+  if (stops.value.length < 2) return ''
+  return formatKm(totalKm.value)
 })
 
 const chapterLabel = computed(() => {

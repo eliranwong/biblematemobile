@@ -25,7 +25,7 @@ export const SHORTCUT_ITEMS: ShortcutMeta[] = [
   { action: 'drawer', label: 'Left Menu Drawer', defaultKey: 'd' },
   { action: 'multiTool', label: 'Multi-Tool Workspace', defaultKey: 'm' },
   { action: 'agents', label: 'BibleMate Agents', defaultKey: 'g' },
-  { action: 'print', label: 'Print', defaultKey: 'p' },
+  { action: 'print', label: 'Share', defaultKey: 'p' },
   { action: 'shortcuts', label: 'Keyboard Shortcuts', defaultKey: '/' },
 ]
 
