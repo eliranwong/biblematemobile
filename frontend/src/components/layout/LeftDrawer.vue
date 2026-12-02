@@ -38,7 +38,7 @@
 
         <q-separator class="q-my-sm" />
         <q-item-label header class="text-weight-bold text-primary">{{ store.t('BibleMate Agents') }}</q-item-label>
-        <q-item clickable @click="store.focusAgents()">
+        <q-item clickable @click="store.focusAgents(); store.leftDrawerOpen = false">
           <q-item-section avatar><q-icon name="smart_toy" size="xs" color="secondary" /></q-item-section>
           <q-item-section>{{ store.t('BibleMate Agents') }}</q-item-section>
         </q-item>

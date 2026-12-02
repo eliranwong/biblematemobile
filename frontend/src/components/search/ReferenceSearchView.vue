@@ -15,7 +15,7 @@
         outlined
         options-dense
         class="bm-one-line"
-        style="min-width: 180px; max-width: 360px"
+        style="min-width: 100px; max-width: 320px"
         @filter="filterEncs"
         @update:model-value="chooseEncyclopedia"
       />
@@ -98,7 +98,7 @@
           </div>
         </q-scroll-area>
       </div>
-      <q-scroll-area class="col q-pa-md">
+      <q-scroll-area class="col q-pa-md" style="min-width: 0">
           <div v-if="location && location.lat" class="relative-position q-mb-sm">
             <div ref="locMapEl" class="bm-leaflet" style="height: 280px" />
             <q-btn class="absolute-top-right q-ma-sm" style="z-index: 500" round dense color="primary" icon="center_focus_strong" :title="store.t('Restore Center')" @click="restoreMapCenter" />
@@ -240,7 +240,7 @@ async function showLocationMap() {
   })
   setTimeout(() => locMap?.invalidateSize(), 200)
 }
-const showEntries = ref(true)
+const showEntries = ref($q.screen.width >= 768)
 const indexPrefixes = /^(BP|BL|HIT|NAV|TCR|TOR|TOP|AMT|BBD|BMC|BUC|CBA|DRE|EAS|FAU|FOS|HBN|MOR|PMD|SBD|USS|VNT|DAC|DCG|HAS|ISBE|ISB|KIT|MSC)\d+$/
 const verseQuery = computed(() => {
   const q = (activeKey.value || query.value).trim()
@@ -696,6 +696,7 @@ async function search() {
 
 async function selectItem(item: { key: string; label: string; extra?: any }) {
   activeKey.value = item.key
+  if ($q.screen.width < 768) showEntries.value = false
   if (props.tab.title !== 'Locations' && props.tab.title !== 'Maps') clearLocationMap()
   switch (props.tab.title) {
     case 'Lexicons':

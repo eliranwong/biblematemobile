@@ -80,9 +80,40 @@ verse {
 .bm-chapter:not([data-bm-original="1"]) {
   font-size: 1.3rem;
 }
+.q-scrollarea {
+  min-width: 0;
+}
+.q-scrollarea__content {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
 .bm-study-html {
   font-size: 1.1rem;
+  max-width: 100%;
+  box-sizing: border-box;
   overflow-x: auto;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.bm-study-html pp,
+.bm-study-html p,
+.bm-study-html div,
+.bm-study-html li,
+.bm-study-html blockquote,
+.bm-study-html h1,
+.bm-study-html h2,
+.bm-study-html h3,
+.bm-study-html h4 {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.bm-study-html pre {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre-wrap;
 }
 .bm-study-html pp,
 .bm-study-html p {
@@ -812,9 +843,8 @@ body.body--dark .bm-xref-source {
   height: auto;
 }
 .bm-study-html table {
-  width: max-content !important;
-  min-width: 100%;
-  max-width: none !important;
+  width: 100% !important;
+  max-width: 100% !important;
   table-layout: auto;
   border-collapse: collapse;
 }
@@ -829,7 +859,10 @@ body.body--dark .bm-xref-source {
 .tooltip-content td,
 .tooltip-content th {
   width: auto !important;
+  max-width: 100%;
+  white-space: normal;
   overflow-wrap: anywhere;
+  word-break: break-word;
   padding: 0.35em 0.5em;
   vertical-align: top;
 }

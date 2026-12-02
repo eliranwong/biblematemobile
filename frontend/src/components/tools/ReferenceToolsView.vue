@@ -15,7 +15,7 @@
           map-options
           dense
           outlined
-          style="min-width: 220px"
+          style="min-width: 110px; flex: 1 1 120px"
           @update:model-value="selectTimeline"
         />
         <q-btn flat dense round icon="chevron_right" :disable="timelineIndex >= timelinePeriods.length - 1" @click="timelineIndex++" />
@@ -31,7 +31,7 @@
           use-input
           input-debounce="0"
           class="bm-one-line"
-          style="min-width: 220px"
+          style="min-width: 110px; flex: 1 1 120px"
           @filter="filterBookTitles"
           @popup-show="refreshBooks"
           @update:model-value="loadBookChapters()"
@@ -49,13 +49,13 @@
           outlined
           options-dense
           class="bm-one-line"
-          style="min-width: 180px; max-width: 360px"
+          style="min-width: 110px; max-width: 320px"
           @filter="filterBookChapters"
           @popup-show="refreshBookChapters"
           @update:model-value="loadBookContent"
         />
         <q-btn flat dense round icon="chevron_right" :disable="bookChapterIndex < 0 || bookChapterIndex >= bookChapters.length - 1" @click="stepBook(1)" />
-        <q-input v-model="bookQuery" dense outlined style="min-width: 160px" :placeholder="store.t('Search this book')" @keyup.enter="searchBook" />
+        <q-input v-model="bookQuery" dense outlined style="min-width: 100px; flex: 1 1 110px" :placeholder="store.t('Search this book')" @keyup.enter="searchBook" />
         <q-btn dense color="primary" icon="search" @click="searchBook" />
         <q-btn flat dense round icon="content_copy" :title="store.t('Copy')" @click="copyBook" />
       </template>
@@ -155,7 +155,7 @@
       </template>
       <template v-else-if="tab.title === 'Indexes' || tab.title === 'Summary'">
         <q-btn flat dense round icon="chevron_left" @click="stepStudy(-1)" />
-        <q-input v-model="passage" dense outlined style="min-width: 200px" :placeholder="store.bookName(43, true) + ' 3:16'" @keyup.enter="jumpStudy" />
+        <q-input v-model="passage" dense outlined style="min-width: 110px; flex: 1 1 120px" :placeholder="store.bookName(43, true) + ' 3:16'" @keyup.enter="jumpStudy" />
         <q-btn dense color="primary" icon="search" @click="jumpStudy" />
         <q-btn flat dense round icon="chevron_right" @click="stepStudy(1)" />
         <q-btn v-if="tab.title === 'Summary'" flat dense no-caps icon="content_copy" :label="store.t('Copy')" @click="copySummary" />
@@ -172,7 +172,7 @@
           input-debounce="0"
           dense
           outlined
-          style="min-width: 200px"
+          style="min-width: 110px; flex: 1 1 120px"
           @filter="filterBibleBooks"
           @update:model-value="chooseAnalysisBook"
         >

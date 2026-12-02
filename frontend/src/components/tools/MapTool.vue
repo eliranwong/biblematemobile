@@ -43,7 +43,7 @@
         virtual-scroll
         :label="store.t('From')"
         class="bm-one-line"
-        style="min-width: 180px"
+        style="min-width: 110px; flex: 1 1 120px"
         @filter="filterFrom"
       />
       <q-select
@@ -59,7 +59,7 @@
         virtual-scroll
         :label="store.t('To')"
         class="bm-one-line"
-        style="min-width: 180px"
+        style="min-width: 110px; flex: 1 1 120px"
         @filter="filterTo"
       />
       <q-btn-toggle v-model="unit" dense no-caps toggle-color="primary" :options="[{ label: store.t('km'), value: 'km' }, { label: store.t('miles'), value: 'mi' }]" />

@@ -401,7 +401,7 @@
   </q-dialog>
 
   <q-dialog v-model="audioOpen">
-    <q-card style="min-width: 360px; max-width: 520px">
+    <q-card style="width: min(94vw, 520px); max-width: 94vw">
       <q-card-section class="text-h6">{{ store.t('More Bible audio') }}</q-card-section>
       <q-card-section class="q-pt-none text-body2">
         {{ store.t('NET, OHGB, BHS5, and OGNT are installed automatically. Choosing another recording replaces the audio already installed for that Bible.') }}

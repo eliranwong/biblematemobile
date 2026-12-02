@@ -1,6 +1,6 @@
 <template>
   <q-dialog v-model="store.shortcutsDialogOpen">
-    <q-card style="min-width: 520px; max-width: 720px; width: 92vw">
+    <q-card style="width: min(94vw, 720px); max-width: 94vw">
       <q-card-section class="row items-center q-pb-none">
         <q-icon name="keyboard" color="primary" size="sm" class="q-mr-sm" />
         <div class="text-h6">{{ store.t('Keyboard Shortcuts') }}</div>

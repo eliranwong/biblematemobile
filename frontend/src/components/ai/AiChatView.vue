@@ -1,7 +1,7 @@
 <template>
   <div class="column full-height no-wrap bm-agents" @click="onAgentLink" @keydown="onEditorKeydown">
     <div class="q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
-      <div class="row items-center wrap q-gutter-xs">
+      <div class="row items-center no-wrap q-gutter-xs" style="overflow-x: auto">
         <q-select
           v-model="backend"
           :options="backendOptions"
@@ -9,7 +9,8 @@
           map-options
           dense
           outlined
-          style="min-width: 130px; flex: 1 1 140px"
+          class="bm-one-line"
+          style="min-width: 108px; max-width: 148px; flex: 0 1 132px"
           :disable="streaming"
         />
         <q-space />
@@ -53,7 +54,7 @@
         <q-btn flat dense round icon="download" size="sm" :title="store.t('Export DOCX')" @click="exportChat" />
         <q-btn flat dense round icon="print" size="sm" :title="store.t('Print')" @click="printChat" />
       </div>
-      <div v-if="showOptions" class="row items-center q-gutter-xs q-mt-xs">
+      <div v-if="showOptions" class="row items-center no-wrap q-gutter-xs q-mt-xs">
         <q-select
           v-model="persona"
           :options="filteredPersonas"
@@ -64,7 +65,8 @@
           dense
           outlined
           :label="store.t('Persona')"
-          style="min-width: 190px"
+          class="col bm-one-line"
+          style="min-width: 110px"
           :disable="streaming"
           @filter="filterPersonas"
         />
@@ -78,7 +80,8 @@
           dense
           outlined
           :label="store.t('Skill')"
-          style="min-width: 160px; max-width: 280px"
+          class="col bm-one-line"
+          style="min-width: 110px"
           :disable="streaming"
           @filter="filterSkills"
         />

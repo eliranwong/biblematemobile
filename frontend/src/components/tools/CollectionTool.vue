@@ -148,7 +148,7 @@ const topicTitle = ref('')
 const verses = ref<Verse[]>([])
 const filter = ref('')
 const loading = ref(false)
-const showEntries = ref(true)
+const showEntries = ref($q.screen.width >= 768)
 const showChart = ref(false)
 const limited = ref(false)
 const bookFilter = ref<number | null>(null)
@@ -247,6 +247,7 @@ async function loadTopics() {
 
 async function openTopic(item: Topic) {
   activeKey.value = item.key
+  if ($q.screen.width < 768) showEntries.value = false
   loading.value = true
   filter.value = ''
   try {

@@ -1,6 +1,6 @@
 <template>
   <q-dialog v-model="open">
-    <q-card style="min-width: 340px; max-width: 420px">
+    <q-card style="width: min(94vw, 420px); max-width: 94vw">
       <q-card-section class="row items-center q-pb-xs">
         <div class="text-subtitle1 text-weight-bold">{{ sourceBible }} {{ store.bookName(b, true) }} {{ c }}:{{ v }}</div>
         <q-space />

@@ -1,6 +1,6 @@
 <template>
   <q-dialog v-model="store.bibleSelectDialogOpen">
-    <q-card style="min-width: 520px; max-width: 92vw">
+    <q-card style="width: min(95vw, 620px); max-width: 95vw">
       <q-card-section class="row items-center q-pb-none">
         <div class="text-h6">{{ store.t('Bible') }}</div>
         <q-space />
@@ -44,10 +44,10 @@
           </template>
         </q-select>
         <div class="row q-col-gutter-sm">
-          <div class="col-6">
+          <div class="col-12 col-sm-6">
             <div class="text-caption q-mb-xs">{{ store.t('Old Testament') }} / {{ store.t('New Testament') }}</div>
             <q-input v-model="bookQuery" dense outlined clearable class="q-mb-xs" :placeholder="store.t('Book')" />
-            <q-scroll-area style="height: 220px" class="bordered rounded-borders">
+            <q-scroll-area style="height: 175px" class="bordered rounded-borders">
               <q-list dense>
                 <q-item
                   v-for="i in shownBooks"
@@ -62,9 +62,9 @@
               </q-list>
             </q-scroll-area>
           </div>
-          <div class="col-3">
+          <div class="col-6 col-sm-3">
             <div class="text-caption q-mb-xs">{{ store.t('Chapter') }}</div>
-            <q-scroll-area style="height: 260px" class="bordered rounded-borders">
+            <q-scroll-area style="height: 210px" class="bordered rounded-borders">
               <div class="row q-pa-xs q-gutter-xs">
                 <q-btn
                   v-for="ch in chapterIds"
@@ -78,9 +78,9 @@
               </div>
             </q-scroll-area>
           </div>
-          <div class="col-3">
+          <div class="col-6 col-sm-3">
             <div class="text-caption q-mb-xs">{{ store.t('Verse') }}</div>
-            <q-scroll-area style="height: 260px" class="bordered rounded-borders">
+            <q-scroll-area style="height: 210px" class="bordered rounded-borders">
               <div class="row q-pa-xs q-gutter-xs">
                 <q-btn
                   v-for="vs in verseIds"
