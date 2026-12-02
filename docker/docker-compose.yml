@@ -1,0 +1,27 @@
+services:
+  biblemate-agent-server:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        USER: ${USER:-biblemate}
+        UID: ${UID:-1000}
+    container_name: biblemate-agent-server
+    restart: unless-stopped
+    stdin_open: true
+    tty: true
+    ports:
+      - "${PORT:-33356}:33356"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      BIBLEMATE_SERVER_TOKEN: ${BIBLEMATE_SERVER_TOKEN:-change-me-token}
+      BIBLEMATE_HOME: /home/${USER:-biblemate}/biblemate
+    volumes:
+      - ~/biblemate:/home/${USER:-biblemate}/biblemate
+      - ~/docker-biblemate/.gemini/antigravity-cli:/home/${USER:-biblemate}/.gemini/antigravity-cli
+      - ~/docker-biblemate/.gemini/antigravity:/home/${USER:-biblemate}/.gemini/antigravity
+      - ~/docker-biblemate/.config/antigravity:/home/${USER:-biblemate}/.config/antigravity
+      - ~/docker-biblemate/.claude:/home/${USER:-biblemate}/.claude
+      - ~/docker-biblemate/.grok:/home/${USER:-biblemate}/.grok
+      - ~/docker-biblemate/.codex:/home/${USER:-biblemate}/.codex

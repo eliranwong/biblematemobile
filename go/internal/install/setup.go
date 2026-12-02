@@ -1,0 +1,630 @@
+package install
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+)
+
+// Progress is one step the window can show while libraries are checked.
+type Progress struct {
+	Phase   string `json:"phase"`
+	Action  string `json:"action"`
+	Index   int    `json:"index"`
+	Total   int    `json:"total"`
+	Name    string `json:"name"`
+	Message string `json:"message"`
+	Bytes   int64  `json:"bytes"`
+	Size    int64  `json:"size"`
+}
+
+// Report is the outcome of one library check.
+type Report struct {
+	Changed int      `json:"changed"`
+	Seeded  int      `json:"seeded"`
+	Skipped int      `json:"skipped"`
+	Errors  []string `json:"errors"`
+	Offline bool     `json:"offline"`
+	Missing bool     `json:"missing"`
+	Message string   `json:"message"`
+}
+
+// Request describes where libraries live and which part to run.
+type Request struct {
+	UserDir       string
+	DataDir       string
+	CustomDir     string
+	BeforeReplace func()
+	Progress      func(Progress)
+	// AudioLabel, when set, installs only that Bible audio and replaces it.
+	AudioLabel string
+}
+
+type audioModule struct {
+	Label  string
+	Module string
+	Repo   string
+	Folder string
+}
+
+// DefaultAudio is installed on launch. The labels match biblematedata.
+var DefaultAudio = []string{
+	"NET (American accent; verse-by-verse)",
+	"OHGB (Hebrew & Greek; slow; verse-by-verse)",
+	"BHS5 (Hebrew; word-by-word)",
+	"OGNT (Greek; word-by-word)",
+}
+
+var audioCatalog = []audioModule{
+	{"ASV (American accent; verse-by-verse)", "ASV", "eliranwong/MP3_AmericanStandardVersion_american", "default"},
+	{"BBE (British accent; verse-by-verse)", "BBE", "eliranwong/MP3_BibleInBasicEnglish_british", "default"},
+	{"BHS5 (Hebrew; word-by-word)", "BHS5", "eliranwong/MP3_BHS5_word-by-word", "default"},
+	{"BSB (American accent; verse-by-verse)", "BSB", "eliranwong/MP3_BereanStudyBible_american", "default"},
+	{"BSB (British accent; verse-by-verse)", "BSB", "eliranwong/MP3_BereanStudyBible_british", "default"},
+	{"CUV (Cantonese; verse-by-verse)", "CUV", "eliranwong/MP3_ChineseUnionVersion_cantonese", "default"},
+	{"CUVs (Mandarin; verse-by-verse)", "CUVs", "eliranwong/MP3_ChineseUnionVersion_mandarin", "default"},
+	{"ERV (British accent; verse-by-verse)", "ERV", "eliranwong/MP3_EnglishRevisedVersion_british", "default"},
+	{"ISV (American accent; verse-by-verse)", "ISV", "eliranwong/MP3_InternationalStandardVersion_american", "default"},
+	{"ISV (British accent; verse-by-verse)", "ISV", "eliranwong/MP3_InternationalStandardVersion_british", "default"},
+	{"KJV (American accent; verse-by-verse)", "KJV", "eliranwong/MP3_KingJamesVersion_american", "default"},
+	{"KJV (British accent; verse-by-verse)", "KJV", "eliranwong/MP3_KingJamesVersion_british", "default"},
+	{"LEB (American accent; verse-by-verse)", "LEB", "eliranwong/MP3_LexhamEnglishBible_american", "default"},
+	{"LEB (British accent; verse-by-verse)", "LEB", "eliranwong/MP3_LexhamEnglishBible_british", "default"},
+	{"NET (American accent; verse-by-verse)", "NET", "eliranwong/MP3_NewEnglishTranslation_american", "default"},
+	{"NET (British accent; verse-by-verse)", "NET", "eliranwong/MP3_NewEnglishTranslation_british", "default"},
+	{"OGNT (Greek; word-by-word)", "OGNT", "eliranwong/MP3_OpenGNT_word-by-word", "default"},
+	{"OHGB (Hebrew & Greek; fast; verse-by-verse)", "OHGB", "eliranwong/MP3_OpenHebrewGreekBible_fast", "default"},
+	{"OHGB (Hebrew & Greek; slow; verse-by-verse)", "OHGB", "eliranwong/MP3_OpenHebrewGreekBible_slow", "default"},
+	{"SBLGNT (Greek; fast; verse-by-verse)", "SBLGNT", "eliranwong/MP3_SBLGNT_fast", "default"},
+	{"SBLGNT (Greek; slow; verse-by-verse)", "SBLGNT", "eliranwong/MP3_SBLGNT_slow", "default"},
+	{"WEB (British accent; verse-by-verse)", "WEB", "eliranwong/MP3_WebEnglishBible_british", "default"},
+	{"WLC (Hebrew; fast; verse-by-verse)", "WLC", "eliranwong/MP3_WLC_fast", "default"},
+	{"WLC (Hebrew; slow; verse-by-verse)", "WLC", "eliranwong/MP3_WLC_slow", "default"},
+}
+
+func AudioByLabel(label string) (audioModule, bool) {
+	for _, item := range audioCatalog {
+		if item.Label == label {
+			return item, true
+		}
+	}
+	return audioModule{}, false
+}
+
+// AudioChoices lists every Bible audio the desktop app can install.
+func AudioChoices(dataDir string) []map[string]any {
+	out := make([]map[string]any, 0, len(audioCatalog))
+	for _, item := range audioCatalog {
+		dir := filepath.Join(dataDir, "audio", "bibles", item.Module, item.Folder)
+		out = append(out, map[string]any{
+			"label":     item.Label,
+			"module":    item.Module,
+			"installed": dirHasFiles(dir),
+		})
+	}
+	return out
+}
+
+// Prepare checks the libraries and installs or upgrades what GitHub has changed.
+func Prepare(ctx context.Context, req Request) Report {
+	if req.DataDir == "" {
+		req.DataDir = filepath.Join(req.UserDir, "data")
+	}
+	if req.CustomDir == "" {
+		req.CustomDir = filepath.Join(req.UserDir, "data_custom")
+	}
+	report := Report{}
+	emit := func(p Progress) {
+		if req.Progress != nil {
+			req.Progress(p)
+		}
+	}
+	if req.AudioLabel != "" {
+		item, ok := AudioByLabel(req.AudioLabel)
+		if !ok {
+			report.Errors = []string{"unknown audio " + req.AudioLabel}
+			report.Message = report.Errors[0]
+			return report
+		}
+		if err := syncAudio(ctx, req, item, true, &report, emit); err != nil && ctx.Err() == nil {
+			report.Errors = append(report.Errors, err.Error())
+		}
+		finish(&report, req.DataDir)
+		emit(Progress{Phase: "done", Message: report.Message})
+		return report
+	}
+
+	ensureFolders(req)
+	emit(Progress{Phase: "databases", Action: "check", Message: "Checking Bible data…"})
+	if err := syncData(ctx, req, &report, emit); err != nil {
+		if ctx.Err() != nil {
+			report.Message = "cancelled"
+			return report
+		}
+		report.Offline = true
+		report.Errors = append(report.Errors, err.Error())
+	}
+	if !report.Offline {
+		emit(Progress{Phase: "podcast", Action: "check", Message: "Checking the podcast…"})
+		if err := syncPodcast(ctx, req, &report, emit); err != nil && ctx.Err() == nil {
+			report.Errors = append(report.Errors, "podcast: "+err.Error())
+		}
+		emit(Progress{Phase: "workspace", Action: "check", Message: "Checking the agent workspace…"})
+		if err := syncWorkspace(ctx, req, &report, emit); err != nil && ctx.Err() == nil {
+			report.Errors = append(report.Errors, "workspace: "+err.Error())
+		}
+		for _, label := range DefaultAudio {
+			item, ok := AudioByLabel(label)
+			if !ok {
+				continue
+			}
+			emit(Progress{Phase: "audio", Action: "check", Name: item.Module, Message: "Checking " + item.Module + " audio…"})
+			if err := syncAudio(ctx, req, item, false, &report, emit); err != nil && ctx.Err() == nil {
+				report.Errors = append(report.Errors, item.Module+" audio: "+err.Error())
+			}
+		}
+	}
+	finish(&report, req.DataDir)
+	emit(Progress{Phase: "done", Message: report.Message})
+	return report
+}
+
+func finish(report *Report, dataDir string) {
+	report.Missing = !corePresent(dataDir)
+	switch {
+	case report.Offline && report.Missing:
+		report.Message = "Bible data is not installed and GitHub could not be reached."
+	case report.Offline:
+		report.Message = "Could not check for updates. The data already on this computer will be used."
+	case report.Missing:
+		report.Message = "Bible data is still missing."
+	case len(report.Errors) > 0:
+		report.Message = "Some files could not be downloaded."
+	case report.Changed > 0:
+		report.Message = fmt.Sprintf("Updated %d files.", report.Changed)
+	default:
+		report.Message = "Library is up to date."
+	}
+}
+
+func corePresent(dataDir string) bool {
+	for _, rel := range []string{"bibles/NET.bible", "cross-reference.sqlite"} {
+		info, err := os.Stat(filepath.Join(dataDir, filepath.FromSlash(rel)))
+		if err == nil && !info.IsDir() {
+			return true
+		}
+	}
+	return false
+}
+
+func ensureFolders(req Request) {
+	for _, name := range []string{"lexicons", "commentaries", "audio", "bibles", "books", "clauses"} {
+		_ = os.MkdirAll(filepath.Join(req.CustomDir, name), 0o755)
+	}
+	for _, name := range []string{"notes", "images", "export", "bibles"} {
+		_ = os.MkdirAll(filepath.Join(req.UserDir, name), 0o755)
+	}
+	_ = os.MkdirAll(req.DataDir, 0o755)
+}
+
+func syncData(ctx context.Context, req Request, report *Report, emit func(Progress)) error {
+	blobs, err := listBlobs(ctx, dataRepo, branchMain)
+	if err != nil {
+		return err
+	}
+	archives := groupArchives(blobs, dataPrefix)
+	manifest := loadManifest(req.DataDir)
+	dirty := false
+	total := len(archives)
+	replaced := false
+	for i, item := range archives {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		targetRel := strings.TrimSuffix(item.ZipRel, ".zip")
+		finalPath := filepath.Join(req.DataDir, filepath.FromSlash(targetRel))
+		_, statErr := os.Stat(finalPath)
+		local := statErr == nil
+		remote := archiveSig(item.Parts)
+		recorded, has := manifest[item.ZipRel]
+		action := ResolveAction(local, false, recorded.Parts, has, remote.Parts)
+		name := targetRel
+		switch action {
+		case "skip":
+			report.Skipped++
+			if i%40 == 0 {
+				emit(Progress{Phase: "databases", Action: "skip", Index: i + 1, Total: total, Name: name})
+			}
+			continue
+		case "seed":
+			manifest[item.ZipRel] = remote
+			dirty = true
+			report.Seeded++
+			continue
+		}
+		if !replaced && req.BeforeReplace != nil {
+			req.BeforeReplace()
+			replaced = true
+		}
+		verb := "Downloading"
+		if action == "upgrade" {
+			verb = "Upgrading"
+		}
+		emit(Progress{Phase: "databases", Action: action, Index: i + 1, Total: total, Name: name, Message: verb + " " + name})
+		if err := fetchArchive(ctx, dataRepo, branchMain, req.DataDir, item, func(written, totalBytes int64) {
+			emit(Progress{Phase: "databases", Action: action, Index: i + 1, Total: total, Name: name, Bytes: written, Size: totalBytes})
+		}); err != nil {
+			report.Errors = append(report.Errors, name+": "+err.Error())
+			continue
+		}
+		manifest[item.ZipRel] = remote
+		if err := saveManifest(req.DataDir, manifest); err != nil {
+			report.Errors = append(report.Errors, name+": "+err.Error())
+			continue
+		}
+		dirty = false
+		report.Changed++
+	}
+	if dirty {
+		_ = saveManifest(req.DataDir, manifest)
+	}
+	return nil
+}
+
+func fetchArchive(ctx context.Context, repo, branch, dataRoot string, item archive, onBytes func(int64, int64)) error {
+	tmp, err := os.CreateTemp("", "biblemate-*.zip")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	tmp.Close()
+	defer os.Remove(tmpName)
+	for i, part := range item.Parts {
+		partFile := tmpName
+		if i == 0 {
+			if err := downloadTo(ctx, repo, branch, part.Path, partFile, onBytes); err != nil {
+				return err
+			}
+			continue
+		}
+		extra, err := os.CreateTemp("", "biblemate-part-*")
+		if err != nil {
+			return err
+		}
+		extraName := extra.Name()
+		extra.Close()
+		if err := downloadTo(ctx, repo, branch, part.Path, extraName, onBytes); err != nil {
+			os.Remove(extraName)
+			return err
+		}
+		if err := appendFile(partFile, extraName); err != nil {
+			os.Remove(extraName)
+			return err
+		}
+		os.Remove(extraName)
+	}
+	parent := filepath.Dir(filepath.Join(dataRoot, filepath.FromSlash(strings.TrimSuffix(item.ZipRel, ".zip"))))
+	return installZip(tmpName, parent)
+}
+
+func appendFile(dest, src string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dest, os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	_, err = io.Copy(out, in)
+	return err
+}
+
+func syncPodcast(ctx context.Context, req Request, report *Report, emit func(Progress)) error {
+	blobs, err := listBlobs(ctx, podcastRepo, branchMain)
+	if err != nil {
+		return err
+	}
+	var files []blob
+	for _, item := range blobs {
+		if strings.Contains(item.Path, "/") {
+			files = append(files, item)
+		}
+	}
+	root := filepath.Join(req.DataDir, "podcast")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return err
+	}
+	manifest := loadManifest(root)
+	var mu sync.Mutex
+	dirty := false
+	type job struct {
+		index  int
+		item   blob
+		action string
+	}
+	var jobs []job
+	total := len(files)
+	for i, item := range files {
+		finalPath := filepath.Join(root, filepath.FromSlash(item.Path))
+		_, statErr := os.Stat(finalPath)
+		recorded, has := manifest[item.Path]
+		action := ResolveAction(statErr == nil, false, recorded.Parts, has, []string{item.SHA})
+		if action == "skip" {
+			report.Skipped++
+			continue
+		}
+		if action == "seed" {
+			manifest[item.Path] = signature{Parts: []string{item.SHA}}
+			dirty = true
+			report.Seeded++
+			continue
+		}
+		jobs = append(jobs, job{index: i + 1, item: item, action: action})
+	}
+	if dirty {
+		_ = saveManifest(root, manifest)
+	}
+	if len(jobs) == 0 {
+		return nil
+	}
+	if req.BeforeReplace != nil {
+		req.BeforeReplace()
+	}
+	workers := 4
+	if workers > len(jobs) {
+		workers = len(jobs)
+	}
+	work := make(chan job)
+	var wg sync.WaitGroup
+	for n := 0; n < workers; n++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for job := range work {
+				if ctx.Err() != nil {
+					return
+				}
+				finalPath := filepath.Join(root, filepath.FromSlash(job.item.Path))
+				_ = os.MkdirAll(filepath.Dir(finalPath), 0o755)
+				emit(Progress{Phase: "podcast", Action: job.action, Index: job.index, Total: total, Name: job.item.Path})
+				tmp := finalPath + ".partial"
+				err := downloadTo(ctx, podcastRepo, branchMain, job.item.Path, tmp, nil)
+				if err == nil {
+					err = os.Rename(tmp, finalPath)
+				}
+				os.Remove(tmp)
+				mu.Lock()
+				if err != nil {
+					report.Errors = append(report.Errors, job.item.Path+": "+err.Error())
+				} else {
+					manifest[job.item.Path] = signature{Parts: []string{job.item.SHA}}
+					dirty = true
+					report.Changed++
+				}
+				mu.Unlock()
+			}
+		}()
+	}
+	for _, job := range jobs {
+		select {
+		case <-ctx.Done():
+			close(work)
+			wg.Wait()
+			return ctx.Err()
+		case work <- job:
+		}
+	}
+	close(work)
+	wg.Wait()
+	mu.Lock()
+	needSave := dirty
+	mu.Unlock()
+	if needSave {
+		_ = saveManifest(root, manifest)
+	}
+	return nil
+}
+
+func syncWorkspace(ctx context.Context, req Request, report *Report, emit func(Progress)) error {
+	blobs, err := listBlobs(ctx, workspaceRepo, branchMain)
+	if err != nil {
+		return err
+	}
+	var zipSHA string
+	for _, item := range blobs {
+		if item.Path == "manual_setup.zip" {
+			zipSHA = item.SHA
+			break
+		}
+	}
+	if zipSHA == "" {
+		return fmt.Errorf("manual_setup.zip was not found")
+	}
+	manifest := loadManifest(req.UserDir)
+	recorded, has := manifest["manual_setup.zip"]
+	_, markerErr := os.Stat(filepath.Join(req.UserDir, "AGENTS.md"))
+	action := ResolveAction(markerErr == nil, false, recorded.Parts, has, []string{zipSHA})
+	// AGENTS.md stands in for the unpacked workspace. An existing workspace
+	// with no recorded version is accepted, then upgraded only when GitHub changes.
+	if action == "seed" {
+		manifest["manual_setup.zip"] = signature{Parts: []string{zipSHA}}
+		if err := saveManifest(req.UserDir, manifest); err != nil {
+			return err
+		}
+		report.Seeded++
+		return nil
+	}
+	if action == "skip" {
+		report.Skipped++
+		return nil
+	}
+	emit(Progress{Phase: "workspace", Action: action, Index: 1, Total: 1, Name: "manual_setup.zip"})
+	tmp, err := os.CreateTemp("", "biblemate-workspace-*.zip")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	tmp.Close()
+	defer os.Remove(tmpName)
+	if err := downloadTo(ctx, workspaceRepo, branchMain, "manual_setup.zip", tmpName, nil); err != nil {
+		return err
+	}
+	if err := installWorkspace(tmpName, req.UserDir); err != nil {
+		return err
+	}
+	manifest["manual_setup.zip"] = signature{Parts: []string{zipSHA}}
+	if err := saveManifest(req.UserDir, manifest); err != nil {
+		return err
+	}
+	report.Changed++
+	return nil
+}
+
+func installWorkspace(zipPath, root string) error {
+	stage, err := os.MkdirTemp("", "biblemate-workspace-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	if err := unzip(zipPath, stage); err != nil {
+		return err
+	}
+	return walkCopy(stage, root, "")
+}
+
+func walkCopy(stage, root, rel string) error {
+	src := stage
+	if rel != "" {
+		src = filepath.Join(stage, filepath.FromSlash(rel))
+	}
+	info, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	dest := root
+	if rel != "" {
+		dest = filepath.Join(root, filepath.FromSlash(rel))
+	}
+	if info.IsDir() {
+		entries, err := os.ReadDir(src)
+		if err != nil {
+			return err
+		}
+		if rel != "" {
+			if err := os.MkdirAll(dest, 0o755); err != nil {
+				return err
+			}
+		}
+		for _, entry := range entries {
+			next := entry.Name()
+			if rel != "" {
+				next = rel + "/" + entry.Name()
+			}
+			if err := walkCopy(stage, root, next); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	_, statErr := os.Stat(dest)
+	if !keepWorkspaceFile(rel, statErr == nil) {
+		return nil
+	}
+	return replacePath(dest, src)
+}
+
+func syncAudio(ctx context.Context, req Request, item audioModule, force bool, report *Report, emit func(Progress)) error {
+	dir := filepath.Join(req.DataDir, "audio", "bibles", item.Module, item.Folder)
+	if force {
+		_ = os.RemoveAll(dir)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	repoBranch := branchMain
+	blobs, err := listBlobs(ctx, item.Repo, repoBranch)
+	if err != nil {
+		blobs, err = listBlobs(ctx, item.Repo, "master")
+		if err != nil {
+			return err
+		}
+		repoBranch = "master"
+	}
+	var zips []blob
+	for _, file := range blobs {
+		if strings.HasSuffix(file.Path, ".zip") {
+			zips = append(zips, file)
+		}
+	}
+	present := dirHasFiles(dir)
+	manifest := loadManifest(dir)
+	dirty := false
+	for i, file := range zips {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		recorded, has := manifest[file.Path]
+		action := ResolveAction(present, force, recorded.Parts, has, []string{file.SHA})
+		if action == "skip" {
+			report.Skipped++
+			continue
+		}
+		if action == "seed" {
+			manifest[file.Path] = signature{Parts: []string{file.SHA}}
+			dirty = true
+			report.Seeded++
+			continue
+		}
+		if req.BeforeReplace != nil {
+			req.BeforeReplace()
+		}
+		emit(Progress{Phase: "audio", Action: action, Index: i + 1, Total: len(zips), Name: item.Module + "/" + file.Path})
+		tmp, err := os.CreateTemp("", "biblemate-audio-*.zip")
+		if err != nil {
+			report.Errors = append(report.Errors, file.Path+": "+err.Error())
+			continue
+		}
+		tmpName := tmp.Name()
+		tmp.Close()
+		err = downloadTo(ctx, item.Repo, repoBranch, file.Path, tmpName, func(written, total int64) {
+			emit(Progress{Phase: "audio", Action: action, Index: i + 1, Total: len(zips), Name: item.Module, Bytes: written, Size: total})
+		})
+		if err == nil {
+			err = installZip(tmpName, dir)
+		}
+		os.Remove(tmpName)
+		if err != nil {
+			report.Errors = append(report.Errors, file.Path+": "+err.Error())
+			continue
+		}
+		manifest[file.Path] = signature{Parts: []string{file.SHA}}
+		_ = saveManifest(dir, manifest)
+		dirty = false
+		report.Changed++
+		present = true
+	}
+	if dirty {
+		_ = saveManifest(dir, manifest)
+	}
+	return nil
+}
+
+func dirHasFiles(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, entry := range entries {
+		if entry.Name() != ManifestName && !strings.HasSuffix(entry.Name(), ".partial") {
+			return true
+		}
+	}
+	return false
+}

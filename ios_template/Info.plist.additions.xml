@@ -1,0 +1,25 @@
+<!-- Merge these keys into ios/App/App/Info.plist after running `npx cap add ios` -->
+<key>UIFileSharingEnabled</key>
+<true/>
+<key>LSSupportsOpeningDocumentsInPlace</key>
+<true/>
+<key>NSAppTransportSecurity</key>
+<dict>
+  <key>NSAllowsLocalNetworking</key>
+  <true/>
+</dict>
+<key>CFBundleURLTypes</key>
+<array>
+  <dict>
+    <key>CFBundleURLName</key>
+    <string>ai.biblemate.mobile</string>
+    <key>CFBundleURLSchemes</key>
+    <array>
+      <string>biblemate</string>
+    </array>
+  </dict>
+</array>
+<key>UIBackgroundModes</key>
+<array>
+  <string>audio</string>
+</array>

@@ -1,0 +1,516 @@
+<template>
+  <div class="column full-height no-wrap">
+    <BibleSelector
+      ref="selector"
+      :bible="tab.bible || 'NET'"
+      :b="tab.b"
+      :c="tab.c"
+      :v="tab.v"
+      @change="onNavigate"
+      @verse="onVerseSelect"
+    >
+      <template #actions>
+        <q-btn
+          v-if="area === 1"
+          flat
+          dense
+          round
+          icon="vertical_split"
+          size="sm"
+          :title="store.t('Open Parallel Bible in Tool Area')"
+          @click="openParallelInArea2"
+        />
+        <q-btn flat dense round icon="menu_book" size="sm" :title="store.t(bookHasNote ? 'Book (note saved)' : 'Book')" :color="bookHasNote ? 'secondary' : undefined">
+          <q-menu>
+            <q-list dense style="min-width: 220px">
+              <q-item clickable v-close-popup @click="openChapterTool('BookIndex', 'Book Indexes')">
+                <q-item-section>{{ store.t('Book Indexes') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="openChapterTool('Timelines', 'Bible Timelines')">
+                <q-item-section>{{ store.t('Bible Timelines') }}</q-item-section>
+              </q-item>
+              <q-item v-if="hasStudyArticle" clickable v-close-popup @click="openStudy">
+                <q-item-section>{{ store.t('Introduction') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="openBookNote">
+                <q-item-section>{{ store.t('Book Note') }}</q-item-section>
+              </q-item>
+              <q-separator />
+              <q-item v-for="section in analysisSections" :key="section" clickable v-close-popup @click="openAnalysis(section)">
+                <q-item-section>{{ store.t(section) }}</q-item-section>
+              </q-item>
+            </q-list>
+          </q-menu>
+        </q-btn>
+        <q-btn flat dense round icon="more_vert" size="sm" :title="store.t(chapterHasNote ? 'Chapter (note saved)' : 'Chapter')" :color="chapterHasNote ? 'secondary' : undefined">
+          <q-menu>
+            <q-list dense style="min-width: 240px">
+              <q-item clickable v-close-popup @click="openBookAnalysis">
+                <q-item-section>{{ store.t('Book Analysis') }}</q-item-section>
+              </q-item>
+              <q-separator />
+              <q-item clickable v-close-popup @click="copyChapter">
+                <q-item-section>{{ store.t('Copy Chapter') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="bookmarkChapter">
+                <q-item-section>{{ chapterBookmarked ? store.t('Remove chapter bookmark') : store.t('Bookmark Chapter') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="addChapterToNotepad">
+                <q-item-section>{{ store.t('Add to Notepad') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="openChapterTool('Audio', 'Bible Audio')">
+                <q-item-section>{{ store.t('Bible Audio') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="openChapterTool('Podcast', 'Bible Podcast')">
+                <q-item-section>{{ store.t('Bible Podcast') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="openChapterTool('CompareChapter', 'Chapter Comparison')">
+                <q-item-section>{{ store.t('Chapter Comparison') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="openChapterTool('Summary', 'Chapter Summary')">
+                <q-item-section>{{ store.t('Chapter Summary') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="openChapterMap">
+                <q-item-section>{{ store.t('Chapter Map') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="openChapterJourney">
+                <q-item-section>{{ store.t('Chapter Journey') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="openChapterStudy">
+                <q-item-section>{{ store.t('Chapter Study') }}</q-item-section>
+              </q-item>
+              <q-separator />
+              <q-item clickable v-close-popup @click="openChapterTool('BookIndex', 'Book Indexes')">
+                <q-item-section>{{ store.t('Book Indexes') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="openChapterTool('ChapterIndex', 'Chapter Indexes')">
+                <q-item-section>{{ store.t('Chapter Indexes') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="openChapterTool('Indexes', 'Verse Indexes')">
+                <q-item-section>{{ store.t('Verse Indexes') }}</q-item-section>
+              </q-item>
+              <q-separator />
+              <q-item clickable v-close-popup @click="openBookNote">
+                <q-item-section>{{ store.t('Book Note') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="openChapterNote">
+                <q-item-section>{{ store.t('Chapter Note') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="openVerseNote">
+                <q-item-section>{{ store.t('Verse Note') }}</q-item-section>
+              </q-item>
+              <q-separator />
+              <q-item-label header>{{ store.t('Search selection') }}</q-item-label>
+              <q-item clickable v-close-popup @click="searchSelection('bible')">
+                <q-item-section>{{ store.t('This Bible') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="searchSelection('ot')">
+                <q-item-section>{{ store.t('Old Testament') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="searchSelection('nt')">
+                <q-item-section>{{ store.t('New Testament') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="searchSelection('book')">
+                <q-item-section>{{ store.t('This book') }}</q-item-section>
+              </q-item>
+            </q-list>
+          </q-menu>
+        </q-btn>
+        <q-btn flat dense round icon="format_list_bulleted" size="sm" :title="store.t('Verse Tools')" @click="openVerseTools" />
+        <q-btn flat dense round icon="download" size="sm" :title="store.t('Download')">
+          <q-menu>
+            <q-list dense>
+              <q-item clickable v-close-popup @click="exportFile('txt')">
+                <q-item-section>{{ store.t('Export TXT') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="exportFile('docx')">
+                <q-item-section>{{ store.t('Export DOCX') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="exportFile('xlsx')">
+                <q-item-section>{{ store.t('Export XLSX') }}</q-item-section>
+              </q-item>
+            </q-list>
+          </q-menu>
+        </q-btn>
+      </template>
+    </BibleSelector>
+
+    <q-scroll-area class="col q-pa-md" :class="tab.id + '_scroll'">
+      <div
+        v-if="htmlContent"
+        :class="[tab.id + '_chapter', 'bm-chapter']"
+        :data-bm-original="['ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(tab.bible || '') ? '1' : '0'"
+        :data-bm-heb="tab.b < 40 ? '1' : '0'"
+        :data-bm-bible="tab.bible || store.settings.primary_bible || 'NET'"
+        :data-bm-book="tab.b"
+        :data-bm-chapter="tab.c"
+        v-html="htmlContent"
+      />
+      <div v-if="htmlContent" class="row justify-center q-gutter-sm q-pt-lg bm-chapter-end">
+        <q-btn outline no-caps icon="chevron_left" :label="store.t('Prev Chapter')" @click="selector?.prevChapter()" />
+        <q-btn outline no-caps icon-right="chevron_right" :label="store.t('Next Chapter')" @click="selector?.nextChapter()" />
+      </div>
+      <div v-else class="text-grey text-center q-pa-xl">
+        {{ store.resources.data_available ? store.t('No content found for this chapter.') : store.t('Please place Bible data in ~/biblemate/data/ or configure a custom data folder in Settings.') }}
+      </div>
+    </q-scroll-area>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useQuasar } from 'quasar'
+import { callGo } from '../../bridge/wails'
+import { TabItem, useAppStore } from '../../stores/appStore'
+import { requestVerseMenu, scrollToVerse, selectedText } from '../../composables/useBibleEvents'
+import { searchableBible } from '../../utils/bibleOptions'
+import { setupSyncScrollForActiveTabs } from '../../composables/useSyncScroll'
+import BibleSelector from '../common/BibleSelector.vue'
+import { readerTitle } from '../../utils/bibleOptions'
+
+const props = defineProps<{
+  tab: TabItem
+  area: 1 | 2
+}>()
+
+const store = useAppStore()
+const analysisSections = [
+  'Overview',
+  'Structural Outline',
+  'Logical Flow',
+  'Historical Setting',
+  'Themes',
+  'Keywords',
+  'Theology',
+  'Canonical Placement',
+  'Practical Living',
+  'Summary',
+]
+const $q = useQuasar()
+const selector = ref<{ prevChapter: () => void; nextChapter: () => void } | null>(null)
+const htmlContent = ref('')
+const loadedChapter = ref('')
+const bookHasNote = ref(false)
+const chapterHasNote = ref(false)
+const hasStudyArticle = ref(false)
+let chapterLoad = 0
+
+function chapterKeyNow() {
+  const bible = props.tab.bible || store.settings.primary_bible || 'NET'
+  return `${bible}:${props.tab.b}:${props.tab.c}`
+}
+
+function chapterScroller() {
+  return document.querySelector(`.${props.tab.id}_scroll .q-scrollarea__container`) as HTMLElement | null
+}
+
+async function afterPaint() {
+  await nextTick()
+  await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+}
+
+async function loadChapter() {
+  const gen = ++chapterLoad
+  const bible = props.tab.bible || store.settings.primary_bible || 'NET'
+  const chapterKey = `${bible}:${props.tab.b}:${props.tab.c}`
+  const chapterChanged = loadedChapter.value !== chapterKey
+  const verseAtStart = props.tab.v
+  const keptTop = !chapterChanged ? (chapterScroller()?.scrollTop || 0) : 0
+  const html = await callGo<string>('GetBibleChapterHTML', bible, props.tab.b, props.tab.c)
+  if (gen !== chapterLoad) return
+  loadedChapter.value = chapterKey
+  htmlContent.value = html || ''
+  const noted = (await callGo<string[]>('GetChapterNotesVerses', props.tab.b, props.tab.c)) || []
+  if (gen !== chapterLoad) return
+  chapterHasNote.value = noted.includes('0')
+  bookHasNote.value = await callGo<boolean>('HasBookNote', props.tab.b)
+  if (gen !== chapterLoad) return
+  hasStudyArticle.value = await callGo<boolean>('HasStudyArticle', bible, props.tab.b)
+  if (gen !== chapterLoad) return
+  await afterPaint()
+  if (gen !== chapterLoad) return
+  const root = chapterScroller()
+  if (!chapterChanged && props.tab.v === verseAtStart) {
+    if (root) root.scrollTop = keptTop
+  } else if (props.tab.v > 1) {
+    scrollPaneTo(props.tab.v)
+  } else if (root) {
+    root.scrollTop = 0
+  }
+  setupSyncScrollForActiveTabs()
+}
+
+function onNavigate(p: { bible: string; b: number; c: number; v: number }) {
+  if (props.area === 1) {
+    store.openInArea1(p.bible, p.b, p.c, p.v)
+  } else {
+    store.openInArea2(readerTitle(p.bible), {
+      bible: p.bible,
+      b: p.b,
+      c: p.c,
+      v: p.v,
+      label: `${p.bible} ${store.bookName(p.b)} ${p.c}`,
+    })
+  }
+}
+
+function onVerseSelect(v: number) {
+  store.selectVerse(props.tab.id, v)
+  if (props.area === 1 || !store.syncScrollEnabled) return
+  const bible = store.activeTab1
+  if (bible && bible.b === props.tab.b && bible.c === props.tab.c) store.selectVerse(bible.id, v)
+}
+
+function paneChapter() {
+  return document.querySelector(`.${props.tab.id}_chapter`)
+}
+
+function scrollPaneTo(v: number) {
+  const root = paneChapter()
+  const id = `v${props.tab.b}.${props.tab.c}.${v}`
+  const el = root?.querySelector(`[id="${id}"]`) as HTMLElement | null
+  const scroller = chapterScroller()
+  if (el && scroller) {
+    const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+    scroller.scrollTop = Math.max(0, top - 8)
+    el.classList.add('verse-flash')
+    window.setTimeout(() => el.classList.remove('verse-flash'), 1800)
+    return
+  }
+  scrollToVerse(id, root)
+}
+
+watch(
+  () => props.tab.v,
+  (v) => {
+    if (!htmlContent.value || !v) return
+    if (loadedChapter.value !== chapterKeyNow()) return
+    scrollPaneTo(v)
+  },
+)
+
+function openVerseTools() {
+  const root = document.querySelector(`.${props.tab.id}_chapter`) as HTMLElement | null
+  requestVerseMenu(props.tab.b, props.tab.c, props.tab.v || 1, props.tab.bible || store.currentBible, root)
+}
+
+function openParallelInArea2() {
+  const sec = store.settings.secondary_bible || 'KJV'
+  store.openInArea2('Bible', {
+    bible: sec,
+    b: props.tab.b,
+    c: props.tab.c,
+    v: props.tab.v,
+    label: `${sec} ${store.bookName(props.tab.b)} ${props.tab.c}`,
+  }, true)
+}
+
+function chapterPlain() {
+  const tmp = document.createElement('div')
+  tmp.innerHTML = htmlContent.value
+  tmp.querySelectorAll('.bm-note-mark').forEach((el) => el.remove())
+  const verses = Array.from(tmp.querySelectorAll('verse'))
+  const ref = `${store.bookName(props.tab.b, true)} ${props.tab.c}`
+  if (!verses.length) {
+    const text = (tmp.innerText || '').replace(/[ \t]+\n/g, '\n').trim()
+    return text ? `# ${ref}\n\n${text}` : `# ${ref}`
+  }
+  const lines: string[] = []
+  for (const verse of verses) {
+    const vid = verse.querySelector('vid')
+    const n = (vid?.textContent || '').trim()
+    let heading = ''
+    if (vid) {
+      const range = document.createRange()
+      range.setStart(verse, 0)
+      range.setEndBefore(vid)
+      heading = range.toString().replace(/\s+/g, ' ').trim()
+      vid.remove()
+    }
+    const body = (verse.textContent || '').replace(/\s+/g, ' ').trim()
+    if (heading) lines.push(heading)
+    if (n && body) lines.push(`[${n}] ${body}`)
+    else if (body) lines.push(body)
+  }
+  return `# ${ref}\n\n${lines.join('\n')}`
+}
+
+async function copyChapter() {
+  const text = chapterPlain()
+  try {
+    await navigator.clipboard.writeText(text)
+    $q.notify({ message: store.t('Chapter copied'), type: 'positive', timeout: 1200 })
+  } catch {
+    $q.notify({ message: store.t('Could not copy the chapter'), type: 'warning' })
+  }
+}
+
+const chapterBookmarked = computed(() => store.isBookmarked(props.tab.b, props.tab.c, 0, props.tab.bible || store.currentBible))
+
+function bookmarkChapter() {
+  const added = store.addBookmark(props.tab.b, props.tab.c, 0, props.tab.bible || store.currentBible)
+  $q.notify({ message: store.t(added ? 'Chapter bookmarked' : 'Bookmark removed'), type: added ? 'positive' : 'info', timeout: 1200 })
+}
+
+async function addChapterToNotepad() {
+  const block = chapterPlain()
+  const current = (await callGo<string>('GetNotepad')) || ''
+  const sep = current && !current.endsWith('\n') ? '\n\n' : current ? '\n' : ''
+  await callGo('SaveNotepad', `${current}${sep}${block}\n`)
+  store.openInArea2('Notepad', { label: store.t('Notepad') }, true)
+}
+
+function openChapterTool(title: string, label: string, extra: Record<string, unknown> = {}) {
+  store.openInArea2(title, {
+    bible: props.tab.bible,
+    b: props.tab.b,
+    c: props.tab.c,
+    v: props.tab.v,
+    label: store.t(label),
+    ...extra,
+  }, true)
+}
+
+function openBookAnalysis() {
+  openChapterTool('Analysis', 'Book Analysis', { query: '' })
+}
+
+function openChapterMap() {
+  const ref = `${store.bookName(props.tab.b, true)} ${props.tab.c}`
+  openChapterTool('Maps', 'Chapter Map', { query: `${ref}:1-180` })
+}
+
+function openChapterJourney() {
+  const ref = `${store.bookName(props.tab.b, true)} ${props.tab.c}`
+  openChapterTool('Journey', 'Chapter Journey', { query: ref, v: 0 })
+}
+
+function openStudy() {
+  const name = store.bookName(props.tab.b)
+  store.openInArea2('Study', {
+    bible: props.tab.bible,
+    b: props.tab.b,
+    c: 0,
+    v: 0,
+    query: String(props.tab.b),
+    label: `${name} ${store.t('Introduction')}`,
+  }, true)
+}
+
+function openBookNote() {
+  store.focusNotes({
+    b: props.tab.b,
+    c: 0,
+    v: 0,
+    label: `${store.bookName(props.tab.b)} ${store.t('Book Note')}`,
+  })
+}
+
+function openChapterNote() {
+  store.focusNotes({
+    b: props.tab.b,
+    c: props.tab.c,
+    v: 0,
+    label: `${store.bookName(props.tab.b)} ${props.tab.c} ${store.t('Chapter Note')}`,
+  })
+}
+
+function openVerseNote() {
+  store.focusNotes({
+    b: props.tab.b,
+    c: props.tab.c,
+    v: props.tab.v || 1,
+    label: `${store.bookName(props.tab.b)} ${props.tab.c}:${props.tab.v || 1} ${store.t('Verse Note')}`,
+  })
+}
+
+function openAnalysis(section: string) {
+  store.openInArea2('Analysis', {
+    b: props.tab.b,
+    c: props.tab.c,
+    v: props.tab.v,
+    query: section,
+    label: `${store.bookName(props.tab.b)} · ${store.t(section)}`,
+  }, true)
+}
+
+function searchSelection(scope: 'bible' | 'ot' | 'nt' | 'book') {
+  const text = selectedText()
+  if (!text) {
+    $q.notify({ message: store.t('Select words in the chapter first'), type: 'warning' })
+    return
+  }
+  const installed = (store.resources.bibles || []).filter((name) => !['ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(name))
+  const bible = searchableBible(props.tab.bible || store.currentBible, installed, store.settings.primary_bible || 'NET')
+  let query = `${bible}:::${text}`
+  if (scope === 'ot') query = `${bible},OT:::${text}`
+  else if (scope === 'nt') query = `${bible},NT:::${text}`
+  else if (scope === 'book') query = `${bible},${store.bookName(props.tab.b)}:::${text}`
+  store.openInArea2('Verses', {
+    bible,
+    b: props.tab.b,
+    c: props.tab.c,
+    v: props.tab.v,
+    query,
+    label: `${store.t('Search')}: ${text.slice(0, 32)}`,
+  }, true)
+}
+
+function openChapterStudy() {
+  store.openInArea2('MultiTool', {
+    bible: props.tab.bible,
+    b: props.tab.b,
+    c: props.tab.c,
+    v: props.tab.v,
+    query: 'Chapter Study',
+    label: store.t('Chapter Study'),
+  }, true)
+}
+
+async function exportFile(ext: 'txt' | 'docx' | 'xlsx') {
+  const bible = props.tab.bible || store.currentBible
+  const pack = await callGo<{ markdown: string; text: string; headers: string[]; rows: string[][]; sheet: string }>(
+    'GetChapterExport',
+    bible,
+    props.tab.b,
+    props.tab.c,
+  )
+  const name = `${bible}_${store.bookName(props.tab.b)}_${props.tab.c}`
+  let saved = ''
+  if (ext === 'xlsx') {
+    if (!pack?.rows?.length) {
+      $q.notify({ message: store.t('Nothing to export'), type: 'warning' })
+      return
+    }
+    saved = await callGo<string>('ExportXLSX', name, pack.headers, pack.rows, pack.sheet)
+  } else if (ext === 'docx') {
+    saved = await callGo<string>('ExportDOCX', name, pack?.markdown || '')
+  } else {
+    saved = await callGo<string>('ExportTXT', name, pack?.text || '')
+  }
+  if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
+}
+
+watch(
+  () => [
+    props.tab.bible,
+    props.tab.b,
+    props.tab.c,
+    store.settings.verse_highlights,
+    store.settings.dark_mode,
+    store.settings.notes,
+    store.noteRevision,
+    store.settings.opb_ot_trans1,
+    store.settings.opb_ot_trans2,
+    store.settings.opb_nt_trans1,
+    store.settings.opb_nt_trans2,
+    store.settings.odb_ot_trans,
+    store.settings.odb_nt_trans,
+  ],
+  loadChapter,
+  { deep: true }
+)
+onMounted(loadChapter)
+
+defineExpose({ reload: loadChapter })
+</script>

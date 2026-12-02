@@ -1,0 +1,27 @@
+# Android 與 iOS 快速入門
+
+**BibleMate AI Mobile** 將完整的 BibleMate AI 桌面版研經引擎帶到手機與平板，**功能零縮水**：支援 100+ 聖經譯本、6 種閱讀模式（`ORB`、`OIB`、`OPB`、`ODB`、`OLB` 與標準版）、原文詞形分析、Strong's 提示、30+ 部註釋書、TSKe、串珠、地圖、人物關係圖、有聲聖經與本地 Markdown 筆記，全部可離線使用。
+
+---
+
+## 1. BibleMate 資料儲存位置
+
+### Android（`Documents/biblemate`）
+- Android 版會直接讀取裝置內的 **`Documents/biblemate`** 資料夾（包含 `data/`、`data_custom/`、`notes/`）；若缺少資料庫，首次啟動時可自動下載。
+- 首次啟動提示時，請授予 **「所有檔案存取權」**（`MANAGE_EXTERNAL_STORAGE`），即可直接讀寫 `Documents/biblemate`，無需重複複製數 GB 的 SQLite 資料庫。
+
+### iOS（「檔案」App 容器）
+- iOS 版會將資料庫存放在 App 專屬的 **Documents** 資料夾中，您可直接在 Apple 內建的 **「檔案」** App（**我的 iPhone / iPad → BibleMate AI**）中管理。
+- 您可以在首次啟動時透過 **Library Setup** 自動下載，或將 `data/`、`data_custom/`、`notes/` 直接複製到 **我的 iPhone → BibleMate AI**。
+
+---
+
+## 2. 手機介面與操作方式
+
+- **手機（`< 768px`）**：
+  - 預設以 **聖經（Bible）** 全螢幕開啟，確保閱讀空間最大化。
+  - 使用底部導覽列切換 **Bible（聖經）**、**Tools（工具）**、**Split（雙欄）**、**AI** 與 **More（更多功能選單）**。
+  - **輕觸（Tap）** 原文字詞或 Strong's 編號，即可彈出**底部提示卡（Tooltip）**並同步高亮相關子句與詞彙。
+  - **長按**經文可開啟**經文快捷選單**（書籤、螢光標記、筆記、註釋、詞形、引用到 AI）。
+- **平板與摺疊機（`>= 768px`）**：
+  - 自動切換為桌面風格的**可調式雙欄分割視窗**與**多工具並排工作區**。
