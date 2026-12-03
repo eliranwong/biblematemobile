@@ -100,7 +100,7 @@ import { selectionForSearch } from '../../composables/useBibleEvents'
 import { type PrintScope, shareActiveArea } from '../../utils/print'
 import { useAppStore } from '../../stores/appStore'
 import { bibleCode, verseComparisonBibles } from '../../utils/bibleOptions'
-import { isSearchTool } from '../../utils/toolMenu'
+import { isNoteToolId, isSearchTool, noteTabPayload, toolLabel } from '../../utils/toolMenu'
 
 const store = useAppStore()
 const sourceURL = 'https://github.com/eliranwong/biblematemobile'
@@ -138,7 +138,9 @@ const studyTools = [
   { id: 'Podcast', label: 'Bible Podcast', icon: 'podcasts' },
   { id: 'ReadingPlan', label: 'Bible Reading Plan', icon: 'event_available' },
   { id: 'Books', label: 'Books', icon: 'book' },
-  { id: 'Notes', label: 'Notes', icon: 'edit_note' },
+  { id: 'BookNote', label: 'Book Note', icon: 'edit_note' },
+  { id: 'ChapterNote', label: 'Chapter Note', icon: 'edit_note' },
+  { id: 'VerseNote', label: 'Verse Note', icon: 'edit_note' },
   { id: 'Notepad', label: 'Notepad', icon: 'note_alt' },
   { id: 'MultiTool', label: 'Multi-Tool Workspace', icon: 'dashboard' },
 ]
@@ -198,6 +200,11 @@ function openVerseComparison() {
 function openTool(id: string) {
   if (id === 'VerseComparison') {
     openVerseComparison()
+    return
+  }
+  if (isNoteToolId(id)) {
+    const bcv = store.currentBCV
+    store.focusNotes(noteTabPayload(id, bcv, store.bookName(bcv.b), store.t(toolLabel[id])))
     return
   }
   const query = isSearchTool(id) ? selectionForSearch() : ''

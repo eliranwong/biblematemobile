@@ -82,7 +82,31 @@
             </q-input>
           </div>
         </div>
+        <q-input
+          :model-value="verseLimit"
+          type="number"
+          outlined
+          class="q-mt-sm bm-verse-limit"
+          :min="1"
+          :max="50000"
+          :label="store.t('Verse display limit')"
+          :hint="store.t('Maximum verses shown at one time.')"
+          @update:model-value="store.settings.verses_limit = clampVerseLimit($event)"
+        >
+          <template #append>
+            <div class="bm-limit-step column">
+              <button type="button" class="bm-limit-btn" @click="stepVerseLimit(1)">
+                <q-icon name="arrow_drop_up" />
+              </button>
+              <button type="button" class="bm-limit-btn" @click="stepVerseLimit(-1)">
+                <q-icon name="arrow_drop_down" />
+              </button>
+            </div>
+          </template>
+        </q-input>
 
+        <q-separator />
+        <div class="text-subtitle2">{{ store.t('Toggle Features') }}</div>
         <div class="bm-grid items-center bm-toggles">
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.dark_mode" :label="store.t('Dark Mode')" />
@@ -112,88 +136,6 @@
         </div>
 
         <q-separator />
-        <div class="text-subtitle2">{{ store.t('Semantic Searches') }}</div>
-        <div class="text-caption text-grey-7">{{ store.t('How many closest articles or verses to keep when a search ranks by meaning.') }}</div>
-        <div class="bm-grid">
-          <div class="bm-span-6">
-            <div class="text-caption">{{ store.t('Similar articles') }}: {{ store.settings.top_similar_entries || 5 }}</div>
-            <q-slider
-              :model-value="store.settings.top_similar_entries || 5"
-              :min="3"
-              :max="30"
-              :step="1"
-              label
-              color="primary"
-              @update:model-value="store.settings.top_similar_entries = $event"
-            />
-          </div>
-          <div class="bm-span-6">
-            <div class="text-caption">{{ store.t('Similar verses') }}: {{ store.settings.top_similar_verses || 20 }}</div>
-            <q-slider
-              :model-value="store.settings.top_similar_verses || 20"
-              :min="5"
-              :max="100"
-              :step="1"
-              label
-              color="primary"
-              @update:model-value="store.settings.top_similar_verses = $event"
-            />
-          </div>
-        </div>
-        <q-input
-          v-model="store.settings.ollama_server"
-          outlined
-          dense
-          clearable
-          autocomplete="off"
-          class="q-mt-sm"
-          :label="store.t('Ollama server')"
-          placeholder="http://127.0.0.1:11434"
-        />
-        <q-btn flat dense no-caps color="primary" icon="menu_book" class="q-mt-xs" :label="store.t('Ollama setup instructions')" @click="openLink(ollamaDocsURL)" />
-
-        <q-separator />
-        <div class="text-subtitle2">{{ store.t('BibleMate Agents') }}</div>
-        <div class="text-caption text-grey-7">
-          {{ store.t('Agents run through the signed-in Antigravity, Claude Code, Grok Build, or Codex CLI. Choose the CLI, a persona, and a skill in the Agents panel. No API key is used.') }}
-        </div>
-        <q-btn flat dense no-caps color="primary" icon="menu_book" class="q-mt-xs" :label="store.t('Agents instructions')" @click="openLink(agentsDocsURL)" />
-
-        <q-separator />
-        <div class="text-subtitle2">{{ store.t('Cloud Notes Sync') }}</div>
-        <div class="text-caption text-grey-7">
-          {{ store.t('Notes can sync through Google Drive. The client id and secret come from a Google Cloud OAuth client.') }}
-        </div>
-        <q-btn flat dense no-caps color="primary" icon="menu_book" class="q-mt-xs" :label="store.t('Notes sync instructions')" @click="openLink(notesDocsURL)" />
-        <q-input
-          v-model="store.settings.google_client_id"
-          :type="showGoogleId ? 'text' : 'password'"
-          outlined
-          dense
-          autocomplete="off"
-          class="q-mt-sm"
-          :label="store.t('Google client ID')"
-        >
-          <template #append>
-            <q-icon :name="showGoogleId ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showGoogleId = !showGoogleId" />
-          </template>
-        </q-input>
-        <q-input
-          v-model="store.settings.google_client_secret"
-          :type="showGoogleSecret ? 'text' : 'password'"
-          outlined
-          dense
-          autocomplete="off"
-          class="q-mt-sm"
-          :label="store.t('Google client secret')"
-        >
-          <template #append>
-            <q-icon :name="showGoogleSecret ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showGoogleSecret = !showGoogleSecret" />
-          </template>
-        </q-input>
-
-        </div>
-        <div class="bm-settings-col">
         <div class="text-subtitle2">{{ store.t('Bible & Study Resources') }}</div>
         <div class="bm-grid">
           <div class="bm-span-6">
@@ -289,38 +231,118 @@
             <q-select v-model="store.settings.odb_nt_trans" :options="translationBibles" outlined dense :label="store.t('ODB NT Translation')" />
           </div>
         </div>
-        <q-separator />
-        <div class="text-subtitle2">{{ store.t('Data & Local HTTP API') }}</div>
+
+        </div>
+        <div class="bm-settings-col">
+        <div class="text-subtitle2">{{ store.t('Cloud Notes Sync') }}</div>
+        <div class="text-caption text-grey-7">
+          {{ store.t('Notes can sync through Google Drive. The client id and secret come from a Google Cloud OAuth client.') }}
+        </div>
+        <q-btn flat dense no-caps color="primary" icon="menu_book" class="q-mt-xs" :label="store.t('Notes sync instructions')" @click="openLink(notesDocsURL)" />
         <q-input
-          :model-value="verseLimit"
-          type="number"
+          v-model="store.settings.google_client_id"
+          :type="showGoogleId ? 'text' : 'password'"
           outlined
-          class="q-mb-sm bm-verse-limit"
-          :min="1"
-          :max="50000"
-          :label="store.t('Verse display limit')"
-          :hint="store.t('Maximum verses shown at one time.')"
-          @update:model-value="store.settings.verses_limit = clampVerseLimit($event)"
+          dense
+          autocomplete="off"
+          class="q-mt-sm"
+          :label="store.t('Google client ID')"
         >
           <template #append>
-            <div class="bm-limit-step column">
-              <button type="button" class="bm-limit-btn" @click="stepVerseLimit(1)">
-                <q-icon name="arrow_drop_up" />
-              </button>
-              <button type="button" class="bm-limit-btn" @click="stepVerseLimit(-1)">
-                <q-icon name="arrow_drop_down" />
-              </button>
-            </div>
+            <q-icon :name="showGoogleId ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showGoogleId = !showGoogleId" />
           </template>
         </q-input>
-        <q-toggle v-model="store.settings.check_library_on_launch" :label="store.t('Check for library updates at launch')" />
-        <q-toggle v-model="store.settings.check_app_on_launch" :label="store.t('Check for app updates at launch')" />
-        <div class="bm-inline">
-          <q-btn outline no-caps color="secondary" :label="store.t('Check for library updates')" @click="store.askLibrary()" />
-          <q-btn outline no-caps color="secondary" :label="store.t('Check for app updates')" @click="store.askAppUpdate()" />
-          <q-btn outline no-caps color="primary" :label="store.t('More Bible audio')" @click="openAudio" />
+        <q-input
+          v-model="store.settings.google_client_secret"
+          :type="showGoogleSecret ? 'text' : 'password'"
+          outlined
+          dense
+          autocomplete="off"
+          class="q-mt-sm"
+          :label="store.t('Google client secret')"
+        >
+          <template #append>
+            <q-icon :name="showGoogleSecret ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showGoogleSecret = !showGoogleSecret" />
+          </template>
+        </q-input>
+
+        <q-separator />
+        <div class="text-subtitle2">{{ store.t('Semantic Searches') }}</div>
+        <div class="text-caption text-grey-7">{{ store.t('How many closest articles or verses to keep when a search ranks by meaning.') }}</div>
+        <div class="bm-grid">
+          <div class="bm-span-6">
+            <div class="text-caption">{{ store.t('Similar articles') }}: {{ store.settings.top_similar_entries || 5 }}</div>
+            <q-slider
+              :model-value="store.settings.top_similar_entries || 5"
+              :min="3"
+              :max="30"
+              :step="1"
+              label
+              color="primary"
+              @update:model-value="store.settings.top_similar_entries = $event"
+            />
+          </div>
+          <div class="bm-span-6">
+            <div class="text-caption">{{ store.t('Similar verses') }}: {{ store.settings.top_similar_verses || 20 }}</div>
+            <q-slider
+              :model-value="store.settings.top_similar_verses || 20"
+              :min="5"
+              :max="100"
+              :step="1"
+              label
+              color="primary"
+              @update:model-value="store.settings.top_similar_verses = $event"
+            />
+          </div>
         </div>
-        <q-input v-model="store.settings.data_dir_override" outlined dense :label="store.t('Custom Data Folder (leave blank for ~/biblemate/data)')" />
+        <q-input
+          v-model="store.settings.ollama_server"
+          outlined
+          dense
+          clearable
+          autocomplete="off"
+          class="q-mt-sm"
+          :label="store.t('Ollama server')"
+          placeholder="http://127.0.0.1:11434"
+        />
+        <q-btn flat dense no-caps color="primary" icon="menu_book" class="q-mt-xs" :label="store.t('Ollama setup instructions')" @click="openLink(ollamaDocsURL)" />
+
+        <q-separator />
+        <div class="text-subtitle2">{{ store.t('BibleMate Agents') }}</div>
+        <div class="text-caption text-grey-7">
+          {{ store.t('Agents run through the signed-in Antigravity, Claude Code, Grok Build, or Codex CLI. Choose the CLI, a persona, and a skill in the Agents panel. No API key is used.') }}
+        </div>
+        <q-btn flat dense no-caps color="primary" icon="menu_book" class="q-mt-xs" :label="store.t('Agents instructions')" @click="openLink(agentsDocsURL)" />
+        <div class="row q-col-gutter-sm q-mt-xs">
+          <div class="col-12 col-sm-6">
+            <q-input
+              v-model="store.settings.remote_agent_url"
+              dense
+              outlined
+              clearable
+              autocomplete="off"
+              :label="store.t('Remote Agent Server URL')"
+              placeholder="http://192.168.1.x:33356 or https://..."
+            />
+          </div>
+          <div class="col-12 col-sm-6">
+            <q-input
+              v-model="store.settings.remote_agent_token"
+              dense
+              outlined
+              autocomplete="off"
+              :type="showRemoteToken ? 'text' : 'password'"
+              :label="store.t('Remote Agent Token (optional)')"
+            >
+              <template #append>
+                <q-icon :name="showRemoteToken ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showRemoteToken = !showRemoteToken" />
+              </template>
+            </q-input>
+          </div>
+        </div>
+
+        <q-separator />
+        <div class="text-subtitle2">{{ store.t('Local HTTP API') }}</div>
         <div class="bm-inline">
           <q-toggle v-model="store.settings.enable_local_http_api" :label="store.t('Enable Local HTTP API (restart required)')" />
           <q-input
@@ -348,32 +370,30 @@
         </div>
         </div>
         <q-separator class="q-my-md" />
-        <div class="text-subtitle2 q-mb-xs">{{ store.t('Remote Agent Server') }}</div>
-        <div class="text-caption text-grey-6 q-mb-sm">
-          Connect BibleMate Agents (Antigravity, Claude Code, Codex, Grok Build) to your Mac, Linux, or Google Cloud BibleMate server.
-        </div>
-        <div class="row q-col-gutter-sm q-mb-sm">
-          <div class="col-12 col-sm-6">
-            <q-input
-              v-model="store.settings.remote_agent_url"
-              dense
-              outlined
-              label="Remote Agent Server URL"
-              placeholder="http://192.168.1.x:33356 or https://..."
-            />
+        <div class="bm-settings-columns">
+          <div class="bm-settings-col">
+            <div class="text-subtitle2">{{ store.t('Data') }}</div>
+            <div class="bm-inline">
+              <q-btn outline no-caps color="primary" :label="store.t('More Bible audio')" @click="openAudio" />
+            </div>
+            <q-input v-model="store.settings.data_dir_override" outlined dense :label="store.t('Custom Data Folder (leave blank for ~/biblemate/data)')" />
           </div>
-          <div class="col-12 col-sm-6">
-            <q-input
-              v-model="store.settings.remote_agent_token"
-              dense
-              outlined
-              :type="showRemoteToken ? 'text' : 'password'"
-              label="Remote Agent Token (optional)"
-            >
-              <template #append>
-                <q-icon :name="showRemoteToken ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showRemoteToken = !showRemoteToken" />
-              </template>
-            </q-input>
+          <div class="bm-settings-col">
+            <div class="text-subtitle2">{{ store.t('Updates') }}</div>
+            <div class="bm-inline">
+              <div>
+                <q-toggle v-model="store.settings.check_library_on_launch" :label="store.t('Data updates at launch')" />
+                <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Automatically check for Bible, commentary, and study data updates when the app starts.') }}</q-tooltip>
+              </div>
+              <div>
+                <q-toggle v-model="store.settings.check_app_on_launch" :label="store.t('App updates at launch')" />
+                <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Automatically check for a new version of BibleMate AI when the app starts.') }}</q-tooltip>
+              </div>
+            </div>
+            <div class="bm-inline">
+              <q-btn outline no-caps color="secondary" :label="store.t('Check for data updates')" @click="store.askLibrary()" />
+              <q-btn outline no-caps color="secondary" :label="store.t('Check for app updates')" @click="store.askAppUpdate()" />
+            </div>
           </div>
         </div>
         <q-separator class="q-my-md" />

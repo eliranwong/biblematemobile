@@ -478,6 +478,11 @@ div.e {
   margin: 0 5%;
   padding: 5px 10px;
 }
+div.bhsa a,
+div.e a {
+  color: var(--bm-ckind-color);
+  text-decoration: none;
+}
 div.c {
   vertical-align: top;
   text-align: left;

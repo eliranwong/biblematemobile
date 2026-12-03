@@ -182,7 +182,7 @@
                   <q-menu>
                     <q-list dense class="scroll" style="min-width: 240px; max-height: 420px">
                       <template v-for="id in studyToolIds" :key="id">
-                        <q-separator v-if="id === 'Notes' || id === 'MultiTool'" class="q-my-xs" />
+                        <q-separator v-if="id === 'BookNote' || id === 'MultiTool'" class="q-my-xs" />
                         <q-item clickable v-close-popup class="bm-tool-launch" @click="addArea2Tab(id)">
                           <q-item-section>{{ store.t(toolLabel[id] || id) }}</q-item-section>
                         </q-item>
@@ -377,7 +377,7 @@ import ParousiaView from './components/teachings/ParousiaView.vue'
 import CollectionTool from './components/tools/CollectionTool.vue'
 import NamesTool from './components/tools/NamesTool.vue'
 import AiChatView from './components/ai/AiChatView.vue'
-import { isSearchTool, searchToolIds, studyToolIds, toolLabel, toolOptions } from './utils/toolMenu'
+import { isNoteToolId, isSearchTool, noteTabPayload, searchToolIds, studyToolIds, toolLabel, toolOptions } from './utils/toolMenu'
 import { groupedBibleOptions, verseComparisonBibles } from './utils/bibleOptions'
 import { type PrintScope, shareActiveArea } from './utils/print'
 import {
@@ -595,6 +595,11 @@ function chooseTool(id: string, title: string) {
     })
     return
   }
+  if (isNoteToolId(title)) {
+    const bcv = store.currentBCV
+    store.fillToolPick(id, 'Notes', noteTabPayload(title, bcv, store.bookName(bcv.b), store.t(toolLabel[title])))
+    return
+  }
   const query = isSearchTool(title) ? selectionForSearch() : ''
   store.fillToolPick(id, title, {
     label: store.t(toolLabel[title] || title),
@@ -620,6 +625,11 @@ function addArea2Tab(title: string) {
       query: versions.length ? `${versions.join(',')}:::${ref}` : ref,
       label: store.t('Verse Comparison'),
     }, true)
+    return
+  }
+  if (isNoteToolId(title)) {
+    const bcv = store.currentBCV
+    store.openInArea2('Notes', noteTabPayload(title, bcv, store.bookName(bcv.b), store.t(toolLabel[title])), true)
     return
   }
   const query = isSearchTool(title) ? selectionForSearch() : ''
