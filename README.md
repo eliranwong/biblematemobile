@@ -15,6 +15,11 @@ Full-featured, local-first, AI-powered Bible study mobile application for **Andr
   - **`frontend/android/`**: Capacitor Android project wired with `BibleMateCorePlugin.java` (reads `/storage/emulated/0/Documents/biblemate` when present, or app-private `files/biblemate`), `MANAGE_EXTERNAL_STORAGE` / storage permissions, `biblemate://` deep links, and cleartext `127.0.0.1` localhost networking.
 - **`ios_template/`**: Ready-to-drop-in Swift `BibleMateCorePlugin.swift` and `Info.plist.additions.xml` (Files app sharing, `biblemate://` URL scheme, local networking, background audio) for `npx cap add ios`.
 
+## Sideloading & Device Guides
+
+- **Android Sideloading & Troubleshooting**: [English](docs/english/SIDELOAD_ANDROID.md) | [繁體中文](docs/traditional_chinese/SIDELOAD_ANDROID.md) | [简体中文](docs/simplified_chinese/SIDELOAD_ANDROID.md)
+- **iOS / iPadOS Sideloading & Troubleshooting**: [English](docs/english/SIDELOAD_IOS.md) | [繁體中文](docs/traditional_chinese/SIDELOAD_IOS.md) | [简体中文](docs/simplified_chinese/SIDELOAD_IOS.md)
+
 ## Quick Start (Browser Mobile Preview Today)
 
 Run the Go backend + Vite frontend locally and inspect in Chrome/Safari mobile device mode:

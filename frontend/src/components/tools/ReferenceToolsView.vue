@@ -232,7 +232,7 @@
     <div v-if="tab.title === 'Audio' || tab.title === 'Podcast'" class="column q-px-md q-pt-sm q-pb-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
       <div class="text-h6 text-center q-mb-xs">{{ nowPlayingTitle }}</div>
       <div class="row items-center q-gutter-sm">
-        <audio ref="audioPlayerEl" controls class="col" :src="currentTrackURL" @loadedmetadata="applyRate()" @ended="onTrackEnded" @play="isPlaying = true" @pause="isPlaying = false" />
+        <audio ref="audioPlayerEl" controls class="col" :src="resolvedTrackURL" @loadedmetadata="applyRate()" @ended="onTrackEnded" @play="isPlaying = true" @pause="isPlaying = false" @error="onAudioError" />
         <span v-if="clipLabel" class="text-caption text-secondary">{{ clipLabel }}</span>
         <q-select
           v-model="mediaRate"
@@ -432,7 +432,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { bindAudioPlayer, claimAudioPlayer, unbindAudioPlayer } from '../../composables/audioPlayback'
+import { bindAudioPlayer, claimAudioPlayer, resolveAudioSrc, unbindAudioPlayer } from '../../composables/audioPlayback'
 import { useQuasar } from 'quasar'
 import { marked } from 'marked'
 import { callGo } from '../../bridge/wails'
@@ -842,12 +842,21 @@ const currentTrackURL = computed(() => {
   const clips = trk.clips?.length ? trk.clips : [trk.url]
   return clips[Math.min(clipIndex.value, clips.length - 1)] || ''
 })
+const resolvedTrackURL = ref('')
+watch(currentTrackURL, async (url) => {
+  resolvedTrackURL.value = url ? await resolveAudioSrc(url) : ''
+}, { immediate: true })
 const clipLabel = computed(() => {
   const trk = tracks.value[currentTrackIndex.value]
   const n = trk?.clips?.length || 0
   if (n <= 1) return ''
   return `${clipIndex.value + 1} / ${n}`
 })
+
+function onAudioError(e: Event) {
+  const el = e.target as HTMLAudioElement | null
+  console.error('Audio element error:', el?.error?.code, el?.error?.message, 'src=', el?.currentSrc || resolvedTrackURL.value)
+}
 
 async function playTrack(idx: number) {
   if (idx < 0 || idx >= tracks.value.length) return
@@ -865,6 +874,10 @@ async function playTrack(idx: number) {
     store.followFromTool(props.tab.b, trk.verse, 1)
   }
   await nextTick()
+  if (currentTrackURL.value) {
+    resolvedTrackURL.value = await resolveAudioSrc(currentTrackURL.value)
+    await nextTick()
+  }
   document.querySelector(`[data-track="${props.tab.id}-${idx}"]`)?.scrollIntoView({ block: 'nearest' })
   if (audioPlayerEl.value) {
     audioPlayerEl.value.load()
@@ -892,6 +905,10 @@ async function onTrackEnded() {
     clipIndex.value++
     isPlaying.value = true
     await nextTick()
+    if (currentTrackURL.value) {
+      resolvedTrackURL.value = await resolveAudioSrc(currentTrackURL.value)
+      await nextTick()
+    }
     if (audioPlayerEl.value) {
       audioPlayerEl.value.load()
       try {

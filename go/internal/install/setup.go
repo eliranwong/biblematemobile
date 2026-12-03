@@ -563,15 +563,21 @@ func syncAudio(ctx context.Context, req Request, item audioModule, force bool, r
 			zips = append(zips, file)
 		}
 	}
-	present := dirHasFiles(dir)
 	manifest := loadManifest(dir)
+	// Self-heal manifests that were falsely seeded after a partial download.
+	if !force && len(manifest) > 1 && countAudioEntries(dir) < len(manifest) {
+		manifest = map[string]signature{}
+	}
+	// Only treat an unmanifested non-empty directory as a legacy pre-installed
+	// library; once a manifest exists, any unrecorded zip must be downloaded.
+	hadLegacy := len(manifest) == 0 && dirHasFiles(dir)
 	dirty := false
 	for i, file := range zips {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		recorded, has := manifest[file.Path]
-		action := ResolveAction(present, force, recorded.Parts, has, []string{file.SHA})
+		action := ResolveAction(hadLegacy || has, force, recorded.Parts, has, []string{file.SHA})
 		if action == "skip" {
 			report.Skipped++
 			continue
@@ -608,12 +614,25 @@ func syncAudio(ctx context.Context, req Request, item audioModule, force bool, r
 		_ = saveManifest(dir, manifest)
 		dirty = false
 		report.Changed++
-		present = true
 	}
 	if dirty {
 		_ = saveManifest(dir, manifest)
 	}
 	return nil
+}
+
+func countAudioEntries(dir string) int {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, entry := range entries {
+		if entry.Name() != ManifestName && !strings.HasSuffix(entry.Name(), ".partial") {
+			n++
+		}
+	}
+	return n
 }
 
 func dirHasFiles(dir string) bool {

@@ -46,7 +46,13 @@ fi
 if [[ "$TARGET" == "ios" || "$TARGET" == "all" ]]; then
   echo "Building iOS XCFramework -> ios_template/Mobilecore.xcframework"
   mkdir -p "$ROOT/ios_template"
+  rm -rf "$ROOT/ios_template/Mobilecore.xcframework"
   gomobile bind -target=ios -o "$ROOT/ios_template/Mobilecore.xcframework" ./mobilecore
+  if [[ -d "$ROOT/frontend/ios/App" ]]; then
+    echo "Syncing Mobilecore.xcframework -> frontend/ios/App/Mobilecore.xcframework"
+    rm -rf "$ROOT/frontend/ios/App/Mobilecore.xcframework"
+    cp -R "$ROOT/ios_template/Mobilecore.xcframework" "$ROOT/frontend/ios/App/Mobilecore.xcframework"
+  fi
 fi
 
 echo "Done."
