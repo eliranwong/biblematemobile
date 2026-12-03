@@ -13,7 +13,9 @@
       />
       <q-input v-model="query" dense outlined class="col" style="min-width: 90px" :placeholder="store.t(tab.title === 'Promises' ? 'Search for bible promises' : 'Search for parallel passages')" enterkeyhint="search" @keydown.enter.prevent="applyQuery" @keyup.up="restoreLast">
         <template #append>
-          <q-btn flat dense round size="sm" icon="history" :title="store.t('Restore last entry')" @click="restoreLast" />
+          <q-btn flat dense round size="sm" icon="history" @click="restoreLast">
+            <q-tooltip>{{ store.t('Restore last entry') }}</q-tooltip>
+          </q-btn>
         </template>
       </q-input>
       <q-btn color="primary" dense icon="search" :title="store.t('Search')" :loading="searching" @click="applyQuery">
@@ -75,7 +77,9 @@
           </div>
           <div v-if="verses.length" class="row items-center q-px-sm q-gutter-xs">
             <q-btn flat dense no-caps icon="bar_chart" :label="showChart ? store.t('Hide distribution') : store.t('Distribution Analysis')" @click="showChart = !showChart" />
-            <q-btn v-if="showChart && chartBars.length" flat dense round icon="image" :title="store.t('Export image')" @click="exportChart" />
+            <q-btn v-if="showChart && chartBars.length" flat dense round icon="image" @click="exportChart">
+              <q-tooltip>{{ store.t('Export image') }}</q-tooltip>
+            </q-btn>
             <span class="text-caption text-secondary">{{ visible.length }}<template v-if="limited"> / {{ matchCount }}</template> {{ store.t('verses') }}</span>
             <q-btn v-if="bookFilter != null" flat dense no-caps icon="filter_alt_off" :label="store.t('Reset Filter')" @click="clearChartFilter" />
           </div>
@@ -116,7 +120,9 @@
                     </q-menu>
                   </q-chip>
                   <q-space />
-                  <q-btn flat dense round size="sm" icon="close" :title="store.t('Remove')" @click="removeVerse(v)" />
+                  <q-btn flat dense round size="sm" icon="close" @click="removeVerse(v)">
+                    <q-tooltip>{{ store.t('Remove') }}</q-tooltip>
+                  </q-btn>
                 </div>
                 <div class="q-mt-xs bm-chapter" v-html="v.content" />
               </q-card-section>
@@ -154,7 +160,7 @@ const topicTitle = ref('')
 const verses = ref<Verse[]>([])
 const filter = ref('')
 const loading = ref(false)
-const showEntries = ref($q.screen.width >= 768)
+const showEntries = ref(false)
 const showChart = ref(false)
 const limited = ref(false)
 const bookFilter = ref<number | null>(null)

@@ -1,7 +1,9 @@
 <template>
   <div class="column full-height no-wrap">
     <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
-      <q-btn v-if="tab.title !== 'API'" flat dense round :icon="showEntries ? 'menu_open' : 'menu'" :title="store.t(showEntries ? 'Hide entries' : 'Show entries')" @click="showEntries = !showEntries" />
+      <q-btn v-if="tab.title !== 'API'" flat dense round :icon="showEntries ? 'menu_open' : 'menu'" @click="showEntries = !showEntries">
+        <q-tooltip>{{ store.t(showEntries ? 'Hide entries' : 'Show entries') }}</q-tooltip>
+      </q-btn>
       <q-select v-if="tab.title === 'Lexicons'" v-model="selectedLex" :options="store.resources.lexicons" dense outlined style="width: 96px; min-width: 84px" @update:model-value="browseLexicon" />
       <q-select
         v-if="tab.title === 'Encyclopedias'"
@@ -22,7 +24,9 @@
       />
       <q-input v-model="query" dense outlined :placeholder="searchPlaceholder" class="col" style="min-width: 110px" enterkeyhint="search" @keydown.enter.prevent="search" @keyup.up="restoreLast" @keydown="onSuggestKey">
         <template #append>
-          <q-btn flat dense round size="sm" icon="history" :title="store.t('Restore last entry')" @click="restoreLast" />
+          <q-btn flat dense round size="sm" icon="history" @click="restoreLast">
+            <q-tooltip>{{ store.t('Restore last entry') }}</q-tooltip>
+          </q-btn>
         </template>
       </q-input>
       <q-btn color="primary" dense icon="search" :title="store.t('Search')" @click="search">
@@ -37,7 +41,8 @@
       <q-btn v-if="tab.title === 'Locations' && activeKey" flat dense round icon="map" :title="store.t('Maps')" @click="openPlaceMap">
         <q-tooltip>{{ store.t('Maps') }}</q-tooltip>
       </q-btn>
-      <q-btn v-if="canExport" flat dense round icon="download" :title="store.t('Download')">
+      <q-btn v-if="canExport" flat dense round icon="download">
+        <q-tooltip>{{ store.t('Download') }}</q-tooltip>
         <q-menu>
           <q-list dense>
             <q-item clickable v-close-popup @click="exportArticle('txt')">
@@ -89,6 +94,7 @@
               <q-item-section v-if="tab.title === 'Names'" side>
                 <div class="row no-wrap">
                   <q-btn flat dense round size="sm" icon="manage_search" :color="activeKey === item.key ? 'white' : undefined" @click.stop>
+                    <q-tooltip>{{ store.t('Search') }}</q-tooltip>
                     <q-menu>
                       <q-list dense>
                         <q-item v-for="tool in nameTools" :key="tool.id" clickable v-close-popup @click="openNameIn(tool.id, item.label)">
@@ -97,7 +103,9 @@
                       </q-list>
                     </q-menu>
                   </q-btn>
-                  <q-btn flat dense round size="sm" icon="close" :color="activeKey === item.key ? 'white' : undefined" :title="store.t('Remove')" @click.stop="removeName(item)" />
+                  <q-btn flat dense round size="sm" icon="close" :color="activeKey === item.key ? 'white' : undefined" @click.stop="removeName(item)">
+                    <q-tooltip>{{ store.t('Remove') }}</q-tooltip>
+                  </q-btn>
                 </div>
               </q-item-section>
             </q-item>
@@ -110,10 +118,12 @@
       <q-scroll-area class="col q-pa-md" style="min-width: 0">
           <div v-if="location && location.lat" class="relative-position q-mb-sm">
             <div ref="locMapEl" class="bm-leaflet" style="height: 280px" />
-            <q-btn class="absolute-top-right q-ma-sm" style="z-index: 500" round dense color="primary" icon="center_focus_strong" :title="store.t('Restore Center')" @click="restoreMapCenter" />
+            <q-btn class="absolute-top-right q-ma-sm" style="z-index: 500" round dense color="primary" icon="center_focus_strong" @click="restoreMapCenter">
+              <q-tooltip>{{ store.t('Restore Center') }}</q-tooltip>
+            </q-btn>
           </div>
           <div v-if="seeTarget" class="bm-study-html">
-            <ref @click="jumpToName(seeTarget)">{{ detailHtml }}</ref>
+            <component :is="'ref'" @click="jumpToName(seeTarget)">{{ detailHtml }}</component>
           </div>
           <div v-else-if="detailHtml" class="bm-study-html" v-html="detailHtml" />
           <div v-if="verseQuery || (tab.title === 'Characters' && activeKey) || (tab.title === 'Locations' && activeKey)" class="row justify-center q-gutter-sm q-mt-md">
@@ -249,7 +259,7 @@ async function showLocationMap() {
   })
   setTimeout(() => locMap?.invalidateSize(), 200)
 }
-const showEntries = ref($q.screen.width >= 768)
+const showEntries = ref(false)
 const indexPrefixes = /^(BP|BL|HIT|NAV|TCR|TOR|TOP|AMT|BBD|BMC|BUC|CBA|DRE|EAS|FAU|FOS|HBN|MOR|PMD|SBD|USS|VNT|DAC|DCG|HAS|ISBE|ISB|KIT|MSC)\d+$/
 const verseQuery = computed(() => {
   const q = (activeKey.value || query.value).trim()

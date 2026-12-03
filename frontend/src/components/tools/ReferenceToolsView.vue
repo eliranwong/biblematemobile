@@ -12,7 +12,9 @@
         <q-tooltip>TXT</q-tooltip>
       </q-btn>
       <template v-if="tab.title === 'Timelines' && currentPeriod">
-        <q-btn flat dense round icon="chevron_left" :disable="timelineIndex <= 0" @click="timelineIndex--" />
+        <q-btn flat dense round icon="chevron_left" :disable="timelineIndex <= 0" @click="timelineIndex--">
+          <q-tooltip>{{ store.t('Previous') }}</q-tooltip>
+        </q-btn>
         <q-select
           :model-value="currentPeriod.id"
           :options="timelinePeriods.map((p) => ({ label: p.title, value: p.id }))"
@@ -23,7 +25,9 @@
           style="min-width: 110px; flex: 1 1 120px"
           @update:model-value="selectTimeline"
         />
-        <q-btn flat dense round icon="chevron_right" :disable="timelineIndex >= timelinePeriods.length - 1" @click="timelineIndex++" />
+        <q-btn flat dense round icon="chevron_right" :disable="timelineIndex >= timelinePeriods.length - 1" @click="timelineIndex++">
+          <q-tooltip>{{ store.t('Next') }}</q-tooltip>
+        </q-btn>
         <q-toggle v-model="fitTimeline" dense :label="store.t('Fit width')" />
         <q-btn flat dense round icon="image" :title="store.t('Export image')" @click="exportTimeline">
           <q-tooltip>{{ store.t('Export image') }}</q-tooltip>
@@ -43,7 +47,9 @@
           @popup-show="refreshBooks"
           @update:model-value="loadBookChapters()"
         />
-        <q-btn flat dense round icon="chevron_left" :disable="bookChapterIndex <= 0" @click="stepBook(-1)" />
+        <q-btn flat dense round icon="chevron_left" :disable="bookChapterIndex <= 0" @click="stepBook(-1)">
+          <q-tooltip>{{ store.t('Previous') }}</q-tooltip>
+        </q-btn>
         <q-select
           v-if="bookChapters.length"
           v-model="selectedChapter"
@@ -61,10 +67,16 @@
           @popup-show="refreshBookChapters"
           @update:model-value="loadBookContent"
         />
-        <q-btn flat dense round icon="chevron_right" :disable="bookChapterIndex < 0 || bookChapterIndex >= bookChapters.length - 1" @click="stepBook(1)" />
+        <q-btn flat dense round icon="chevron_right" :disable="bookChapterIndex < 0 || bookChapterIndex >= bookChapters.length - 1" @click="stepBook(1)">
+          <q-tooltip>{{ store.t('Next') }}</q-tooltip>
+        </q-btn>
         <q-input v-model="bookQuery" dense outlined style="min-width: 100px; flex: 1 1 110px" :placeholder="store.t('Search this book')" enterkeyhint="search" @keydown.enter.prevent="searchBook" />
-        <q-btn dense color="primary" icon="search" @click="searchBook" />
-        <q-btn flat dense round icon="content_copy" :title="store.t('Copy')" @click="copyBook" />
+        <q-btn dense color="primary" icon="search" @click="searchBook">
+          <q-tooltip>{{ store.t('Search') }}</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round icon="content_copy" @click="copyBook">
+          <q-tooltip>{{ store.t('Copy') }}</q-tooltip>
+        </q-btn>
       </template>
       <q-select
         v-if="tab.title === 'Audio'"
@@ -83,7 +95,9 @@
         @filter="filterAudio"
       />
       <template v-if="tab.title === 'Audio' || tab.title === 'Podcast'">
-        <q-btn flat dense round icon="chevron_left" @click="stepPassage(-1)" />
+        <q-btn flat dense round icon="chevron_left" @click="stepPassage(-1)">
+          <q-tooltip>{{ store.t('Previous') }}</q-tooltip>
+        </q-btn>
         <q-select
           :model-value="tab.b"
           :options="filteredMediaBooks"
@@ -157,13 +171,21 @@
           @filter="filterAudioVerses"
           @update:model-value="goAudioVerse"
         />
-        <q-btn flat dense round icon="chevron_right" @click="stepPassage(1)" />
+        <q-btn flat dense round icon="chevron_right" @click="stepPassage(1)">
+          <q-tooltip>{{ store.t('Next') }}</q-tooltip>
+        </q-btn>
       </template>
       <template v-else-if="tab.title === 'Indexes' || tab.title === 'Summary'">
-        <q-btn flat dense round icon="chevron_left" @click="stepStudy(-1)" />
+        <q-btn flat dense round icon="chevron_left" @click="stepStudy(-1)">
+          <q-tooltip>{{ store.t('Previous') }}</q-tooltip>
+        </q-btn>
         <q-input v-model="passage" dense outlined style="min-width: 110px; flex: 1 1 120px" :placeholder="store.bookName(43, true) + ' 3:16'" enterkeyhint="go" @keydown.enter.prevent="jumpStudy" />
-        <q-btn dense color="primary" icon="search" @click="jumpStudy" />
-        <q-btn flat dense round icon="chevron_right" @click="stepStudy(1)" />
+        <q-btn dense color="primary" icon="search" @click="jumpStudy">
+          <q-tooltip>{{ store.t('Search') }}</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round icon="chevron_right" @click="stepStudy(1)">
+          <q-tooltip>{{ store.t('Next') }}</q-tooltip>
+        </q-btn>
         <q-btn v-if="tab.title === 'Summary'" flat dense round icon="content_copy" :title="store.t('Copy')" @click="copySummary">
           <q-tooltip>{{ store.t('Copy') }}</q-tooltip>
         </q-btn>
@@ -284,18 +306,21 @@
         >
           <div v-if="verseOpen[section.key]" class="q-pa-sm">
             <div v-if="!verseLoaded[section.key]" class="text-grey">{{ store.t('Loading...') }}</div>
-            <template v-else-if="verseChips(section.key).length">
-              <q-chip
-                v-for="chip in verseChips(section.key)"
-                :key="chip.id"
-                clickable
-                dense
-                color="primary"
-                text-color="white"
-                @click="openIndexChip(chip)"
-              >{{ chip.label }}</q-chip>
+            <template v-else-if="verseChipGroups(section.key).length">
+              <div v-for="sub in verseChipGroups(section.key)" :key="sub.title || section.key" class="q-mb-xs">
+                <div v-if="sub.title" class="text-caption text-weight-bold text-secondary">{{ sub.title }}</div>
+                <q-chip
+                  v-for="chip in sub.chips"
+                  :key="chip.id"
+                  clickable
+                  dense
+                  outline
+                  color="primary"
+                  :icon="section.icon"
+                  @click="openVerseChip(section.key, chip)"
+                >{{ chip.label || chip.id }}</q-chip>
+              </div>
             </template>
-            <div v-else-if="verseHtml[section.key]" class="bm-study-html" v-html="verseHtml[section.key]" />
             <div v-else class="text-grey">{{ store.t('No entries found for this category.') }}</div>
           </div>
         </q-expansion-item>
@@ -380,7 +405,9 @@
             @click="toggleTrack(idx)"
           >
             <q-item-section avatar>
-              <q-btn flat round dense color="primary" :icon="currentTrackIndex === idx && isPlaying ? 'volume_up' : 'volume_off'" />
+              <q-btn flat round dense color="primary" :icon="currentTrackIndex === idx && isPlaying ? 'volume_up' : 'volume_off'">
+                <q-tooltip>{{ store.t('Play') }}</q-tooltip>
+              </q-btn>
             </q-item-section>
             <q-item-section>
               <div v-if="tab.title === 'Podcast'" class="bm-chapter">
@@ -589,41 +616,43 @@ const verseIndexSections = [
   { key: 'dictionaries', icon: 'import_contacts' },
   { key: 'encyclopedia', icon: 'school' },
 ]
-const verseHtml = ref<Record<string, string>>({})
+const verseChipsMap = ref<Record<string, { id: string; label: string }[]>>({})
 const verseLoaded = ref<Record<string, boolean>>({})
 const verseOpen = ref<Record<string, boolean>>({ exlbt: true })
 let verseGeneration = 0
 const verseJobs = new Map<string, Promise<void>>()
 const summarySource = ref('')
 interface CollectionHit { tool: number; number: number; topic: string; key: string }
-interface IndexChip { fn: string; id: string; label: string }
+interface VerseChip { id: string; label: string }
 const verseCollections = ref<{ promises: CollectionHit[]; parallels: CollectionHit[] }>({ promises: [], parallels: [] })
-const indexChipRe = /emitEvent\('(exlbp|exlbl|exlbt)(?:_[a-z]+)?',\s*\['([^']+)'\][\s\S]*?>([^<]+)<\/ref>/g
 
-function personChipLabel(fn: string, label: string) {
-  if (fn !== 'exlbp') return label
-  const cut = label.indexOf('|')
-  return (cut >= 0 ? label.slice(0, cut) : label).trim()
+function verseModuleOf(kind: string, id: string) {
+  if (kind === 'encyclopedia') return id.split(':::')[0] || 'Encyclopedia'
+  return id.match(/^[A-Za-z]+/)?.[0] || 'Other'
 }
 
-function indexChips(key: string, html: string) {
-  if (!key.startsWith('exlbp') && !key.startsWith('exlbl')) return []
-  const seen = new Set<string>()
-  const chips: IndexChip[] = []
-  indexChipRe.lastIndex = 0
-  let match: RegExpExecArray | null
-  while ((match = indexChipRe.exec(html))) {
-    const id = match[2]
-    if (seen.has(id)) continue
-    seen.add(id)
-    chips.push({ fn: match[1], id, label: personChipLabel(match[1], match[3].trim()) })
+function verseChipGroups(key: string): { title: string; chips: VerseChip[] }[] {
+  const chips = verseChipsMap.value[key] || []
+  if (!chips.length) return []
+  if (!['exlbt', 'dictionaries', 'encyclopedia'].includes(key)) {
+    return [{ title: '', chips }]
   }
-  return chips
+  const buckets = new Map<string, VerseChip[]>()
+  for (const chip of chips) {
+    const title = verseModuleOf(key, chip.id)
+    buckets.set(title, [...(buckets.get(title) || []), chip])
+  }
+  return [...buckets.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([title, list]) => ({ title, chips: list }))
 }
 
-function openIndexChip(chip: IndexChip) {
-  const title = chip.fn === 'exlbp' ? 'Characters' : chip.fn === 'exlbl' ? 'Locations' : 'Topics'
-  store.openInArea2(title, { query: chip.id, label: chip.label }, true)
+function openVerseChip(key: string, chip: VerseChip) {
+  if (key === 'exlbp') store.openInArea2('Characters', { query: chip.id, label: chip.label }, true)
+  else if (key === 'exlbl') store.openInArea2('Locations', { query: chip.id, label: chip.label }, true)
+  else if (key === 'exlbt') store.openInArea2('Topics', { query: chip.id, label: chip.label }, true)
+  else if (key === 'dictionaries') store.openInArea2('Dictionaries', { query: chip.id, label: chip.label }, true)
+  else store.openInArea2('Encyclopedias', { query: chip.id, label: chip.label }, true)
 }
 
 function openCollection(title: 'Promises' | 'Parallels', item: CollectionHit) {
@@ -1293,21 +1322,17 @@ function indexTitle(key: string) {
   return store.t(names[indexBase(key)] || key)
 }
 
-function verseChips(key: string) {
-  return indexChips(key, verseHtml.value[key] || '')
-}
-
 function verseIndexHeading(key: string) {
   const title = indexTitle(key)
   if (!verseLoaded.value[key]) return title
-  const chips = verseChips(key)
-  return chips.length ? `${title} (${chips.length})` : title
+  const count = (verseChipsMap.value[key] || []).length
+  return count ? `${title} (${count})` : title
 }
 
 function resetVerseIndexes() {
   verseGeneration += 1
   verseJobs.clear()
-  verseHtml.value = {}
+  verseChipsMap.value = {}
   verseLoaded.value = {}
   verseOpen.value = { exlbt: true }
   verseCollections.value = { promises: [], parallels: [] }
@@ -1324,9 +1349,9 @@ async function ensureVerseSection(key: string, gen = verseGeneration) {
   const chapter = props.tab.c
   const verse = props.tab.v
   const job = (async () => {
-    const html = (await callGo<string>('GetIndexSection', book, chapter, verse, key)) || ''
+    const chips = (await callGo<VerseChip[]>('GetVerseIndexSection', book, chapter, verse, key)) || []
     if (gen !== verseGeneration) return
-    verseHtml.value = { ...verseHtml.value, [key]: html }
+    verseChipsMap.value = { ...verseChipsMap.value, [key]: chips }
     verseLoaded.value = { ...verseLoaded.value, [key]: true }
   })()
   verseJobs.set(key, job)

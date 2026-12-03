@@ -15,7 +15,9 @@
           ]"
           class="q-mr-sm"
         />
-        <q-btn icon="close" flat round dense v-close-popup />
+        <q-btn icon="close" flat round dense v-close-popup>
+          <q-tooltip>{{ store.t('Close') }}</q-tooltip>
+        </q-btn>
       </q-card-section>
 
       <q-card-section class="q-gutter-sm">

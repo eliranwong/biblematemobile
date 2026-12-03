@@ -2,41 +2,61 @@
   <q-layout view="hHh lpR fFf" class="full-height">
     <q-header elevated class="bg-primary text-white bm-mobile-header">
       <q-toolbar dense>
-        <q-btn flat dense round icon="menu" :title="shortcutHint('Left Menu Drawer', 'drawer')" @click="store.leftDrawerOpen = !store.leftDrawerOpen" />
+        <q-btn flat dense round icon="menu" @click="store.leftDrawerOpen = !store.leftDrawerOpen">
+          <q-tooltip>{{ shortcutHint('Left Menu Drawer', 'drawer') }}</q-tooltip>
+        </q-btn>
         <q-toolbar-title v-if="!isPhone" class="bm-brand text-subtitle1 text-weight-bold cursor-pointer" :title="store.t('Share')" @click="openShare">
           BibleMate AI
         </q-toolbar-title>
-        <q-btn flat dense round icon="arrow_back" :title="`${store.t('Back')} (Alt+Left)`" :disable="!store.navBack.length" @click="store.goBack()" />
-        <q-btn v-if="!isPhone" flat dense round icon="arrow_forward" :title="`${store.t('Forward')} (Alt+Right)`" :disable="!store.navForward.length" @click="store.goForward()" />
+        <q-btn flat dense round icon="arrow_back" :disable="!store.navBack.length" @click="store.goBack()">
+          <q-tooltip>{{ `${store.t('Back')} (Alt+Left)` }}</q-tooltip>
+        </q-btn>
+        <q-btn v-if="!isPhone" flat dense round icon="arrow_forward" :disable="!store.navForward.length" @click="store.goForward()">
+          <q-tooltip>{{ `${store.t('Forward')} (Alt+Right)` }}</q-tooltip>
+        </q-btn>
         <QuickSearch ref="quickSearch" />
-        <q-btn flat dense round icon="bookmarks" :title="store.t('Bookmarks & History')" @click="store.libraryDialogOpen = true" class="q-ml-xs" />
+        <q-btn flat dense round icon="bookmarks" @click="store.libraryDialogOpen = true" class="q-ml-xs">
+          <q-tooltip>{{ store.t('Bookmarks & History') }}</q-tooltip>
+        </q-btn>
 
-        <q-btn flat dense round icon="menu_book" :title="store.t('Bible')" @click="openBiblePicker(1)" class="q-mr-xs" />
+        <q-btn flat dense round icon="menu_book" @click="openBiblePicker(1)" class="q-mr-xs">
+          <q-tooltip>{{ store.t('Bible') }}</q-tooltip>
+        </q-btn>
         <template v-if="!isPhone">
-          <q-btn flat dense round icon="vertical_split" :title="store.t('Parallel Bible')" @click="openBiblePicker(2)" class="q-mr-xs" />
-          <q-btn flat dense round icon="compare" :title="store.t('Chapter Comparison')" @click="store.openInArea2('CompareChapter', {}, false)" class="q-mr-xs" />
-          <q-btn flat dense round icon="dashboard" :title="shortcutHint('Multi-Tool Workspace', 'multiTool')" @click="store.openInArea2('MultiTool', {}, false)" class="q-mr-xs" />
+          <q-btn flat dense round icon="vertical_split" @click="openBiblePicker(2)" class="q-mr-xs">
+            <q-tooltip>{{ store.t('Parallel Bible') }}</q-tooltip>
+          </q-btn>
+          <q-btn flat dense round icon="compare" @click="store.openInArea2('CompareChapter', {}, false)" class="q-mr-xs">
+            <q-tooltip>{{ store.t('Chapter Comparison') }}</q-tooltip>
+          </q-btn>
+          <q-btn flat dense round icon="dashboard" @click="store.openInArea2('MultiTool', {}, false)" class="q-mr-xs">
+            <q-tooltip>{{ shortcutHint('Multi-Tool Workspace', 'multiTool') }}</q-tooltip>
+          </q-btn>
           <q-btn
             flat
             dense
             round
             :icon="store.settings.notes !== false ? 'edit_note' : 'edit_off'"
             :color="store.settings.notes !== false ? 'secondary' : 'grey-4'"
-            :title="store.t('Notes')"
             @click="toggleNotes"
             class="q-mr-xs"
-          />
-          <q-btn flat dense round icon="smart_toy" :title="shortcutHint('BibleMate Agents', 'agents')" class="q-mr-xs" @click.stop="store.focusAgents()" />
+          >
+            <q-tooltip>{{ store.t('Notes') }}</q-tooltip>
+          </q-btn>
+          <q-btn flat dense round icon="smart_toy" class="q-mr-xs" @click.stop="store.focusAgents()">
+            <q-tooltip>{{ shortcutHint('BibleMate Agents', 'agents') }}</q-tooltip>
+          </q-btn>
           <q-btn
             flat
             dense
             round
             :icon="store.syncScrollEnabled ? 'sync' : 'sync_disabled'"
             :color="store.syncScrollEnabled ? 'secondary' : 'grey-4'"
-            :title="store.t('Sync')"
             @click="toggleSyncScroll"
             class="q-mr-xs"
-          />
+          >
+            <q-tooltip>{{ store.t('Sync') }}</q-tooltip>
+          </q-btn>
           <q-btn-group flat dense class="q-mr-xs">
             <q-btn flat dense icon="looks_one" :color="layout === 1 ? 'secondary' : 'white'" :title="shortcutHint('Bible Area Only', 'layoutBible')" @click="store.setLayout(1)" />
             <q-btn flat dense icon="vertical_split" :color="layout === 2 ? 'secondary' : 'white'" :title="shortcutHint('Bible + Tool Areas', 'layoutBoth')" @click="store.setLayout(2)" />
@@ -76,7 +96,7 @@
         >
           <template #before>
             <div v-show="layout !== 3" data-bm-area="1" class="column full-height no-wrap">
-              <div v-if="store.settings.show_tabs !== false" class="row items-center bm-tabbar">
+              <div class="row items-center bm-tabbar">
                 <q-tabs v-model="store.activeArea1Tab" dense align="left" class="col text-secondary bm-area-tabs" inline-label outside-arrows mobile-arrows>
                   <q-tab v-for="t in store.area1Tabs" :key="t.id" :name="t.id" :label="store.tabCaption(t)" no-caps>
                     <q-btn v-if="store.area1Tabs.length > 1" flat dense round icon="close" size="xs" class="q-ml-xs" @click.stop="store.closeTab(1, t.id)" />
@@ -94,7 +114,8 @@
                     </q-list>
                   </q-menu>
                 </q-btn>
-                <q-btn flat dense round icon="more_vert" size="sm" :title="store.t('Bibles')">
+                <q-btn flat dense round icon="more_vert" size="sm">
+                  <q-tooltip>{{ store.t('Bibles') }}</q-tooltip>
                   <q-menu>
                     <q-list dense style="min-width: 180px">
                       <q-item clickable v-close-popup :disable="store.area1Tabs.length < 2" @click="store.moveTab(1, -1)">
@@ -135,13 +156,16 @@
 
           <template #after>
             <div v-show="layout !== 1" data-bm-area="2" class="column full-height no-wrap">
-              <div v-if="store.settings.show_tabs !== false" class="row items-center bm-tabbar">
+              <div class="row items-center bm-tabbar">
                 <q-tabs v-model="store.activeArea2Tab" dense align="left" class="col text-secondary bm-area-tabs" inline-label outside-arrows mobile-arrows>
                   <q-tab v-for="t in store.area2Tabs" :key="t.id" :name="t.id" :label="store.tabCaption(t)" no-caps>
-                    <q-btn v-if="store.area2Tabs.length > 1" flat dense round icon="close" size="xs" class="q-ml-xs" @click.stop="store.closeTab(2, t.id)" />
+                    <q-btn v-if="store.area2Tabs.length > 1" flat dense round icon="close" size="xs" class="q-ml-xs" @click.stop="store.closeTab(2, t.id)">
+                      <q-tooltip>{{ store.t('Close') }}</q-tooltip>
+                    </q-btn>
                   </q-tab>
                 </q-tabs>
-                <q-btn flat dense round icon="add" size="sm" :title="store.t('Add Parallel Tab')">
+                <q-btn flat dense round icon="add" size="sm">
+                  <q-tooltip>{{ store.t('Add Parallel Tab') }}</q-tooltip>
                   <q-menu>
                     <q-list dense class="scroll" style="min-width: 260px; max-height: 420px">
                       <template v-for="opt in bibleTabOptions" :key="'p-' + (opt.value || opt.label) + (opt.header ? '-h' : '')">
@@ -153,7 +177,8 @@
                     </q-list>
                   </q-menu>
                 </q-btn>
-                <q-btn flat dense round icon="add" size="sm" class="bm-tool-launch" :title="store.t('Add Tool Tab')">
+                <q-btn flat dense round icon="add" size="sm" class="bm-tool-launch">
+                  <q-tooltip>{{ store.t('Add Tool Tab') }}</q-tooltip>
                   <q-menu>
                     <q-list dense class="scroll" style="min-width: 240px; max-height: 420px">
                       <template v-for="id in studyToolIds" :key="id">
@@ -170,7 +195,8 @@
                     </q-list>
                   </q-menu>
                 </q-btn>
-                <q-btn flat dense round icon="search" size="sm" class="bm-tool-launch" :title="store.t('Add Search Tab')">
+                <q-btn flat dense round icon="search" size="sm" class="bm-tool-launch">
+                  <q-tooltip>{{ store.t('Add Search Tab') }}</q-tooltip>
                   <q-menu>
                     <q-list dense class="scroll" style="min-width: 240px; max-height: 420px">
                       <q-item v-for="id in searchToolIds" :key="'s-' + id" clickable v-close-popup class="bm-tool-launch" @click="addArea2Tab(id)">
@@ -179,7 +205,8 @@
                     </q-list>
                   </q-menu>
                 </q-btn>
-                <q-btn flat dense round icon="more_vert" size="sm" :title="store.t('Tools')">
+                <q-btn flat dense round icon="more_vert" size="sm">
+                  <q-tooltip>{{ store.t('Tools') }}</q-tooltip>
                   <q-menu>
                     <q-list dense style="min-width: 180px">
                       <q-item clickable v-close-popup :disable="store.area2Tabs.length < 2" @click="store.moveTab(2, -1)">
@@ -271,7 +298,9 @@
           <q-icon name="share" color="primary" size="sm" class="q-mr-sm" />
           <div class="text-h6">{{ store.t('Share') }}</div>
           <q-space />
-          <q-btn flat dense round icon="close" v-close-popup />
+          <q-btn flat dense round icon="close" v-close-popup>
+            <q-tooltip>{{ store.t('Close') }}</q-tooltip>
+          </q-btn>
         </q-card-section>
         <q-card-section class="q-pt-none column q-gutter-sm">
           <q-btn outline no-caps color="primary" icon="menu_book" :label="store.t('Bible Area Only')" @click="chooseShare('bible')" />

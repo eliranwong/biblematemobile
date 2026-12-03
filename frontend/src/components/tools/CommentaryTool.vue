@@ -31,7 +31,9 @@
         @blur="passageFocused = false; suggestOpen = false"
       >
         <template #append>
-          <q-btn flat dense round size="sm" icon="history" :title="store.t('Restore last entry')" @click="restoreLast" />
+          <q-btn flat dense round size="sm" icon="history" @click="restoreLast">
+            <q-tooltip>{{ store.t('Restore last entry') }}</q-tooltip>
+          </q-btn>
         </template>
         <q-menu v-model="suggestOpen" no-focus no-refocus fit anchor="bottom left" self="top left">
           <q-list dense style="min-width: 220px">
@@ -41,8 +43,11 @@
           </q-list>
         </q-menu>
       </q-input>
-      <q-btn color="primary" dense icon="search" :title="store.t('Search')" @click="load" />
-      <q-btn flat dense round icon="download" size="sm" :title="store.t('Export Commentary')">
+      <q-btn color="primary" dense icon="search" @click="load">
+        <q-tooltip>{{ store.t('Search') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="download" size="sm">
+        <q-tooltip>{{ store.t('Export Commentary') }}</q-tooltip>
         <q-menu>
           <q-list dense>
             <q-item clickable v-close-popup @click="copyCommentary">

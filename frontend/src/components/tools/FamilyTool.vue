@@ -17,7 +17,9 @@
         @filter="onFilter"
         @update:model-value="load"
       />
-      <q-btn flat dense round icon="person" :title="store.t('Bible Characters')" @click="openCharacter" />
+      <q-btn flat dense round icon="person" @click="openCharacter">
+        <q-tooltip>{{ store.t('Bible Characters') }}</q-tooltip>
+      </q-btn>
       <q-btn flat dense round icon="auto_stories" :title="store.t('Show All Verses')" @click="openVerses">
         <q-tooltip>{{ store.t('Show All Verses') }}</q-tooltip>
       </q-btn>

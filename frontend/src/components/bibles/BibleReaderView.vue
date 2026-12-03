@@ -17,10 +17,12 @@
           round
           icon="vertical_split"
           size="sm"
-          :title="store.t('Open Parallel Bible in Tool Area')"
           @click="openParallelInArea2"
-        />
-        <q-btn flat dense round icon="menu_book" size="sm" :title="store.t(bookHasNote ? 'Book (note saved)' : 'Book')" :color="bookHasNote ? 'secondary' : undefined">
+        >
+          <q-tooltip>{{ store.t('Open Parallel Bible in Tool Area') }}</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round icon="menu_book" size="sm" :color="bookHasNote ? 'secondary' : undefined">
+          <q-tooltip>{{ store.t(bookHasNote ? 'Book (note saved)' : 'Book') }}</q-tooltip>
           <q-menu>
             <q-list dense style="min-width: 220px">
               <q-item clickable v-close-popup @click="openChapterTool('BookIndex', 'Book Indexes')">
@@ -42,7 +44,8 @@
             </q-list>
           </q-menu>
         </q-btn>
-        <q-btn flat dense round icon="more_vert" size="sm" :title="store.t(chapterHasNote ? 'Chapter (note saved)' : 'Chapter')" :color="chapterHasNote ? 'secondary' : undefined">
+        <q-btn flat dense round icon="more_vert" size="sm" :color="chapterHasNote ? 'secondary' : undefined">
+          <q-tooltip>{{ store.t(chapterHasNote ? 'Chapter (note saved)' : 'Chapter') }}</q-tooltip>
           <q-menu>
             <q-list dense style="min-width: 240px">
               <q-item clickable v-close-popup @click="openBookAnalysis">
@@ -116,8 +119,11 @@
             </q-list>
           </q-menu>
         </q-btn>
-        <q-btn flat dense round icon="format_list_bulleted" size="sm" :title="store.t('Verse Tools')" @click="openVerseTools" />
-        <q-btn flat dense round icon="download" size="sm" :title="store.t('Download')">
+        <q-btn flat dense round icon="format_list_bulleted" size="sm" @click="openVerseTools">
+          <q-tooltip>{{ store.t('Verse Tools') }}</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round icon="download" size="sm">
+          <q-tooltip>{{ store.t('Download') }}</q-tooltip>
           <q-menu>
             <q-list dense>
               <q-item clickable v-close-popup @click="exportFile('txt')">

@@ -4,7 +4,9 @@
       <q-card-section class="row items-center q-pb-none">
         <div class="text-h6">{{ store.t('Bookmarks & History') }}</div>
         <q-space />
-        <q-btn flat round dense icon="close" v-close-popup />
+        <q-btn flat round dense icon="close" v-close-popup>
+          <q-tooltip>{{ store.t('Close') }}</q-tooltip>
+        </q-btn>
       </q-card-section>
       <q-tabs v-model="tab" dense align="left" active-color="primary">
         <q-tab name="bookmarks" :label="store.t('Bookmarks')" no-caps />
@@ -19,7 +21,9 @@
               <q-item-section avatar><q-icon name="bookmark" color="primary" /></q-item-section>
               <q-item-section>{{ store.bookmarkLabel(bm) }}</q-item-section>
               <q-item-section side>
-                <q-btn flat dense round icon="delete" color="negative" @click.stop="store.removeBookmark(idx)" />
+                <q-btn flat dense round icon="delete" color="negative" @click.stop="store.removeBookmark(idx)">
+                  <q-tooltip>{{ store.t('Remove') }}</q-tooltip>
+                </q-btn>
               </q-item-section>
             </q-item>
           </q-list>
@@ -47,7 +51,9 @@
               </q-item-section>
               <q-item-section>{{ hl.label }} · {{ colorLabel(hl.color) }}</q-item-section>
               <q-item-section side>
-                <q-btn flat dense round icon="delete" color="negative" @click.stop="store.setVerseHighlight(hl.b, hl.c, hl.v, '')" />
+                <q-btn flat dense round icon="delete" color="negative" @click.stop="store.setVerseHighlight(hl.b, hl.c, hl.v, '')">
+                  <q-tooltip>{{ store.t('Remove') }}</q-tooltip>
+                </q-btn>
               </q-item-section>
             </q-item>
           </q-list>

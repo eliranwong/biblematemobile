@@ -15,7 +15,9 @@
         @blur="queryFocused = false; suggestOpen = false"
       >
         <template #append>
-          <q-btn flat dense round size="sm" icon="history" :title="store.t('Restore last entry')" @click="restoreLast" />
+          <q-btn flat dense round size="sm" icon="history" @click="restoreLast">
+            <q-tooltip>{{ store.t('Restore last entry') }}</q-tooltip>
+          </q-btn>
         </template>
         <q-menu v-model="suggestOpen" no-focus no-refocus fit anchor="bottom left" self="top left">
           <q-list dense style="min-width: 220px">
@@ -38,8 +40,11 @@
         outlined
         style="width: 100px"
       />
-      <q-btn color="primary" dense icon="search" :title="store.t('Search')" @click="runSearch" :loading="loading" />
-      <q-btn flat dense round icon="download" size="sm" :title="store.t('Download')">
+      <q-btn color="primary" dense icon="search" @click="runSearch" :loading="loading">
+        <q-tooltip>{{ store.t('Search') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="download" size="sm">
+        <q-tooltip>{{ store.t('Download') }}</q-tooltip>
         <q-menu>
           <q-list dense>
             <q-item-label header>{{ store.t('Displayed verses') }}</q-item-label>
@@ -142,14 +147,13 @@
         icon="bar_chart"
         :color="showChart ? 'primary' : undefined"
         :label="store.t(showChart ? 'Hide distribution' : 'Distribution Analysis')"
-        @click="showChart = !showChart"
+        @click="toggleDistribution"
       />
       <span class="text-caption text-secondary">{{ store.t('OT') }} {{ otCount }} · {{ store.t('NT') }} {{ ntCount }} · {{ matchTotal }}</span>
-      <span v-if="showLimitNotice" class="text-caption text-warning">
-        {{ store.t('Showing first') }} {{ visible.length }} {{ store.t('of') }} {{ matchTotal }} {{ store.t('matches — click any book in Distribution Analysis to load that book') }}
-      </span>
       <q-btn v-if="bookFilter" flat dense no-caps icon="filter_alt_off" :label="store.t('Reset Filter')" @click="clearChartFilter" />
-      <q-btn v-if="showChart && chartBars.length" flat dense round icon="image" :title="store.t('Export image')" @click="exportChart" />
+      <q-btn v-if="showChart && chartBars.length" flat dense round icon="image" @click="exportChart">
+        <q-tooltip>{{ store.t('Export image') }}</q-tooltip>
+      </q-btn>
       <q-btn
         v-if="morphBars.length"
         flat
@@ -161,7 +165,9 @@
         :label="`${store.t('Morphology Breakdown')} · ${morphTotal}`"
         @click="showMorphChart = !showMorphChart"
       />
-      <q-btn v-if="showMorphChart && morphBars.length" flat dense round size="sm" icon="image" :title="store.t('Export image')" @click="exportMorphChart" />
+      <q-btn v-if="showMorphChart && morphBars.length" flat dense round size="sm" icon="image" @click="exportMorphChart">
+        <q-tooltip>{{ store.t('Export image') }}</q-tooltip>
+      </q-btn>
       <q-toggle v-if="canDiff" v-model="diffMode" dense :label="store.t('Highlight Differences')" />
     </div>
 
@@ -239,7 +245,9 @@
               </q-menu>
             </q-chip>
             <q-space />
-            <q-btn flat dense round size="sm" icon="close" :title="store.t('Remove')" @click="removeHit(r)" />
+            <q-btn flat dense round size="sm" icon="close" @click="removeHit(r)">
+              <q-tooltip>{{ store.t('Remove') }}</q-tooltip>
+            </q-btn>
             </div>
             <div class="q-mt-xs bm-chapter" v-html="displayHtml(r)" />
           </q-card-section>
@@ -294,6 +302,10 @@ const store = useAppStore()
 const $q = useQuasar()
 const showChart = ref($q.screen.width >= 768)
 const showMorphChart = ref($q.screen.width >= 768)
+function toggleDistribution() {
+  showChart.value = !showChart.value
+  if (!showChart.value) showMorphChart.value = false
+}
 
 const query = ref(props.tab.query || '')
 const queryFocused = ref(false)
@@ -366,7 +378,6 @@ const hasHits = computed(() => results.value.length > 0 || Object.keys(bookCount
 
 const otCount = computed(() => sumBooks((b) => b < 40))
 const matchTotal = computed(() => otCount.value + ntCount.value)
-const showLimitNotice = computed(() => limitReached.value && matchTotal.value > visible.value.length && bookFilter.value == null && chapterFilter.value == null && !filterText.value.trim())
 const ntCount = computed(() => sumBooks((b) => b >= 40))
 
 function matchesFilter(row: VerseHit, needle: string) {
@@ -730,6 +741,13 @@ async function runSearch() {
     bookCounts.value = asCountMap(res?.book_counts)
     chapterCounts.value = res?.chapter_counts || {}
     limitReached.value = !!res?.limit_reached
+    if (limitReached.value && matchTotal.value > results.value.length) {
+      $q.notify({
+        message: `${store.t('Showing first')} ${results.value.length} ${store.t('of')} ${matchTotal.value} ${store.t('matches — click any book in Distribution Analysis to load that book')}`,
+        type: 'warning',
+        timeout: 4500,
+      })
+    }
     if (searchMode.value === 3 && !results.value.length) {
       $q.notify({ message: store.t('No similar verses. Semantic search uses the local paraphrase-multilingual model.'), type: 'warning' })
     }

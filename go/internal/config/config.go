@@ -194,6 +194,7 @@ type UserSettings struct {
 	EnableLocalHTTPAPI         bool              `json:"enable_local_http_api"`
 	HTTPPort                   int               `json:"http_port"`
 	VersesLimit                int               `json:"verses_limit"`
+	CacheBibleSearch           bool              `json:"cache_bible_search"`
 	DefaultTool                string            `json:"default_tool"`
 	GoogleClientID             string            `json:"google_client_id"`
 	GoogleClientSecret         string            `json:"google_client_secret"`
@@ -263,6 +264,7 @@ func DefaultUserSettings() UserSettings {
 		EnableLocalHTTPAPI:      false,
 		HTTPPort:                33355,
 		VersesLimit:             2000,
+		CacheBibleSearch:        true,
 		DefaultTool:             "Agents",
 		Shortcuts:               map[string]string{},
 		TabsState:               map[string]any{},

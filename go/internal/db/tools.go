@@ -2805,57 +2805,7 @@ type LexiconHit struct {
 }
 
 func SearchLexiconTopics(lexPath, query string, offset, limit int) []LexiconHit {
-	out := []LexiconHit{}
-	conn, err := OpenReadOnly(lexPath)
-	if err != nil {
-		return out
-	}
-	query = canonicalStrongTopic(query)
-	if query == "" {
-		return out
-	}
-	if limit <= 0 {
-		limit = 80
-	}
-	if offset < 0 {
-		offset = 0
-	}
-	escaped := likeEscape(query)
-	rows, err := conn.Query(`SELECT Topic, Definition FROM Lexicon
-		WHERE Topic LIKE ? ESCAPE '\' OR Definition LIKE ? ESCAPE '\'
-		ORDER BY CASE
-			WHEN Topic = ? COLLATE NOCASE THEN 0
-			WHEN Topic LIKE ? ESCAPE '\' THEN 1
-			ELSE 2
-		END,
-		CASE WHEN instr(lower(Definition), lower(?)) = 0 THEN 999999 ELSE instr(lower(Definition), lower(?)) END,
-		Topic
-		LIMIT ? OFFSET ?`,
-		"%"+escaped+"%",
-		"%"+escaped+"%",
-		query,
-		escaped+"%",
-		query,
-		query,
-		limit,
-		offset,
-	)
-	if err != nil {
-		return out
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var topic, def string
-		if err := rows.Scan(&topic, &def); err != nil || topic == "" {
-			continue
-		}
-		label := topic
-		if snip := lexiconSnippet(def, query); snip != "" && !strings.EqualFold(snip, topic) {
-			label = topic + " — " + snip
-		}
-		out = append(out, LexiconHit{Topic: topic, Label: label})
-	}
-	return out
+	return searchLexiconTopicsFast(lexPath, query, offset, limit)
 }
 
 func ListLexiconTopics(lexPath, prefix string, offset, limit int) []LexiconHit {
@@ -3495,6 +3445,9 @@ func studyTitleWords(s string) []string {
 // Armor, Arms and Armor; Arms are the same title. Two articles with those words stay unopened.
 // Tower of Babel opens Babel, Tower Of when that reordered title is the only one.
 func searchStudyTitlesSameWords(dbPath, table, query string) []StudyHit {
+	if cached, ok := searchStudyTitlesSameWordsCached(dbPath, table, query); ok {
+		return cached
+	}
 	want := studyTitleWords(query)
 	if len(want) < 2 || !safeStudyTable(table) || dbPath == "" {
 		return nil
@@ -3561,50 +3514,7 @@ func searchStudyTitlesSameWords(dbPath, table, query string) []StudyHit {
 }
 
 func searchStudyTitlesQuery(dbPath, table, query string, limit int) []StudyHit {
-	out := []StudyHit{}
-	if !safeStudyTable(table) {
-		return out
-	}
-	query = strings.TrimSpace(query)
-	if query == "" || dbPath == "" {
-		return out
-	}
-	conn, err := OpenReadOnly(dbPath)
-	if err != nil {
-		return out
-	}
-	folded := foldSearchApostrophes(query)
-	escaped := likeEscape(folded)
-	entry := sqlFoldApostrophes("entry")
-	pathCol := sqlFoldApostrophes("path")
-	q := fmt.Sprintf(`SELECT path, entry FROM %s
-		WHERE %s LIKE ? ESCAPE '\' OR %s LIKE ? ESCAPE '\'
-		ORDER BY CASE
-			WHEN lower(%s) = lower(?) THEN 0
-			WHEN lower(%s) LIKE ? ESCAPE '\' THEN 1
-			ELSE 2
-		END, length(entry), entry`, table, entry, pathCol, entry, entry)
-	args := []any{"%" + escaped + "%", "%" + escaped + "%", folded, escaped + "%"}
-	if limit > 0 {
-		q += ` LIMIT ?`
-		args = append(args, limit)
-	}
-	rows, err := conn.Query(q, args...)
-	if err != nil {
-		return out
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var hit StudyHit
-		if err := rows.Scan(&hit.Path, &hit.Title); err != nil {
-			continue
-		}
-		hit.Title = unescapeTitle(hit.Title)
-		if hit.Path != "" {
-			out = append(out, hit)
-		}
-	}
-	return out
+	return searchStudyTitlesQueryFast(dbPath, table, query, limit)
 }
 
 func foldSearchApostrophes(s string) string {
@@ -3625,40 +3535,7 @@ func sqlFoldApostrophes(column string) string {
 }
 
 func searchStudyTitlesExact(dbPath, table, query string, limit int) []StudyHit {
-	out := []StudyHit{}
-	if !safeStudyTable(table) {
-		return out
-	}
-	query = strings.TrimSpace(query)
-	if query == "" || dbPath == "" {
-		return out
-	}
-	conn, err := OpenReadOnly(dbPath)
-	if err != nil {
-		return out
-	}
-	q := fmt.Sprintf(`SELECT path, entry FROM %s WHERE lower(%s) = lower(?) ORDER BY length(entry), entry`, table, sqlFoldApostrophes("entry"))
-	args := []any{foldSearchApostrophes(query)}
-	if limit > 0 {
-		q += ` LIMIT ?`
-		args = append(args, limit)
-	}
-	rows, err := conn.Query(q, args...)
-	if err != nil {
-		return out
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var hit StudyHit
-		if err := rows.Scan(&hit.Path, &hit.Title); err != nil {
-			continue
-		}
-		hit.Title = unescapeTitle(hit.Title)
-		if hit.Path != "" {
-			out = append(out, hit)
-		}
-	}
-	return out
+	return searchStudyTitlesExactFast(dbPath, table, query, limit)
 }
 
 func ListStudyTitles(dbPath, table string, offset, limit int) []StudyHit {
@@ -3725,43 +3602,7 @@ func FetchCollectionByKeys(collDBPath, table string, keys []string) []Collection
 }
 
 func SearchDataEntries(dbPath, table, query string, limit int) []string {
-	conn, err := OpenReadOnly(dbPath)
-	if err != nil {
-		return nil
-	}
-	if limit <= 0 {
-		limit = 100
-	}
-	q := fmt.Sprintf("SELECT path FROM %s WHERE path LIKE ? OR content LIKE ? ORDER BY path LIMIT ?", table)
-	if query == "" {
-		q = fmt.Sprintf("SELECT path FROM %s ORDER BY path LIMIT ?", table)
-		rows, err := conn.Query(q, limit)
-		if err != nil {
-			return nil
-		}
-		defer rows.Close()
-		var out []string
-		for rows.Next() {
-			var p string
-			if err := rows.Scan(&p); err == nil {
-				out = append(out, p)
-			}
-		}
-		return out
-	}
-	rows, err := conn.Query(q, "%"+query+"%", "%"+query+"%", limit)
-	if err != nil {
-		return nil
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var p string
-		if err := rows.Scan(&p); err == nil {
-			out = append(out, p)
-		}
-	}
-	return out
+	return searchDataEntriesConcurrent(dbPath, table, query, limit)
 }
 
 type BookChapter struct {
@@ -3796,36 +3637,11 @@ type BookHit struct {
 }
 
 func SearchBookChapters(bookDBPath, query string, limit int) []BookHit {
-	out := []BookHit{}
 	query = strings.TrimSpace(query)
 	if bookDBPath == "" || parser.QueryTooShort(query) {
-		return out
+		return []BookHit{}
 	}
-	conn, err := OpenReadOnly(bookDBPath)
-	if err != nil {
-		return out
-	}
-	q := `SELECT rowid, COALESCE(Chapter,''), Content FROM Reference WHERE Content LIKE ? ESCAPE '\' ORDER BY rowid`
-	args := []any{"%" + likeEscape(query) + "%"}
-	if limit > 0 {
-		q += ` LIMIT ?`
-		args = append(args, limit)
-	}
-	rows, err := conn.Query(q, args...)
-	if err != nil {
-		return out
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var hit BookHit
-		var content string
-		if err := rows.Scan(&hit.ID, &hit.Title, &content); err != nil {
-			continue
-		}
-		hit.Snippet = bookSnippet(content, query)
-		out = append(out, hit)
-	}
-	return out
+	return searchBookChaptersConcurrent(bookDBPath, query, limit)
 }
 
 func bookSnippet(content, query string) string {
@@ -7577,11 +7393,11 @@ func scopeIndexTable(lang, section string) (string, bool) {
 		suffix = "_" + lang
 	}
 	switch section {
-	case "people":
+	case "people", "exlbp":
 		return "exlbp" + suffix, true
-	case "locations":
+	case "locations", "exlbl":
 		return "exlbl" + suffix, true
-	case "topics":
+	case "topics", "exlbt":
 		return "exlbt" + suffix, true
 	case "dictionaries":
 		return "dictionaries", true
@@ -7595,6 +7411,18 @@ func scopeIndexTable(lang, section string) (string, bool) {
 // FetchScopeSection reads one index list. The book and chapter pages ask for a
 // list when its heading is opened, instead of reading every list first.
 func FetchScopeSection(indexDB, lang string, book, chapter int, section string) []StudyChip {
+	return fetchScopedIndexChips(indexDB, lang, book, chapter, 0, section)
+}
+
+// FetchVerseIndexSection reads deduplicated index chips for a single verse.
+func FetchVerseIndexSection(indexDB, lang string, book, chapter, verse int, section string) []StudyChip {
+	if verse <= 0 {
+		return []StudyChip{}
+	}
+	return fetchScopedIndexChips(indexDB, lang, book, chapter, verse, section)
+}
+
+func fetchScopedIndexChips(indexDB, lang string, book, chapter, verse int, section string) []StudyChip {
 	chips := []StudyChip{}
 	tbl, ok := scopeIndexTable(lang, section)
 	if !ok || indexDB == "" || book <= 0 {
@@ -7609,6 +7437,10 @@ func FetchScopeSection(indexDB, lang string, book, chapter int, section string) 
 	if chapter > 0 {
 		q += ` AND Chapter=?`
 		args = append(args, chapter)
+	}
+	if verse > 0 {
+		q += ` AND Verse=?`
+		args = append(args, verse)
 	}
 	rows, err := conn.Query(q, args...)
 	if err != nil {
@@ -7638,7 +7470,7 @@ func FetchScopeSection(indexDB, lang string, book, chapter int, section string) 
 		}
 		for _, m := range chipRefRe.FindAllStringSubmatch(info, -1) {
 			label := cleanChipLabel(m[2])
-			if section == "people" {
+			if section == "people" || section == "exlbp" {
 				label = primaryName(label)
 			}
 			if label == "" || seen[m[1]] {

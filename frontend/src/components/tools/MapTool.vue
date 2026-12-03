@@ -14,7 +14,9 @@
           @keyup.up="restoreLast"
         >
           <template #append>
-            <q-btn flat dense round size="sm" icon="history" :title="store.t('Restore last entry')" @click="restoreLast" />
+            <q-btn flat dense round size="sm" icon="history" @click="restoreLast">
+              <q-tooltip>{{ store.t('Restore last entry') }}</q-tooltip>
+            </q-btn>
           </template>
         </q-input>
         <q-list v-if="suggestOpen && suggestions.length" class="bm-suggest absolute full-width" bordered separator>
@@ -88,7 +90,9 @@
         <q-item-section side>
           <div class="row no-wrap items-center">
             <q-btn flat dense no-caps :label="store.t('Article')" @click.stop="openArticle(p)" />
-            <q-btn flat dense round icon="close" :title="store.t('Remove')" @click.stop="removePlace(p)" />
+            <q-btn flat dense round icon="close" @click.stop="removePlace(p)">
+              <q-tooltip>{{ store.t('Remove') }}</q-tooltip>
+            </q-btn>
           </div>
         </q-item-section>
       </q-item>

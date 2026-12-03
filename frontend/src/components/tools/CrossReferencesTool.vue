@@ -14,7 +14,9 @@
         @blur="queryFocused = false; suggestOpen = false"
       >
         <template #append>
-          <q-btn flat dense round size="sm" icon="history" :title="store.t('Restore last entry')" @click="restoreLast" />
+          <q-btn flat dense round size="sm" icon="history" @click="restoreLast">
+            <q-tooltip>{{ store.t('Restore last entry') }}</q-tooltip>
+          </q-btn>
         </template>
         <q-menu v-model="suggestOpen" no-focus no-refocus fit anchor="bottom left" self="top left">
           <q-list dense style="min-width: 220px">
@@ -24,7 +26,9 @@
           </q-list>
         </q-menu>
       </q-input>
-      <q-btn color="primary" dense icon="search" :title="store.t('Search')" :loading="loading" @click="isTreasury ? runTreasury() : runQuery()" />
+      <q-btn color="primary" dense icon="search" :loading="loading" @click="isTreasury ? runTreasury() : runQuery()">
+        <q-tooltip>{{ store.t('Search') }}</q-tooltip>
+      </q-btn>
     </div>
 
     <div v-if="isTreasury && tskeHtml" class="row items-center q-px-sm q-py-xs q-gutter-xs">
@@ -46,11 +50,10 @@
 
     <div v-if="!isTreasury && verses.length" class="row items-center q-px-sm q-py-xs q-gutter-xs">
       <q-btn flat dense no-caps icon="bar_chart" :label="showChart ? store.t('Hide distribution') : store.t('Distribution Analysis')" @click="showChart = !showChart" />
-      <q-btn v-if="showChart && chartBars.length" flat dense round icon="image" :title="store.t('Export image')" @click="exportChart" />
+      <q-btn v-if="showChart && chartBars.length" flat dense round icon="image" @click="exportChart">
+        <q-tooltip>{{ store.t('Export image') }}</q-tooltip>
+      </q-btn>
       <span class="text-caption text-secondary">{{ store.t('OT') }} {{ otCount }} · {{ store.t('NT') }} {{ ntCount }} · {{ otCount + ntCount }}</span>
-      <span v-if="showLimitNotice" class="text-caption text-warning">
-        {{ store.t('Showing first') }} {{ citedVerses.length }} {{ store.t('of') }} {{ otCount + ntCount }} {{ store.t('matches — click any book in Distribution Analysis to load that book') }}
-      </span>
       <q-btn v-if="bookFilter" flat dense no-caps icon="filter_alt_off" :label="store.t('Reset Filter')" @click="clearChartFilter" />
       <q-space />
       <q-btn flat dense no-caps icon="download" :label="store.t('Export')">
@@ -135,7 +138,9 @@
               </q-chip>
               <q-chip v-if="v.source" dense outline color="secondary" class="q-ml-sm">{{ store.t('This verse') }}</q-chip>
               <q-space />
-              <q-btn flat dense round size="sm" icon="close" :title="store.t('Remove')" @click="removeVerse(v)" />
+              <q-btn flat dense round size="sm" icon="close" @click="removeVerse(v)">
+                <q-tooltip>{{ store.t('Remove') }}</q-tooltip>
+              </q-btn>
             </div>
             <div class="q-mt-xs bm-chapter" v-html="v.content" />
           </q-card-section>
@@ -231,7 +236,6 @@ const citedVerses = computed(() => visible.value.filter((v) => !v.source))
 const fullBookCounts = ref<Record<string, number>>({})
 const fullChapterCounts = ref<Record<string, number>>({})
 const limited = ref(false)
-const showLimitNotice = computed(() => limited.value && !filterText.value.trim() && bookFilter.value == null && chapterFilter.value == null && otCount.value + ntCount.value > citedVerses.value.length)
 const chartUsesFull = computed(() => !filterText.value.trim() && Object.keys(fullBookCounts.value).length > 0)
 
 function chapterBars(book: number) {
@@ -333,6 +337,14 @@ async function load(q: string) {
     bookFilter.value = null
     chapterFilter.value = null
     filterText.value = ''
+    const total = otCount.value + ntCount.value
+    if (limited.value && total > citedVerses.value.length) {
+      $q.notify({
+        message: `${store.t('Showing first')} ${citedVerses.value.length} ${store.t('of')} ${total} ${store.t('matches — click any book in Distribution Analysis to load that book')}`,
+        type: 'warning',
+        timeout: 4500,
+      })
+    }
   } finally {
     loading.value = false
   }

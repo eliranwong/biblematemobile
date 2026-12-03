@@ -4,7 +4,9 @@
       <q-card-section class="row items-center q-pb-xs">
         <div class="text-subtitle1 text-weight-bold">{{ sourceBible }} {{ store.bookName(b, true) }} {{ c }}:{{ v }}</div>
         <q-space />
-        <q-btn icon="close" flat round dense v-close-popup />
+        <q-btn icon="close" flat round dense v-close-popup>
+          <q-tooltip>{{ store.t('Close') }}</q-tooltip>
+        </q-btn>
       </q-card-section>
 
       <q-list dense separator>
@@ -77,7 +79,9 @@
           :title="store.t(item.label)"
           @click="highlight(String(colorKey))"
         />
-        <q-btn flat dense round icon="format_color_reset" size="sm" @click="highlight('')" :title="store.t('Clear Highlight')" />
+        <q-btn flat dense round icon="format_color_reset" size="sm" @click="highlight('')">
+          <q-tooltip>{{ store.t('Clear Highlight') }}</q-tooltip>
+        </q-btn>
       </q-card-section>
     </q-card>
   </q-dialog>

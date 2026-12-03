@@ -1,12 +1,19 @@
 <template>
   <div class="column full-height no-wrap">
     <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
-      <q-btn flat dense round icon="chevron_left" size="sm" @click="step(-1)" :title="store.t('Previous verse')" />
+      <q-btn flat dense round icon="chevron_left" size="sm" @click="step(-1)">
+        <q-tooltip>{{ store.t('Previous verse') }}</q-tooltip>
+      </q-btn>
       <q-input v-model="passage" dense outlined class="col" :placeholder="store.bookName(43, true) + ' 1:1'" enterkeyhint="go" @keydown.enter.prevent="jump" />
-      <q-btn color="primary" dense icon="search" @click="jump" />
-      <q-btn flat dense round icon="chevron_right" size="sm" @click="step(1)" :title="store.t('Next verse')" />
+      <q-btn color="primary" dense icon="search" @click="jump">
+        <q-tooltip>{{ store.t('Search') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="chevron_right" size="sm" @click="step(1)">
+        <q-tooltip>{{ store.t('Next verse') }}</q-tooltip>
+      </q-btn>
       <div class="text-caption text-grey">{{ words.length }} {{ store.t('words') }}</div>
-      <q-btn flat dense round icon="download" size="sm" :title="store.t('Download')">
+      <q-btn flat dense round icon="download" size="sm">
+        <q-tooltip>{{ store.t('Download') }}</q-tooltip>
         <q-menu>
           <q-list dense>
             <q-item clickable v-close-popup @click="copyMorphology"><q-item-section>{{ store.t('Copy') }}</q-item-section></q-item>
@@ -21,10 +28,10 @@
           <div class="row items-baseline q-gutter-sm">
             <heb v-if="w.b < 40" class="tooltip-word" :id="`wh${w.word_id}`" :data-word="`wh${w.word_id}`">{{ w.word }}</heb>
             <grk v-else class="tooltip-word" :id="`w${w.word_id}`" :data-word="`w${w.word_id}`">{{ w.word }}</grk>
-            <ref @click="openLex(strongLex(w), strongId(w))">
+            <component :is="'ref'" @click="openLex(strongLex(w), strongId(w))">
               <heb v-if="w.b < 40">{{ w.lexeme }}</heb>
               <grk v-else>{{ w.lexeme }}</grk>
-            </ref>
+            </component>
             <span class="text-body2">{{ w.interlinear || w.gloss }}</span>
             <span v-if="spoken(w)" class="text-body2 text-weight-medium">{{ spoken(w) }}</span>
           </div>

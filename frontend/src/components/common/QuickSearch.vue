@@ -13,7 +13,9 @@
     @blur="menu = false"
   >
     <template #append>
-      <q-btn flat dense round icon="search" size="sm" @mousedown.prevent @click="run" />
+      <q-btn flat dense round icon="search" size="sm" @mousedown.prevent @click="run">
+        <q-tooltip>{{ store.t('Search') }}</q-tooltip>
+      </q-btn>
     </template>
     <q-menu v-model="menu" no-focus no-refocus fit anchor="bottom left" self="top left">
       <q-list dense style="min-width: 260px">

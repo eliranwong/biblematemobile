@@ -2,7 +2,9 @@
   <div class="column full-height no-wrap">
     <div class="column bm-compare-toolbar">
       <div class="row items-center no-wrap q-gutter-xs q-px-xs q-pt-xs">
-      <q-btn flat dense round icon="chevron_left" size="sm" :title="store.t('Prev Chapter')" @click="shiftChapter(-1)" />
+      <q-btn flat dense round icon="chevron_left" size="sm" @click="shiftChapter(-1)">
+        <q-tooltip>{{ store.t('Prev Chapter') }}</q-tooltip>
+      </q-btn>
       <q-select
         :model-value="tab.b"
         :options="filteredBooks"
@@ -33,7 +35,9 @@
         style="width: 76px"
         @update:model-value="goChapter"
       />
-      <q-btn flat dense round icon="chevron_right" size="sm" :title="store.t('Next Chapter')" @click="shiftChapter(1)" />
+      <q-btn flat dense round icon="chevron_right" size="sm" @click="shiftChapter(1)">
+        <q-tooltip>{{ store.t('Next Chapter') }}</q-tooltip>
+      </q-btn>
       <q-toggle v-model="verseByVerse" dense :label="store.t('Verse-by-Verse')" @update:model-value="onMode" />
       <q-toggle v-if="verseByVerse" v-model="showDiff" dense :label="store.t('Diff')" @update:model-value="persist" />
       </div>

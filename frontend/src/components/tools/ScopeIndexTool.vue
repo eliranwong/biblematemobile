@@ -1,10 +1,16 @@
 <template>
   <div class="column full-height no-wrap">
     <div class="row items-center q-gutter-xs q-pa-xs">
-      <q-btn flat dense round icon="chevron_left" @click="step(-1)" />
+      <q-btn flat dense round icon="chevron_left" @click="step(-1)">
+        <q-tooltip>{{ store.t('Previous') }}</q-tooltip>
+      </q-btn>
       <q-input v-model="passage" dense outlined style="min-width: 100px; flex: 1 1 110px; max-width: 240px" :placeholder="store.bookName(43, true) + (isChapter ? ' 3' : '')" enterkeyhint="go" @keydown.enter.prevent="jump" />
-      <q-btn dense color="primary" icon="search" @click="jump" />
-      <q-btn flat dense round icon="chevron_right" @click="step(1)" />
+      <q-btn dense color="primary" icon="search" @click="jump">
+        <q-tooltip>{{ store.t('Search') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="chevron_right" @click="step(1)">
+        <q-tooltip>{{ store.t('Next') }}</q-tooltip>
+      </q-btn>
       <q-input v-model="chipFilter" dense outlined clearable class="col" style="min-width: 90px; max-width: 220px" :placeholder="store.t('Type to filter')" />
       <q-space />
       <q-btn flat dense round icon="map" :title="store.t('Map these')" @click="openMap">

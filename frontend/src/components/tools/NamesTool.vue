@@ -13,7 +13,9 @@
         @keyup.up="restore"
       >
         <template #append>
-          <q-btn flat dense round size="sm" icon="history" :title="store.t('Restore last entry')" @click="restore" />
+          <q-btn flat dense round size="sm" icon="history" @click="restore">
+            <q-tooltip>{{ store.t('Restore last entry') }}</q-tooltip>
+          </q-btn>
         </template>
       </q-input>
       <q-badge color="primary">{{ shown.length }}</q-badge>
@@ -47,7 +49,9 @@
           <span v-else>{{ item.meaning }}</span>
         </q-item-section>
         <q-item-section side>
-          <q-btn flat dense round size="sm" icon="close" :title="store.t('Remove')" @click="removeName(item)" />
+          <q-btn flat dense round size="sm" icon="close" @click="removeName(item)">
+            <q-tooltip>{{ store.t('Remove') }}</q-tooltip>
+          </q-btn>
         </q-item-section>
       </q-item>
     </q-virtual-scroll>

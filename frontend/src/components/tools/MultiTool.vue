@@ -74,13 +74,27 @@
                 @update:model-value="setTool(idx, String($event || ''))"
               />
               <div class="text-caption text-grey q-mr-xs">{{ store.bookName(pane.view.b) }} {{ pane.view.c }}:{{ pane.view.v }}</div>
-              <q-btn flat dense round size="sm" icon="sync" :color="pane.sync ? 'primary' : 'grey'" :title="store.t(pane.sync ? 'Sync with Bible (On)' : 'Sync with Bible (Off)')" @click="toggleSync(idx)" />
-              <q-btn flat dense round size="sm" icon="refresh" :title="store.t('Refresh from Bible')" @click="refreshPane(idx)" />
-              <q-btn v-if="idx > 0" flat dense round size="sm" icon="chevron_left" :title="store.t('Move Earlier')" @click="movePane(idx, -1)" />
-              <q-btn v-if="idx < panes.length - 1" flat dense round size="sm" icon="chevron_right" :title="store.t('Move Later')" @click="movePane(idx, 1)" />
-              <q-btn flat dense round size="sm" :icon="pane.maximized ? 'fullscreen_exit' : 'fullscreen'" :title="store.t(pane.maximized ? 'Restore' : 'Maximize')" @click="toggleMax(idx)" />
-              <q-btn flat dense round size="sm" :icon="pane.collapsed ? 'expand_more' : 'expand_less'" :title="store.t(pane.collapsed ? 'Expand' : 'Collapse')" @click="toggleCollapse(idx)" />
-              <q-btn flat dense round size="sm" icon="close" :title="store.t('Close Pane')" @click="closePane(idx)" />
+              <q-btn flat dense round size="sm" icon="sync" :color="pane.sync ? 'primary' : 'grey'" @click="toggleSync(idx)">
+                <q-tooltip>{{ store.t(pane.sync ? 'Sync with Bible (On)' : 'Sync with Bible (Off)') }}</q-tooltip>
+              </q-btn>
+              <q-btn flat dense round size="sm" icon="refresh" @click="refreshPane(idx)">
+                <q-tooltip>{{ store.t('Refresh from Bible') }}</q-tooltip>
+              </q-btn>
+              <q-btn v-if="idx > 0" flat dense round size="sm" icon="chevron_left" @click="movePane(idx, -1)">
+                <q-tooltip>{{ store.t('Move Earlier') }}</q-tooltip>
+              </q-btn>
+              <q-btn v-if="idx < panes.length - 1" flat dense round size="sm" icon="chevron_right" @click="movePane(idx, 1)">
+                <q-tooltip>{{ store.t('Move Later') }}</q-tooltip>
+              </q-btn>
+              <q-btn flat dense round size="sm" :icon="pane.maximized ? 'fullscreen_exit' : 'fullscreen'" @click="toggleMax(idx)">
+                <q-tooltip>{{ store.t(pane.maximized ? 'Restore' : 'Maximize') }}</q-tooltip>
+              </q-btn>
+              <q-btn flat dense round size="sm" :icon="pane.collapsed ? 'expand_more' : 'expand_less'" @click="toggleCollapse(idx)">
+                <q-tooltip>{{ store.t(pane.collapsed ? 'Expand' : 'Collapse') }}</q-tooltip>
+              </q-btn>
+              <q-btn flat dense round size="sm" icon="close" @click="closePane(idx)">
+                <q-tooltip>{{ store.t('Close Pane') }}</q-tooltip>
+              </q-btn>
             </div>
             <div v-show="!pane.collapsed" class="col overflow-hidden">
               <CommentaryTool v-if="pane.tool === 'Commentary'" :tab="pane.view" />

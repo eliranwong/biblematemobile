@@ -14,9 +14,14 @@
           :disable="streaming"
         />
         <q-space />
-        <q-btn flat dense round icon="tune" size="sm" :title="store.t('Persona and skill')" @click="showOptions = !showOptions" />
-        <q-btn flat dense round icon="folder" size="sm" :title="store.t('Saved studies')" @click.stop="toggleFiles" />
-        <q-btn flat dense round icon="history" size="sm" :title="store.t('History')">
+        <q-btn flat dense round icon="tune" size="sm" @click="showOptions = !showOptions">
+          <q-tooltip>{{ store.t('Persona and skill') }}</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round icon="folder" size="sm" @click.stop="toggleFiles">
+          <q-tooltip>{{ store.t('Saved studies') }}</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round icon="history" size="sm">
+          <q-tooltip>{{ store.t('History') }}</q-tooltip>
           <q-menu auto-close>
             <q-list dense style="min-width: 260px; max-width: 340px">
               <q-item-label header class="text-caption text-weight-bold">{{ store.t('History') }}</q-item-label>
@@ -49,10 +54,18 @@
             </q-list>
           </q-menu>
         </q-btn>
-        <q-btn flat dense round icon="add_comment" size="sm" :title="store.t('New conversation')" @click="newConversation" />
-        <q-btn flat dense round icon="delete_sweep" size="sm" :title="store.t('Clear')" @click="clearChat" />
-        <q-btn flat dense round icon="download" size="sm" :title="store.t('Export DOCX')" @click="exportChat" />
-        <q-btn flat dense round icon="share" size="sm" :title="store.t('Share')" @click="shareChat" />
+        <q-btn flat dense round icon="add_comment" size="sm" @click="newConversation">
+          <q-tooltip>{{ store.t('New conversation') }}</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round icon="delete_sweep" size="sm" @click="clearChat">
+          <q-tooltip>{{ store.t('Clear') }}</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round icon="download" size="sm" @click="exportChat">
+          <q-tooltip>{{ store.t('Export DOCX') }}</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round icon="share" size="sm" @click="shareChat">
+          <q-tooltip>{{ store.t('Share') }}</q-tooltip>
+        </q-btn>
       </div>
       <div v-if="showOptions" class="row items-center no-wrap q-gutter-xs q-mt-xs">
         <q-select
@@ -94,9 +107,15 @@
         <q-btn flat dense round icon="cloud" size="sm" :title="driveMessage" @click="driveAction">
           <q-tooltip>{{ driveMessage }}</q-tooltip>
         </q-btn>
-        <q-btn flat dense round icon="note_add" size="sm" :title="store.t('Add Note')" @click="createNoteFile" />
-        <q-btn flat dense round icon="refresh" size="sm" @click="loadFiles" />
-        <q-btn flat dense round icon="close" size="sm" @click="filesOpen = false" />
+        <q-btn flat dense round icon="note_add" size="sm" @click="createNoteFile">
+          <q-tooltip>{{ store.t('Add Note') }}</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round icon="refresh" size="sm" @click="loadFiles">
+          <q-tooltip>{{ store.t('Refresh') }}</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round icon="close" size="sm" @click="filesOpen = false">
+          <q-tooltip>{{ store.t('Close') }}</q-tooltip>
+        </q-btn>
       </div>
       <div v-if="selectedFileNode && !selectedFileNode.dir" class="row items-center q-px-sm q-pb-xs q-gutter-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
         <div class="col text-caption ellipsis text-grey">{{ selectedFileNode.label }}</div>
@@ -107,18 +126,20 @@
           round
           size="xs"
           icon="drive_file_rename_outline"
-          :title="store.t('Rename')"
           @click="renameWorkspaceFile(selectedFileNode.id)"
-        />
+        >
+          <q-tooltip>{{ store.t('Rename') }}</q-tooltip>
+        </q-btn>
         <q-btn
           flat
           dense
           round
           size="xs"
           icon="folder_open"
-          :title="store.t('Reveal in File Manager')"
           @click="revealWorkspaceFile(selectedFileNode.id)"
-        />
+        >
+          <q-tooltip>{{ store.t('Reveal in File Manager') }}</q-tooltip>
+        </q-btn>
         <q-btn
           v-if="canManageFile(selectedFileNode.id)"
           flat
@@ -127,9 +148,10 @@
           size="xs"
           color="negative"
           icon="delete"
-          :title="store.t('Delete')"
           @click="deleteWorkspaceFile(selectedFileNode.id)"
-        />
+        >
+          <q-tooltip>{{ store.t('Delete') }}</q-tooltip>
+        </q-btn>
       </div>
       <q-scroll-area class="col">
         <q-tree
@@ -441,8 +463,12 @@
         @keydown.meta.s.prevent="send"
         @keydown.escape="slashDismissed = true"
       />
-      <q-btn v-if="!streaming" color="primary" icon="send" round :disable="sendDisabled" @click="send" />
-      <q-btn v-else color="negative" icon="stop" round @click="stop" />
+      <q-btn v-if="!streaming" color="primary" icon="send" round :disable="sendDisabled" @click="send">
+        <q-tooltip>{{ store.t('Send') }}</q-tooltip>
+      </q-btn>
+      <q-btn v-else color="negative" icon="stop" round @click="stop">
+        <q-tooltip>{{ store.t('Stop') }}</q-tooltip>
+      </q-btn>
     </div>
     </template>
   </div>

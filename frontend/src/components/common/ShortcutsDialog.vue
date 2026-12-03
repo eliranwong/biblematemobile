@@ -5,7 +5,9 @@
         <q-icon name="keyboard" color="primary" size="sm" class="q-mr-sm" />
         <div class="text-h6">{{ store.t('Keyboard Shortcuts') }}</div>
         <q-space />
-        <q-btn flat dense round icon="close" v-close-popup />
+        <q-btn flat dense round icon="close" v-close-popup>
+          <q-tooltip>{{ store.t('Close') }}</q-tooltip>
+        </q-btn>
       </q-card-section>
 
       <q-card-section class="scroll q-gutter-md" style="max-height: 70vh">

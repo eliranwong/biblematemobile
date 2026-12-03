@@ -1,7 +1,9 @@
 <template>
   <div class="column full-height no-wrap">
     <div class="row items-center q-gutter-xs q-pa-sm" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
-      <q-btn flat dense round icon="chevron_left" :disable="day <= 1" :title="store.t('Previous Day')" @click="setDay(day - 1)" />
+      <q-btn flat dense round icon="chevron_left" :disable="day <= 1" @click="setDay(day - 1)">
+        <q-tooltip>{{ store.t('Previous Day') }}</q-tooltip>
+      </q-btn>
       <q-select
         v-model="day"
         :options="filteredDays"
@@ -16,7 +18,9 @@
         style="width: 112px"
         @filter="filterDays"
       />
-      <q-btn flat dense round icon="chevron_right" :disable="day >= 365" :title="store.t('Next Day')" @click="setDay(day + 1)" />
+      <q-btn flat dense round icon="chevron_right" :disable="day >= 365" @click="setDay(day + 1)">
+        <q-tooltip>{{ store.t('Next Day') }}</q-tooltip>
+      </q-btn>
       <q-space />
       <q-btn flat dense round icon="today" :title="store.t('Today')" @click="setDay(today)">
         <q-tooltip>{{ store.t('Today') }}</q-tooltip>

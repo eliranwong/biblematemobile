@@ -9,7 +9,9 @@
   >
     <div v-if="isPhone" class="row items-center justify-between q-mb-xs">
       <div class="text-caption text-grey">Lexicon / Morphology</div>
-      <q-btn flat dense round size="sm" icon="close" @click="hideTooltip" />
+      <q-btn flat dense round size="sm" icon="close" @click="hideTooltip">
+        <q-tooltip>Close</q-tooltip>
+      </q-btn>
     </div>
     <div v-html="tooltipState.html" />
   </div>

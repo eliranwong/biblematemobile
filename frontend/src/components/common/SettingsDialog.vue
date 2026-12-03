@@ -4,7 +4,9 @@
       <q-card-section class="row items-center bm-settings-head">
         <div class="text-h6">{{ store.t('Settings') }}</div>
         <q-space />
-        <q-btn icon="close" flat round dense @click="cancel" />
+        <q-btn icon="close" flat round dense @click="cancel">
+          <q-tooltip>{{ store.t('Close') }}</q-tooltip>
+        </q-btn>
       </q-card-section>
 
       <q-separator />
@@ -95,7 +97,9 @@
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Place a mark beside a verse that has a saved note.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
-            <q-toggle v-model="store.settings.show_tabs" :label="store.t('Show Tabs')" />
+            <q-toggle v-model="store.settings.cache_bible_search" :label="store.t('In-Memory Search')">
+              <q-tooltip>{{ store.t('Caches recently searched Bibles and the Morphology index in memory for instant search. Disable to minimize RAM usage and use concurrent streaming instead.') }}</q-tooltip>
+            </q-toggle>
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show the Bible and tool tabs.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">

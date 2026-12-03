@@ -1,7 +1,6 @@
 package db
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -367,70 +366,26 @@ func morphologyWhere(query string, books []int, chapter int) (string, []any, boo
 // MorphologyRefs finds verses whose lexical entry and morphology match the query.
 // The patterns after the first pipe are bound parameters, and only like-patterns are accepted.
 func MorphologyRefs(morphDB, query string, books []int, chapter, limit int) (refs [][3]int, limited bool) {
+	if cached, lim, ok := morphologyRefsCached(morphDB, query, books, chapter, limit); ok {
+		return cached, lim
+	}
 	clause, args, ok := morphologyWhere(query, books, chapter)
 	if !ok {
 		return nil, false
 	}
-	conn, err := OpenReadOnly(morphDB)
-	if err != nil {
-		return [][3]int{}, false
-	}
-	q := `SELECT DISTINCT Book, Chapter, Verse FROM morphology WHERE ` + clause + ` ORDER BY Book, Chapter, Verse`
-	if limit > 0 {
-		q += ` LIMIT ?`
-		args = append(args, limit+1)
-	}
-	rows, err := conn.Query(q, args...)
-	if err != nil {
-		return [][3]int{}, false
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var b, c, v int
-		if err := rows.Scan(&b, &c, &v); err == nil {
-			refs = append(refs, [3]int{b, c, v})
-		}
-	}
-	if refs == nil {
-		refs = [][3]int{}
-	}
-	if limit > 0 && len(refs) > limit {
-		refs = refs[:limit]
-		limited = true
-	}
-	return refs, limited
+	return morphologyRefsConcurrentSQL(morphDB, clause, args, limit)
 }
 
 // MorphologyBreakdown counts the parsings for a lexical search, most common first.
 func MorphologyBreakdown(morphDB, query string, books []int, chapter int) []MorphCount {
+	if cached, ok := morphologyBreakdownCached(morphDB, query, books, chapter); ok {
+		return cached
+	}
 	clause, args, ok := morphologyWhere(query, books, chapter)
 	if !ok {
 		return []MorphCount{}
 	}
-	conn, err := OpenReadOnly(morphDB)
-	if err != nil {
-		return []MorphCount{}
-	}
-	rows, err := conn.Query(`SELECT Morphology, COUNT(*) FROM morphology WHERE `+clause+` GROUP BY Morphology ORDER BY 2 DESC LIMIT 25`, args...)
-	if err != nil {
-		return []MorphCount{}
-	}
-	defer rows.Close()
-	var out []MorphCount
-	for rows.Next() {
-		var row MorphCount
-		if err := rows.Scan(&row.Morphology, &row.Count); err != nil {
-			continue
-		}
-		row.Morphology = strings.TrimRight(row.Morphology, ",")
-		if row.Morphology != "" && row.Count > 0 {
-			out = append(out, row)
-		}
-	}
-	if out == nil {
-		out = []MorphCount{}
-	}
-	return out
+	return morphologyBreakdownConcurrentSQL(morphDB, clause, args)
 }
 
 // literalVersePattern searches the words the user typed.
@@ -531,21 +486,30 @@ func SearchBibleContent(
 			resp.LimitReached = true
 		}
 
+		var allCoords [][3]int
+		expandedByIdx := make([][][3]int, len(unique))
+		for i, r := range unique {
+			if r.IsRange() {
+				exp := p.ExpandRefs([]parser.VerseRef{r})
+				expandedByIdx[i] = exp
+				allCoords = append(allCoords, exp...)
+			} else {
+				allCoords = append(allCoords, [3]int{r.Book, r.Chapter, r.Verse})
+			}
+		}
+
 		for _, dbPath := range dbPaths {
 			abb := strings.TrimSuffix(filepath.Base(dbPath), ".bible")
-			conn, err := OpenReadOnly(dbPath)
-			if err != nil {
-				continue
-			}
+			rawMap := fetchRawVersesByRef(dbPath, allCoords)
 			for i, r := range unique {
 				ck := fmt.Sprintf("%d:%d", r.Book, r.Chapter)
 				if r.IsRange() {
-					expanded := p.ExpandRefs([]parser.VerseRef{r})
+					expanded := expandedByIdx[i]
 					var sb strings.Builder
 					b1, c1, v1 := r.Book, r.Chapter, r.Verse
 					for _, bcv := range expanded {
-						var txt string
-						if err := conn.QueryRow("SELECT Scripture FROM Verses WHERE Book=? AND Chapter=? AND Verse=?", bcv[0], bcv[1], bcv[2]).Scan(&txt); err != nil {
+						txt, ok := rawMap[bcv]
+						if !ok {
 							continue
 						}
 						sb.WriteString(fmt.Sprintf("<vid>%d</vid> %s ", bcv[2], present(txt, abb)))
@@ -566,8 +530,8 @@ func SearchBibleContent(
 						Ref: refStr, Content: strings.TrimSpace(sb.String()), Bible: abb, Book: b1, Chapter: c1, Verse: v1,
 					})
 				} else {
-					var txt string
-					if err := conn.QueryRow("SELECT Scripture FROM Verses WHERE Book=? AND Chapter=? AND Verse=?", r.Book, r.Chapter, r.Verse).Scan(&txt); err != nil {
+					txt, ok := rawMap[[3]int{r.Book, r.Chapter, r.Verse}]
+					if !ok {
 						continue
 					}
 					resp.BookCounts[r.Book]++
@@ -589,22 +553,10 @@ func SearchBibleContent(
 		return resp
 	}
 
-	// Literal or Regex search concurrently across dbPaths
-	bookClause := ""
-	if len(bookFilter) > 0 {
-		strs := make([]string, len(bookFilter))
-		for i, b := range bookFilter {
-			strs[i] = fmt.Sprintf("%d", b)
-		}
-		bookClause = "Book IN (" + strings.Join(strs, ",") + ") AND "
-	}
-
-	pattern := userInput
-	op := "REGEXP"
-	if searchMode == 1 {
-		op, pattern = literalVersePattern(userInput, caseSensitive)
-	} else if !caseSensitive && !strings.HasPrefix(pattern, "(?i)") {
-		pattern = "(?i)" + pattern
+	// Literal or Regex search concurrently across dbPaths (and across CPU cores per Bible)
+	matcher, err := newVerseMatcher(userInput, searchMode, caseSensitive)
+	if err != nil {
+		return resp
 	}
 
 	type dbRes struct {
@@ -620,68 +572,21 @@ func SearchBibleContent(
 		go func(dp string) {
 			defer wg.Done()
 			abb := strings.TrimSuffix(filepath.Base(dp), ".bible")
-			conn, err := OpenReadOnly(dp)
-			if err != nil {
-				return
+			out := searchSingleBible(dp, bookFilter, matcher, versesLimit, uncapped, htmlOut)
+			local := dbRes{
+				rows: make([]SearchVerseResult, 0, len(out.Hits)),
+				bc:   out.BookCounts,
+				cc:   out.ChapterCounts,
 			}
-			ctx := context.Background()
-			raw, err := conn.Conn(ctx)
-			if err != nil {
-				return
-			}
-			defer func() {
-				if searchMode == 1 && caseSensitive {
-					_, _ = raw.ExecContext(ctx, "PRAGMA case_sensitive_like = false")
+			for _, h := range out.Hits {
+				txt := present(h.Text, abb)
+				refStr := p.BcvToVerseReference(parser.VerseRef{Book: h.Book, Chapter: h.Chapter, Verse: h.Verse}, false)
+				if len(dbPaths) > 1 {
+					refStr += " [" + abb + "]"
 				}
-				_ = raw.Close()
-			}()
-			if op == "LIKE" && caseSensitive {
-				if _, err := raw.ExecContext(ctx, "PRAGMA case_sensitive_like = true"); err != nil {
-					return
-				}
-			}
-			var hasPlain int
-			_ = conn.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='VersesPlain'").Scan(&hasPlain)
-			table := "Verses"
-			if hasPlain > 0 {
-				table = "VersesPlain"
-			}
-			match := fmt.Sprintf("Scripture %s ?", op)
-			if op == "LIKE" {
-				match += ` ESCAPE '\'`
-			}
-			q := fmt.Sprintf("SELECT Book, Chapter, Verse, Scripture FROM %s WHERE %s(%s) ORDER BY Book, Chapter, Verse", table, bookClause, match)
-			rows, err := raw.QueryContext(ctx, q, pattern)
-			if err != nil {
-				return
-			}
-			defer rows.Close()
-
-			local := dbRes{bc: map[int]int{}, cc: map[string]int{}}
-			for rows.Next() {
-				var b, c, v int
-				var txt string
-				if err := rows.Scan(&b, &c, &v, &txt); err != nil {
-					continue
-				}
-				local.bc[b]++
-				local.cc[fmt.Sprintf("%d:%d", b, c)]++
-				if uncapped || len(local.rows) < versesLimit {
-					if hasPlain > 0 && htmlOut {
-						var rich string
-						if err := conn.QueryRow("SELECT Scripture FROM Verses WHERE Book=? AND Chapter=? AND Verse=?", b, c, v).Scan(&rich); err == nil {
-							txt = rich
-						}
-					}
-					txt = present(txt, abb)
-					refStr := p.BcvToVerseReference(parser.VerseRef{Book: b, Chapter: c, Verse: v}, false)
-					if len(dbPaths) > 1 {
-						refStr += " [" + abb + "]"
-					}
-					local.rows = append(local.rows, SearchVerseResult{
-						Ref: refStr, Content: txt, Bible: abb, Book: b, Chapter: c, Verse: v,
-					})
-				}
+				local.rows = append(local.rows, SearchVerseResult{
+					Ref: refStr, Content: txt, Bible: abb, Book: h.Book, Chapter: h.Chapter, Verse: h.Verse,
+				})
 			}
 			resChan <- local
 		}(dbPath)
@@ -770,6 +675,9 @@ func CountPresentVerses(dbPath string, refs [][3]int) (map[int]int, map[string]i
 }
 
 func countPresentVerses(dbPath string, refs [][3]int) (map[int]int, map[string]int) {
+	if books, chapters, ok := countPresentVersesCached(dbPath, refs); ok {
+		return books, chapters
+	}
 	books := map[int]int{}
 	chapters := map[string]int{}
 	if dbPath == "" || len(refs) == 0 {
@@ -819,8 +727,8 @@ func FetchVersesByRef(dbPath, bibleAbb, lang string, refs [][3]int) []SearchVers
 	if dbPath == "" || len(refs) == 0 {
 		return out
 	}
-	conn, err := OpenReadOnly(dbPath)
-	if err != nil {
+	rawMap := fetchRawVersesByRef(dbPath, refs)
+	if len(rawMap) == 0 {
 		return out
 	}
 	p := parser.NewVerseParser(lang)
@@ -830,8 +738,8 @@ func FetchVersesByRef(dbPath, bibleAbb, lang string, refs [][3]int) []SearchVers
 			continue
 		}
 		seen[r] = true
-		var txt string
-		if err := conn.QueryRow("SELECT Scripture FROM Verses WHERE Book=? AND Chapter=? AND Verse=?", r[0], r[1], r[2]).Scan(&txt); err != nil {
+		txt, ok := rawMap[r]
+		if !ok {
 			continue
 		}
 		txt = strings.TrimSpace(txt)

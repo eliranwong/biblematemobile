@@ -765,6 +765,9 @@ body.body--dark .bm-xref-source {
   width: 100%;
   border-collapse: collapse;
 }
+body.body--dark .bm-index-section .q-chip--outline.text-primary {
+  color: var(--q-secondary) !important;
+}
 .bm-index-table td {
   vertical-align: top;
   padding: 8px 10px;
@@ -773,7 +776,9 @@ body.body--dark .bm-xref-source {
 .bm-index-table td:first-child,
 .bm-study-html table.bm-index-table td:first-child,
 .tooltip-content table.bm-index-table td:first-child {
-  white-space: nowrap;
+  white-space: nowrap !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
   width: 1% !important;
 }
 .bm-study-html table.bm-index-table,

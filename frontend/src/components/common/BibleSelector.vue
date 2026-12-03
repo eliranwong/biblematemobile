@@ -1,6 +1,8 @@
 <template>
   <div class="row items-center bm-passage-bar bg-transparent">
-    <q-btn flat dense round icon="chevron_left" size="sm" @click="prevChapter" :title="store.t('Previous Chapter')" />
+    <q-btn flat dense round icon="chevron_left" size="sm" @click="prevChapter">
+      <q-tooltip>{{ store.t('Previous Chapter') }}</q-tooltip>
+    </q-btn>
     <q-select
       v-model="localBible"
       :options="filteredBibles"
@@ -80,7 +82,9 @@
       @filter="filterVerses"
       @update:model-value="onVerseChange"
     />
-    <q-btn flat dense round icon="chevron_right" size="sm" @click="nextChapter" :title="store.t('Next Chapter')" />
+    <q-btn flat dense round icon="chevron_right" size="sm" @click="nextChapter">
+      <q-tooltip>{{ store.t('Next Chapter') }}</q-tooltip>
+    </q-btn>
     <div v-if="$slots.actions" class="row items-center no-wrap bm-passage-actions">
       <slot name="actions" />
     </div>

@@ -4,9 +4,15 @@
       <q-input v-model="title" dense outlined class="col" style="min-width: 90px" :label="store.t('Journey title')" @change="remember" />
       <q-btn-toggle v-model="unit" dense no-caps toggle-color="primary" :options="[{ label: store.t('km'), value: 'km' }, { label: store.t('miles'), value: 'mi' }]" />
       <div v-if="totalLabel" class="text-subtitle2 text-secondary">{{ totalLabel }}</div>
-      <q-btn flat dense round icon="swap_vert" :title="store.t('Reverse the journey')" :disable="stops.length < 2" @click="reverse" />
-      <q-btn flat dense round icon="content_copy" :title="store.t('Copy itinerary')" :disable="!stops.length" @click="copyItinerary" />
-      <q-btn flat dense round icon="clear" :title="store.t('Clear journey')" :disable="!stops.length" @click="clearStops" />
+      <q-btn flat dense round icon="swap_vert" :disable="stops.length < 2" @click="reverse">
+        <q-tooltip>{{ store.t('Reverse the journey') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="content_copy" :disable="!stops.length" @click="copyItinerary">
+        <q-tooltip>{{ store.t('Copy itinerary') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round icon="clear" :disable="!stops.length" @click="clearStops">
+        <q-tooltip>{{ store.t('Clear journey') }}</q-tooltip>
+      </q-btn>
       <q-btn color="primary" dense round icon="image" :title="store.t('Export image')" :loading="exporting" :disable="!stops.length" @click="exportImage">
         <q-tooltip>{{ store.t('Export image') }}</q-tooltip>
       </q-btn>
@@ -31,7 +37,9 @@
           </q-item>
         </q-list>
       </div>
-      <q-btn color="primary" dense icon="add" :loading="loading" :title="store.t('Add to the journey')" @click="search" />
+      <q-btn color="primary" dense icon="add" :loading="loading" @click="search">
+        <q-tooltip>{{ store.t('Add to the journey') }}</q-tooltip>
+      </q-btn>
       <q-btn flat dense no-caps icon="menu_book" :label="chapterLabel" :loading="loading" @click="addChapter" />
     </div>
     <div ref="mapEl" class="col bm-leaflet" />
@@ -52,10 +60,18 @@
           <div>{{ s.name }}</div>
           <div class="text-caption text-grey">{{ i === 0 ? s.id : formatKm(legs[i - 1]) }}</div>
         </div>
-        <q-btn flat dense round size="sm" icon="arrow_upward" :disable="i === 0" :title="store.t('Move up')" @click.stop="move(i, -1)" />
-        <q-btn flat dense round size="sm" icon="arrow_downward" :disable="i === stops.length - 1" :title="store.t('Move down')" @click.stop="move(i, 1)" />
-        <q-btn flat dense round size="sm" icon="article" :title="store.t('Article')" @click.stop="openArticle(s)" />
-        <q-btn flat dense round size="sm" icon="close" :title="store.t('Remove')" @click.stop="removeStop(i)" />
+        <q-btn flat dense round size="sm" icon="arrow_upward" :disable="i === 0" @click.stop="move(i, -1)">
+          <q-tooltip>{{ store.t('Move up') }}</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round size="sm" icon="arrow_downward" :disable="i === stops.length - 1" @click.stop="move(i, 1)">
+          <q-tooltip>{{ store.t('Move down') }}</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round size="sm" icon="article" @click.stop="openArticle(s)">
+          <q-tooltip>{{ store.t('Article') }}</q-tooltip>
+        </q-btn>
+        <q-btn flat dense round size="sm" icon="close" @click.stop="removeStop(i)">
+          <q-tooltip>{{ store.t('Remove') }}</q-tooltip>
+        </q-btn>
       </div>
     </q-scroll-area>
   </div>

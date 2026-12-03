@@ -11,7 +11,9 @@
       >
         <q-tooltip>{{ isNotepad ? `${store.t('Topics')} (${topicNotes.length})` : `${store.t('Notes')} (${notes.length})` }}</q-tooltip>
       </q-btn>
-      <q-btn v-if="isNotepad" flat dense round icon="note_add" :title="store.t('Add Note')" @click="createTopic" />
+      <q-btn v-if="isNotepad" flat dense round icon="note_add" @click="createTopic">
+        <q-tooltip>{{ store.t('Add Note') }}</q-tooltip>
+      </q-btn>
       <q-input
         v-if="!isNotepad"
         v-model="passage"
@@ -26,15 +28,20 @@
       <q-badge v-else-if="selectedTopic !== 'notepad'" color="primary">{{ selectedTopic }}</q-badge>
       <div class="text-subtitle2 ellipsis">{{ isNotepad ? `~/biblemate/notes/${currentTopicRelPath}` : noteKind }}</div>
       <q-space />
-      <q-btn flat dense round :icon="reading ? 'edit' : 'visibility'" :title="store.t(reading ? 'Edit' : 'Read')" @click="reading = !reading" />
+      <q-btn flat dense round :icon="reading ? 'edit' : 'visibility'" @click="reading = !reading">
+        <q-tooltip>{{ store.t(reading ? 'Edit' : 'Read') }}</q-tooltip>
+      </q-btn>
       <q-btn flat dense round icon="cloud" :title="driveMessage" @click="driveAction">
         <q-tooltip>{{ driveMessage }}</q-tooltip>
       </q-btn>
       <q-btn color="primary" dense round icon="save" :title="store.t('Save')" @click="save">
         <q-tooltip>{{ store.t('Save') }}</q-tooltip>
       </q-btn>
-      <q-btn v-if="!isNotepad || selectedTopic !== 'notepad'" flat dense icon="delete" @click="remove" :title="store.t('Delete this note')" />
-      <q-btn flat dense icon="download" :title="store.t('Save as')">
+      <q-btn v-if="!isNotepad || selectedTopic !== 'notepad'" flat dense icon="delete" @click="remove">
+        <q-tooltip>{{ store.t('Delete this note') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense icon="download">
+        <q-tooltip>{{ store.t('Save as') }}</q-tooltip>
         <q-menu>
           <q-list dense>
             <q-item clickable v-close-popup @click="downloadMarkdown">
