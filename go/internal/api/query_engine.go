@@ -304,7 +304,7 @@ func (e *Engine) searchVerses(q string, mode int, lang string, custom bool) stri
 	vectorPath := ""
 	if mode == 3 {
 		vectorPath = filepath.Join(e.Cfg.DataDir, "vectors", "bible.db")
-		queryVector, _ = db.EmbedQuery(query)
+		queryVector, _ = db.EmbedQuery(query, e.Cfg.GetSettings().OllamaServer)
 	}
 	res := db.SearchBibleContent(query, paths, books, mode, top, false, e.Cfg.GetSettings().VersesLimit, lang, false, vectorPath, queryVector)
 	var lines []string

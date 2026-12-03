@@ -25,3 +25,16 @@
   - **Long-press** (or tap the verse menu) to open the **Verse Context Menu** (bookmarks, highlights, notes, commentary, morphology, quote in AI).
 - **Tablets & Foldables (`>= 768px`)**:
   - Automatically unlocks the desktop-style **Two-Pane Resizable Split View** and **Multi-Tool Columns**.
+
+---
+
+## 3. Optional: Enable Semantic Search (Ollama)
+
+Semantic search ranks verses and study articles by *meaning* rather than exact keywords using local vector embeddings stored in `data/vectors/*.db`. To enable query embedding on mobile:
+
+1. Install [Ollama](https://ollama.com/download) on a computer on your local network (or locally via Termux on Android) and pull the multilingual embedding model:
+   ```bash
+   ollama pull paraphrase-multilingual
+   ```
+2. If running Ollama on another computer on your LAN, start Ollama listening on the network (e.g. `OLLAMA_HOST=0.0.0.0:11434 ollama serve`).
+3. Open **Settings → Semantic Searches → Ollama server** in BibleMate AI Mobile and enter your Ollama server URL (for example `http://192.168.1.10:11434`). Leave it blank to use the default `http://127.0.0.1:11434`.

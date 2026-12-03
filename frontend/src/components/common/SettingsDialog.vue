@@ -89,26 +89,25 @@
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Use dark colors for the window.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
-            <q-toggle v-model="store.settings.hover_tooltip" :label="store.t('Hover Tooltip')" />
-            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show a short note when the pointer rests on a word.') }}</q-tooltip>
+            <q-toggle v-model="store.settings.simple_bible_menu" :label="store.t('Bible Grid')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Use a three-step Book → Chapter → Verse grid menu, ideal for mobile screens.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
-            <q-toggle v-model="store.settings.notes" :label="store.t('Note marks')" />
-            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Place a mark beside a verse that has a saved note.') }}</q-tooltip>
+            <q-toggle v-model="store.settings.hover_tooltip" :label="store.t('Hover Tooltip')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show a short note when the pointer rests on a word.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.cache_bible_search" :label="store.t('In-Memory Search')">
               <q-tooltip>{{ store.t('Caches recently searched Bibles and the Morphology index in memory for instant search. Disable to minimize RAM usage and use concurrent streaming instead.') }}</q-tooltip>
             </q-toggle>
-            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show the Bible and tool tabs.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.keep_audio_playing" :label="store.t('Keep Audio')" />
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Bible Audio and the Bible Podcast keep playing until another recording starts.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
-            <q-toggle :model-value="store.windowFullscreen" :label="store.t('Fullscreen')" @update:model-value="store.setWindowFullscreen" />
-            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Fill the screen. Choose it again to leave fullscreen.') }}</q-tooltip>
+            <q-toggle v-model="store.settings.notes" :label="store.t('Note Markers')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Place a mark beside a verse that has a saved note.') }}</q-tooltip>
           </div>
         </div>
 
@@ -141,6 +140,17 @@
             />
           </div>
         </div>
+        <q-input
+          v-model="store.settings.ollama_server"
+          outlined
+          dense
+          clearable
+          autocomplete="off"
+          class="q-mt-sm"
+          :label="store.t('Ollama server')"
+          placeholder="http://127.0.0.1:11434"
+        />
+        <q-btn flat dense no-caps color="primary" icon="menu_book" class="q-mt-xs" :label="store.t('Ollama setup instructions')" @click="openLink(ollamaDocsURL)" />
 
         <q-separator />
         <div class="text-subtitle2">{{ store.t('BibleMate Agents') }}</div>
@@ -465,17 +475,22 @@ function resetShortcuts() {
 }
 const showGoogleId = ref(false)
 const showGoogleSecret = ref(false)
-const sourceURL = 'https://github.com/eliranwong/biblematedesktop'
-const docsURL = 'https://github.com/eliranwong/biblematedesktop/tree/main/docs'
+const sourceURL = 'https://github.com/eliranwong/biblematemobile'
+const docsURL = 'https://github.com/eliranwong/biblematemobile/tree/main/docs'
 const agentsDocsURL = computed(() => {
-  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/traditional_chinese/agents/README.md'
-  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/simplified_chinese/agents/README.md'
-  return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/english/agents/README.md'
+  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/traditional_chinese/agents/README.md'
+  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/simplified_chinese/agents/README.md'
+  return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/english/agents/README.md'
 })
 const notesDocsURL = computed(() => {
-  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/traditional_chinese/tools/tool_notes_notepad.md'
-  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/simplified_chinese/tools/tool_notes_notepad.md'
-  return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/english/tools/tool_notes_notepad.md'
+  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/traditional_chinese/tools/tool_notes_notepad.md'
+  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/simplified_chinese/tools/tool_notes_notepad.md'
+  return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/english/tools/tool_notes_notepad.md'
+})
+const ollamaDocsURL = computed(() => {
+  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/traditional_chinese/basics/getting_started.md#3-選用啟用語義搜索ollama'
+  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/simplified_chinese/basics/getting_started.md#3-可选启用语义搜索ollama'
+  return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/english/basics/getting_started.md#3-optional-enable-semantic-search-ollama'
 })
 const keptOnReset = ['bookmarks', 'reading_history', 'verse_highlights', 'reading_plan_completed', 'google_client_id', 'google_client_secret', 'google_redirect_uri', 'multitool_custom_presets']
 
@@ -619,6 +634,7 @@ async function saveAndClose() {
   try {
     store.settings.verses_limit = clampVerseLimit(store.settings.verses_limit)
     store.settings.http_port = clampPort(store.settings.http_port)
+    store.settings.ollama_server = String(store.settings.ollama_server || '').trim()
     store.settings.google_client_id = String(store.settings.google_client_id || '').trim()
     store.settings.google_client_secret = String(store.settings.google_client_secret || '').trim()
     store.ensureDefaultTabs()

@@ -1,8 +1,22 @@
 <template>
   <q-dialog v-model="store.bibleSelectDialogOpen">
-    <q-card style="width: min(95vw, 620px); max-width: 95vw">
+    <q-card
+      class="column no-wrap"
+      style="width: min(96vw, 1200px) !important; max-width: 96vw !important; height: 90vh !important; max-height: 90vh !important"
+    >
       <q-card-section class="row items-center q-pb-none">
-        <div class="text-h6">{{ store.t('Bible') }}</div>
+        <q-btn
+          v-if="stepMode && step !== 'book'"
+          icon="arrow_back"
+          flat
+          round
+          dense
+          class="q-mr-xs"
+          @click="goBack"
+        >
+          <q-tooltip>{{ store.t('Back') }}</q-tooltip>
+        </q-btn>
+        <div class="text-h6 ellipsis">{{ dialogTitle }}</div>
         <q-space />
         <q-btn-toggle
           v-model="store.bibleSelectTargetArea"
@@ -20,8 +34,9 @@
         </q-btn>
       </q-card-section>
 
-      <q-card-section class="q-gutter-sm">
+      <q-card-section class="col column no-wrap q-gutter-sm" style="min-height: 0">
         <q-select
+          v-if="!stepMode || step === 'book'"
           v-model="selectedBible"
           :options="bibleOptions"
           option-value="value"
@@ -45,51 +60,219 @@
             </q-item>
           </template>
         </q-select>
-        <div class="row q-col-gutter-sm">
-          <div class="col-12 col-sm-6">
-            <div class="text-caption q-mb-xs">{{ store.t('Old Testament') }} / {{ store.t('New Testament') }}</div>
-            <q-input v-model="bookQuery" dense outlined clearable class="q-mb-xs" :placeholder="store.t('Book')" />
-            <q-scroll-area style="height: 175px" class="bordered rounded-borders">
-              <q-list dense>
-                <q-item
-                  v-for="i in shownBooks"
-                  :key="i"
-                  clickable
-                  :active="selectedBook === i"
-                  active-class="bg-primary text-white"
-                  @click="selectBook(i)"
-                >
-                  <q-item-section>{{ i }}. {{ store.bookName(i, true) }}</q-item-section>
-                </q-item>
-              </q-list>
-            </q-scroll-area>
+
+        <!-- Step-by-step mobile-friendly 3-fold menu -->
+        <template v-if="stepMode">
+          <div class="row items-center q-gutter-xs text-caption">
+            <q-chip
+              dense
+              clickable
+              :color="step === 'book' ? 'primary' : undefined"
+              :text-color="step === 'book' ? 'white' : undefined"
+              :outline="step !== 'book'"
+              @click="step = 'book'"
+            >
+              {{ store.t('Book') }}: {{ store.bookName(selectedBook) }}
+            </q-chip>
+            <q-icon name="chevron_right" size="xs" color="grey" />
+            <q-chip
+              dense
+              clickable
+              :color="step === 'chapter' ? 'primary' : undefined"
+              :text-color="step === 'chapter' ? 'white' : undefined"
+              :outline="step !== 'chapter'"
+              @click="step = 'chapter'"
+            >
+              {{ store.t('Chapter') }} {{ selectedChapter }}
+            </q-chip>
+            <q-icon name="chevron_right" size="xs" color="grey" />
+            <q-chip
+              dense
+              clickable
+              :color="step === 'verse' ? 'secondary' : undefined"
+              :text-color="step === 'verse' ? 'dark' : undefined"
+              :outline="step !== 'verse'"
+              @click="step = 'verse'"
+            >
+              {{ store.t('Verse') }} {{ selectedVerse }}
+            </q-chip>
           </div>
-          <div class="col-6 col-sm-3">
+
+          <template v-if="step === 'book'">
+            <q-input v-model="bookQuery" dense outlined clearable :placeholder="store.t('Book')" />
+            <q-scroll-area class="col bordered rounded-borders" style="min-height: 0">
+              <div class="q-pa-xs">
+                <template v-if="otBooks.length">
+                  <div class="text-caption text-secondary q-mb-xs">{{ store.t('Old Testament') }}</div>
+                  <div class="bm-step-grid bm-book-grid q-mb-sm">
+                    <q-btn
+                      v-for="b in otBooks"
+                      :key="b"
+                      :label="store.bookName(b)"
+                      size="sm"
+                      no-caps
+                      :color="selectedBook === b ? 'primary' : undefined"
+                      :outline="selectedBook !== b"
+                      class="bm-grid-btn"
+                      @click="pickStepBook(b)"
+                    >
+                      <q-tooltip>{{ store.bookName(b, true) }}</q-tooltip>
+                    </q-btn>
+                  </div>
+                </template>
+                <template v-if="ntBooks.length">
+                  <div class="text-caption text-secondary q-mb-xs">{{ store.t('New Testament') }}</div>
+                  <div class="bm-step-grid bm-book-grid q-mb-sm">
+                    <q-btn
+                      v-for="b in ntBooks"
+                      :key="b"
+                      :label="store.bookName(b)"
+                      size="sm"
+                      no-caps
+                      :color="selectedBook === b ? 'primary' : undefined"
+                      :outline="selectedBook !== b"
+                      class="bm-grid-btn"
+                      @click="pickStepBook(b)"
+                    >
+                      <q-tooltip>{{ store.bookName(b, true) }}</q-tooltip>
+                    </q-btn>
+                  </div>
+                </template>
+                <template v-if="otherBooks.length">
+                  <div class="bm-step-grid bm-book-grid">
+                    <q-btn
+                      v-for="b in otherBooks"
+                      :key="b"
+                      :label="store.bookName(b)"
+                      size="sm"
+                      no-caps
+                      :color="selectedBook === b ? 'primary' : undefined"
+                      :outline="selectedBook !== b"
+                      class="bm-grid-btn"
+                      @click="pickStepBook(b)"
+                    >
+                      <q-tooltip>{{ store.bookName(b, true) }}</q-tooltip>
+                    </q-btn>
+                  </div>
+                </template>
+              </div>
+            </q-scroll-area>
+          </template>
+
+          <template v-else-if="step === 'chapter'">
+            <q-scroll-area class="col bordered rounded-borders" style="min-height: 0">
+              <div class="bm-step-grid bm-num-grid q-pa-xs">
+                <q-btn
+                  v-for="ch in chapterIds"
+                  :key="ch"
+                  :label="String(ch)"
+                  size="sm"
+                  :color="selectedChapter === ch ? 'primary' : undefined"
+                  :outline="selectedChapter !== ch"
+                  class="bm-grid-btn"
+                  @click="pickStepChapter(ch)"
+                />
+              </div>
+            </q-scroll-area>
+          </template>
+
+          <template v-else>
+            <q-scroll-area class="col bordered rounded-borders" style="min-height: 0">
+              <div class="bm-step-grid bm-num-grid q-pa-xs">
+                <q-btn
+                  v-for="vs in verseIds"
+                  :key="vs"
+                  :label="String(vs)"
+                  size="sm"
+                  :color="selectedVerse === vs ? 'secondary' : undefined"
+                  :text-color="selectedVerse === vs ? 'dark' : undefined"
+                  :outline="selectedVerse !== vs"
+                  class="bm-grid-btn"
+                  @click="confirm(vs)"
+                />
+              </div>
+            </q-scroll-area>
+          </template>
+        </template>
+
+        <!-- Classic 3-column menu -->
+        <div v-else class="col row q-col-gutter-sm" style="min-height: 0; align-content: stretch">
+          <div class="col-12 col-sm-6 column no-wrap" style="min-height: 0">
+            <q-input v-model="bookQuery" dense outlined clearable class="q-mb-xs" :placeholder="store.t('Book')" />
+            <div class="col row q-col-gutter-xs" style="min-height: 0">
+              <div class="col-6 column no-wrap" style="min-height: 0">
+                <div class="text-caption q-mb-xs">{{ store.t('Old Testament') }}</div>
+                <q-scroll-area class="col bordered rounded-borders" style="min-height: 0">
+                  <q-list dense>
+                    <q-item
+                      v-for="i in otBooks"
+                      :key="i"
+                      clickable
+                      :active="selectedBook === i"
+                      active-class="bg-primary text-white"
+                      @click="selectBook(i)"
+                    >
+                      <q-item-section>{{ i }}. {{ store.bookName(i, true) }}</q-item-section>
+                    </q-item>
+                  </q-list>
+                </q-scroll-area>
+              </div>
+              <div class="col-6 column no-wrap" style="min-height: 0">
+                <div class="text-caption q-mb-xs">{{ store.t('New Testament') }}</div>
+                <q-scroll-area class="col bordered rounded-borders" style="min-height: 0">
+                  <q-list dense>
+                    <q-item
+                      v-for="i in ntBooks"
+                      :key="i"
+                      clickable
+                      :active="selectedBook === i"
+                      active-class="bg-primary text-white"
+                      @click="selectBook(i)"
+                    >
+                      <q-item-section>{{ i }}. {{ store.bookName(i, true) }}</q-item-section>
+                    </q-item>
+                    <q-item
+                      v-for="i in otherBooks"
+                      :key="i"
+                      clickable
+                      :active="selectedBook === i"
+                      active-class="bg-primary text-white"
+                      @click="selectBook(i)"
+                    >
+                      <q-item-section>{{ i }}. {{ store.bookName(i, true) }}</q-item-section>
+                    </q-item>
+                  </q-list>
+                </q-scroll-area>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-sm-3 column no-wrap" style="min-height: 0">
             <div class="text-caption q-mb-xs">{{ store.t('Chapter') }}</div>
-            <q-scroll-area style="height: 210px" class="bordered rounded-borders">
+            <q-scroll-area class="col bordered rounded-borders" style="min-height: 0">
               <div class="row q-pa-xs q-gutter-xs">
                 <q-btn
                   v-for="ch in chapterIds"
                   :key="ch"
                   :label="String(ch)"
                   size="sm"
-                  :color="selectedChapter === ch ? 'primary' : 'grey-7'"
+                  :color="selectedChapter === ch ? 'primary' : undefined"
                   :flat="selectedChapter !== ch"
                   @click="selectChapter(ch)"
                 />
               </div>
             </q-scroll-area>
           </div>
-          <div class="col-6 col-sm-3">
+          <div class="col-6 col-sm-3 column no-wrap" style="min-height: 0">
             <div class="text-caption q-mb-xs">{{ store.t('Verse') }}</div>
-            <q-scroll-area style="height: 210px" class="bordered rounded-borders">
+            <q-scroll-area class="col bordered rounded-borders" style="min-height: 0">
               <div class="row q-pa-xs q-gutter-xs">
                 <q-btn
                   v-for="vs in verseIds"
                   :key="vs"
                   :label="String(vs)"
                   size="sm"
-                  :color="selectedVerse === vs ? 'secondary' : 'grey-7'"
+                  :color="selectedVerse === vs ? 'secondary' : undefined"
+                  :text-color="selectedVerse === vs ? 'dark' : undefined"
                   :flat="selectedVerse !== vs"
                   @click="confirm(vs)"
                 />
@@ -100,8 +283,10 @@
       </q-card-section>
 
       <q-card-actions align="right">
+        <q-btn v-if="stepMode && step !== 'book'" outline no-caps icon="arrow_back" :label="store.t('Back')" @click="goBack" />
+        <q-space v-if="stepMode && step !== 'book'" />
         <q-btn flat :label="store.t('Cancel')" v-close-popup />
-        <q-btn color="primary" :label="store.t('Open')" @click="confirm(selectedVerse)" />
+        <q-btn color="primary" :label="store.t('Open')" @click="confirm(stepMode && step === 'chapter' ? 1 : selectedVerse)" />
       </q-card-actions>
     </q-card>
   </q-dialog>
@@ -114,6 +299,9 @@ import { useAppStore } from '../../stores/appStore'
 import { bookMatches, groupedBibleOptions, readerTitle } from '../../utils/bibleOptions'
 
 const store = useAppStore()
+const stepMode = computed(() => !!store.settings.simple_bible_menu)
+const step = ref<'book' | 'chapter' | 'verse'>('book')
+
 const selectedBible = ref(store.currentBible)
 const bibleOptions = ref(groupedBibleOptions(store.resources.bibles, store.resources.bible_names))
 
@@ -130,9 +318,20 @@ const fallbackBooks = Array.from({ length: 66 }, (_, i) => i + 1)
 const bookIds = ref<number[]>(fallbackBooks)
 const bookQuery = ref('')
 const shownBooks = computed(() => bookIds.value.filter((id) => bookMatches(store.booksData.abbrev, id, bookQuery.value)))
+const otBooks = computed(() => shownBooks.value.filter((b) => b >= 1 && b <= 39))
+const ntBooks = computed(() => shownBooks.value.filter((b) => b >= 40 && b <= 66))
+const otherBooks = computed(() => shownBooks.value.filter((b) => b < 1 || b > 66))
+
 const chapterIds = ref<number[]>([1])
 const verseIds = ref<number[]>([1])
 let outlineToken = 0
+
+const dialogTitle = computed(() => {
+  if (!stepMode.value) return store.t('Bible')
+  if (step.value === 'book') return `${selectedBible.value} · ${store.t('Book')}`
+  if (step.value === 'chapter') return `${store.bookName(selectedBook.value)} · ${store.t('Chapter')}`
+  return `${store.bookName(selectedBook.value)} ${selectedChapter.value} · ${store.t('Verse')}`
+})
 
 function staticChapters(book: number) {
   const count = Number(store.booksData.chapters[String(book)] || 0)
@@ -172,6 +371,8 @@ watch(
   () => store.bibleSelectDialogOpen,
   (open) => {
     if (!open) return
+    step.value = 'book'
+    bookQuery.value = ''
     selectedBible.value = store.currentBible
     selectedBook.value = store.currentBCV.b
     selectedChapter.value = store.currentBCV.c
@@ -197,6 +398,30 @@ function selectChapter(c: number) {
   void refreshOutline()
 }
 
+function pickStepBook(b: number) {
+  const sameBook = selectedBook.value === b
+  selectedBook.value = b
+  if (!sameBook) {
+    selectedChapter.value = 1
+    selectedVerse.value = 1
+  }
+  step.value = 'chapter'
+  void refreshOutline()
+}
+
+function pickStepChapter(c: number) {
+  const sameChapter = selectedChapter.value === c
+  selectedChapter.value = c
+  if (!sameChapter) selectedVerse.value = 1
+  step.value = 'verse'
+  void refreshOutline()
+}
+
+function goBack() {
+  if (step.value === 'verse') step.value = 'chapter'
+  else if (step.value === 'chapter') step.value = 'book'
+}
+
 function confirm(v: number) {
   selectedVerse.value = v
   if (store.bibleSelectTargetArea === 1) {
@@ -213,3 +438,21 @@ function confirm(v: number) {
   store.bibleSelectDialogOpen = false
 }
 </script>
+
+<style scoped>
+.bm-step-grid {
+  display: grid;
+  gap: 4px;
+}
+.bm-book-grid {
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+}
+.bm-num-grid {
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+}
+.bm-grid-btn {
+  min-height: 32px;
+  padding: 2px 4px;
+  font-weight: 600;
+}
+</style>

@@ -195,10 +195,12 @@ type UserSettings struct {
 	HTTPPort                   int               `json:"http_port"`
 	VersesLimit                int               `json:"verses_limit"`
 	CacheBibleSearch           bool              `json:"cache_bible_search"`
+	SimpleBibleMenu            bool              `json:"simple_bible_menu"`
 	DefaultTool                string            `json:"default_tool"`
 	GoogleClientID             string            `json:"google_client_id"`
 	GoogleClientSecret         string            `json:"google_client_secret"`
 	GoogleRedirectURI          string            `json:"google_redirect_uri"`
+	OllamaServer               string            `json:"ollama_server"`
 	Shortcuts                  map[string]string `json:"shortcuts"`
 	TabsState                  map[string]any    `json:"tabs_state"`
 }
@@ -265,6 +267,7 @@ func DefaultUserSettings() UserSettings {
 		HTTPPort:                33355,
 		VersesLimit:             2000,
 		CacheBibleSearch:        true,
+		SimpleBibleMenu:         true,
 		DefaultTool:             "Agents",
 		Shortcuts:               map[string]string{},
 		TabsState:               map[string]any{},

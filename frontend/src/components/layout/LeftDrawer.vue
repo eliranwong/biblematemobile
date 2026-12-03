@@ -103,8 +103,8 @@ import { bibleCode, verseComparisonBibles } from '../../utils/bibleOptions'
 import { isSearchTool } from '../../utils/toolMenu'
 
 const store = useAppStore()
-const sourceURL = 'https://github.com/eliranwong/biblematedesktop'
-const docsURL = 'https://github.com/eliranwong/biblematedesktop/tree/main/docs'
+const sourceURL = 'https://github.com/eliranwong/biblematemobile'
+const docsURL = 'https://github.com/eliranwong/biblematemobile/tree/main/docs'
 
 function openLink(url: string) {
   void callGo('OpenExternalURL', url)

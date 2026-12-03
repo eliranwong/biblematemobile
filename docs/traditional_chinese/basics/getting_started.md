@@ -25,3 +25,16 @@
   - **長按**經文可開啟**經文快捷選單**（書籤、螢光標記、筆記、註釋、詞形、引用到 AI）。
 - **平板與摺疊機（`>= 768px`）**：
   - 自動切換為桌面風格的**可調式雙欄分割視窗**與**多工具並排工作區**。
+
+---
+
+## 3. 選用：啟用語義搜索（Ollama）
+
+語義搜索使用儲存在 `data/vectors/*.db` 的向量嵌入，依*語義*而非僅靠關鍵字排序經文與研經條目。在手機版啟用步驟：
+
+1. 在區域網路的電腦上（或於 Android 的 Termux 本機）安裝 [Ollama](https://ollama.com/download)，並下載多語言嵌入模型：
+   ```bash
+   ollama pull paraphrase-multilingual
+   ```
+2. 若 Ollama 運行於區網內的其他電腦，請讓 Ollama 監聽區網（例如 `OLLAMA_HOST=0.0.0.0:11434 ollama serve`）。
+3. 在 BibleMate AI Mobile 開啟 **設定 → 語義搜索 → Ollama 伺服器**，填入 Ollama 伺服器網址（例如 `http://192.168.1.10:11434`）；留空則預設使用 `http://127.0.0.1:11434`。

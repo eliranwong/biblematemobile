@@ -271,14 +271,26 @@ func SearchBibleVectors(dbPath string, queryVec []float32, topK int, bookFilter 
 	return hits
 }
 
-// EmbedQuery asks the local Ollama model paraphrase-multilingual for one 768-d vector.
-func EmbedQuery(text string) ([]float32, error) {
+// EmbedQuery asks the Ollama model paraphrase-multilingual for one 768-d vector.
+// When baseURL is empty, it defaults to http://127.0.0.1:11434.
+func EmbedQuery(text string, baseURL ...string) ([]float32, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return nil, fmt.Errorf("empty query")
 	}
+	server := ""
+	if len(baseURL) > 0 {
+		server = strings.TrimSpace(baseURL[0])
+	}
+	if server == "" {
+		server = "http://127.0.0.1:11434"
+	}
+	server = strings.TrimRight(server, "/")
+	if !strings.HasPrefix(server, "http://") && !strings.HasPrefix(server, "https://") {
+		server = "http://" + server
+	}
 	body, _ := json.Marshal(map[string]string{"model": "paraphrase-multilingual", "input": text})
-	req, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:11434/api/embed", bytes.NewReader(body))
+	req, err := http.NewRequest(http.MethodPost, server+"/api/embed", bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
