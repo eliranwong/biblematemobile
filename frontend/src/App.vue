@@ -1,6 +1,6 @@
 <template>
   <q-layout view="hHh lpR fFf" class="full-height">
-    <q-header elevated class="bg-primary text-white bm-mobile-header">
+    <q-header v-if="!store.minimalMode" elevated class="bg-primary text-white bm-mobile-header">
       <q-toolbar dense>
         <q-btn flat dense round icon="menu" @click="store.leftDrawerOpen = !store.leftDrawerOpen">
           <q-tooltip>{{ shortcutHint('Left Menu Drawer', 'drawer') }}</q-tooltip>
@@ -96,7 +96,7 @@
         >
           <template #before>
             <div v-show="layout !== 3" data-bm-area="1" class="column full-height no-wrap">
-              <div class="row items-center bm-tabbar">
+              <div class="row items-center bm-tabbar bm-minimal-hide">
                 <q-tabs v-model="store.activeArea1Tab" dense align="left" class="col text-secondary bm-area-tabs" inline-label outside-arrows mobile-arrows>
                   <q-tab v-for="t in store.area1Tabs" :key="t.id" :name="t.id" :label="store.tabCaption(t)" no-caps>
                     <q-btn v-if="store.area1Tabs.length > 1" flat dense round icon="close" size="xs" class="q-ml-xs" @click.stop="store.closeTab(1, t.id)" />
@@ -156,7 +156,7 @@
 
           <template #after>
             <div v-show="layout !== 1" data-bm-area="2" class="column full-height no-wrap">
-              <div class="row items-center bm-tabbar">
+              <div class="row items-center bm-tabbar bm-minimal-hide">
                 <q-tabs v-model="store.activeArea2Tab" dense align="left" class="col text-secondary bm-area-tabs" inline-label outside-arrows mobile-arrows>
                   <q-tab v-for="t in store.area2Tabs" :key="t.id" :name="t.id" :label="store.tabCaption(t)" no-caps>
                     <q-btn v-if="store.area2Tabs.length > 1" flat dense round icon="close" size="xs" class="q-ml-xs" @click.stop="store.closeTab(2, t.id)">
@@ -278,7 +278,7 @@
       </q-page>
     </q-page-container>
 
-    <q-footer v-if="isPhone" elevated class="bg-primary text-white bm-mobile-footer">
+    <q-footer v-if="isPhone && !store.minimalMode" elevated class="bg-primary text-white bm-mobile-footer">
       <q-tabs dense no-caps align="justify" active-color="secondary" indicator-color="secondary" :model-value="mobileNavTab">
         <q-tab name="bible" icon="menu_book" :label="store.t('Bible')" @click="store.setLayout(1)" />
         <q-tab name="tools" icon="handyman" :label="store.t('Tools')" @click="store.setLayout(3)" />
@@ -311,6 +311,7 @@
     </q-dialog>
     <VerseContextMenu ref="verseCtxMenu" @highlighted="() => {}" />
     <TooltipPopup />
+    <FloatingMinimalButton v-if="store.settings.show_focus_button !== false" />
     <LibrarySetup
       v-if="library.visible"
       :running="library.running"
@@ -358,6 +359,7 @@ import SettingsDialog from './components/common/SettingsDialog.vue'
 import ShortcutsDialog from './components/common/ShortcutsDialog.vue'
 import VerseContextMenu from './components/common/VerseContextMenu.vue'
 import TooltipPopup from './components/common/TooltipPopup.vue'
+import FloatingMinimalButton from './components/common/FloatingMinimalButton.vue'
 import BibleReaderView from './components/bibles/BibleReaderView.vue'
 import CommentaryTool from './components/tools/CommentaryTool.vue'
 import MorphologyTool from './components/tools/MorphologyTool.vue'

@@ -52,3 +52,19 @@ cd frontend/android && ./gradlew installDebug
 # 4. 在 Xcode 打开 iOS 项目
 cd frontend && npx cap open ios
 ```
+
+---
+
+## 5. 直接分发 APK（不通过 Google Play）
+
+如果希望不经过 Google Play 直接把安装包分享给朋友或测试人员：
+
+- **调试版 APK：** 在 `frontend/android` 运行 `./gradlew assembleDebug`，生成 `frontend/android/app/build/outputs/apk/debug/app-debug.apk`。
+- **签名发布版 APK：** 配置好 `signingConfigs.release` 后（见[将 Android 应用发布到 Google Play 商店](publishing_android_play_store.md)），运行 `./gradlew assembleRelease` 可生成 `frontend/android/app/build/outputs/apk/release/app-release.apk`。
+- **安装方式：** 接收者在 Android 手机上打开 `.apk`，按提示允许 **“安装未知应用”** 后点击**安装**即可。
+
+### Android 兼容性与首次启动行为
+- **支持的系统版本：** `minSdkVersion = 26`（Android 8.0）至 `targetSdkVersion = 36`（Android 16），内置全部四种架构（`arm64-v8a`、`armeabi-v7a`、`x86`、`x86_64`）。
+- **16 KB 页大小支持：** `libgojni.so` 已使用 `-Wl,-z,max-page-size=16384` 编译，同一份 APK 可同时兼容旧款 4 KB 页大小设备以及 Android 15/16 的 16 KB 页大小设备。
+- **首次启动下载：** 首次启动时（默认开启 `check_library_on_launch`），应用会调用 `PrepareLibrary()` 从 GitHub 自动下载缺失的数据库（需要联网）。
+- **默认存储路径：** 在没有 `Documents/biblemate` 的新设备上，数据会下载至应用私有目录（`/data/user/0/ai.biblemate.mobile/files/biblemate`，即 `getContext().getFilesDir()/biblemate`）；若 `/storage/emulated/0/Documents/biblemate` 已存在且可读，则会优先使用该目录。

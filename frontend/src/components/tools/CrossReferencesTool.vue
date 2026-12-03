@@ -1,6 +1,6 @@
 <template>
   <div class="column full-height no-wrap">
-    <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
+    <div class="row items-center q-gutter-xs q-pa-xs bm-minimal-hide" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
       <q-input
         v-model="query"
         dense
@@ -56,7 +56,8 @@
       <span class="text-caption text-secondary">{{ store.t('OT') }} {{ otCount }} · {{ store.t('NT') }} {{ ntCount }} · {{ otCount + ntCount }}</span>
       <q-btn v-if="bookFilter" flat dense no-caps icon="filter_alt_off" :label="store.t('Reset Filter')" @click="clearChartFilter" />
       <q-space />
-      <q-btn flat dense no-caps icon="download" :label="store.t('Export')">
+      <q-btn flat dense round icon="download" :title="store.t('Export')">
+        <q-tooltip>{{ store.t('Export') }}</q-tooltip>
         <q-menu>
           <q-list dense>
             <q-item-label header>{{ store.t('Displayed verses') }}</q-item-label>

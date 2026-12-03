@@ -1,6 +1,6 @@
 <template>
   <div class="column full-height no-wrap">
-    <div class="row no-wrap items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2); overflow-x: auto">
+    <div class="row no-wrap items-center q-gutter-xs q-pa-xs bm-minimal-hide" style="border-bottom: 1px solid rgba(128,128,128,0.2); overflow-x: auto">
       <q-badge color="primary" class="no-wrap">{{ store.bookName(tab.b) }} {{ tab.c }}:{{ tab.v }}</q-badge>
       <q-btn-dropdown flat dense no-caps icon="bookmarks" :title="store.t('Presets')">
         <template #label>
@@ -61,7 +61,7 @@
       <div v-else class="row q-col-gutter-sm">
         <div v-for="(pane, idx) in panes" :key="pane.id" :class="pane.maximized ? 'col-12' : ''" :style="pane.maximized ? undefined : paneStyle">
           <q-card flat bordered class="column" :class="{ 'bm-multi-panel': !pane.collapsed }" :style="{ '--bm-multi-scale': String(scale) }">
-            <div class="row items-center no-wrap q-px-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
+            <div class="row items-center no-wrap q-px-xs bm-minimal-hide" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
               <q-select
                 :model-value="pane.tool"
                 :options="toolChoices"
@@ -102,7 +102,7 @@
               <CrossReferencesTool v-else-if="pane.tool === 'Xrefs' || pane.tool === 'Treasury'" :tab="pane.view" />
               <CompareChapterTool v-else-if="pane.tool === 'CompareChapter'" :tab="pane.view" />
               <ScopeIndexTool v-else-if="pane.tool === 'BookIndex' || pane.tool === 'ChapterIndex'" :tab="pane.view" />
-              <NotesTool v-else-if="pane.tool === 'Notes' || pane.tool === 'Notepad'" :tab="pane.view" />
+              <NotesTool v-else-if="pane.tool === 'Notes' || pane.tool === 'Notepad' || isNoteToolId(pane.tool)" :tab="pane.view" />
               <VerseSearchView v-else-if="pane.tool === 'Verses' || pane.tool === 'VerseComparison'" :tab="pane.view" />
               <ReadingPlanTool v-else-if="pane.tool === 'ReadingPlan'" :tab="pane.view" />
               <MapTool v-else-if="pane.tool === 'Maps'" :tab="pane.view" />
@@ -125,7 +125,7 @@
 import { computed, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { toolLabel, paneToolOptions } from '../../utils/toolMenu'
+import { isNoteToolId, noteTabPayload, toolLabel, paneToolOptions } from '../../utils/toolMenu'
 import { verseComparisonBibles } from '../../utils/bibleOptions'
 import CommentaryTool from './CommentaryTool.vue'
 import MorphologyTool from './MorphologyTool.vue'
@@ -169,7 +169,7 @@ function presetLabel(name: string) {
 const referenceTools = new Set(['Chronology', 'Timelines', 'Books', 'Indexes', 'Summary', 'Analysis', 'Audio', 'Podcast', 'Study'])
 const searchTools = new Set(['Lexicons', 'Dictionaries', 'Encyclopedias', 'Topics', 'Characters', 'Locations'])
 const followsBible = new Set([
-  'Commentary', 'Morphology', 'Xrefs', 'Treasury', 'Summary', 'Indexes', 'Notes', 'Notepad',
+  'Commentary', 'Morphology', 'Xrefs', 'Treasury', 'Summary', 'Indexes', 'Notes', 'BookNote', 'ChapterNote', 'VerseNote', 'Notepad',
   'Podcast', 'Audio', 'Analysis', 'Timelines', 'BookIndex', 'ChapterIndex', 'CompareChapter',
   'VerseComparison',
 ])
@@ -194,11 +194,17 @@ function comparisonQuery(b: number, c: number, v: number) {
 
 function createPane(tool: string, src?: Partial<Pane> & { b?: number; c?: number; v?: number; query?: string }): Pane {
   const sync = typeof src?.sync === 'boolean' ? src.sync : followsBible.has(tool)
-  const b = sync ? props.tab.b : Number(src?.b) || props.tab.b
-  const c = sync ? props.tab.c : Number(src?.c) || props.tab.c
-  const v = sync ? props.tab.v : Number(src?.v) || props.tab.v
+  const rawB = sync ? props.tab.b : Number(src?.b) || props.tab.b
+  const rawC = sync ? props.tab.c : Number(src?.c) || props.tab.c
+  const rawV = sync ? props.tab.v : Number(src?.v) || props.tab.v
   const id = src?.id || nextId()
   const comparison = tool === 'VerseComparison'
+  const notePayload = isNoteToolId(tool)
+    ? noteTabPayload(tool, { b: rawB, c: rawC, v: rawV }, store.bookName(rawB), store.t(toolLabel[tool]))
+    : null
+  const b = notePayload ? notePayload.b : rawB
+  const c = notePayload ? notePayload.c : rawC
+  const v = notePayload ? notePayload.v : rawV
   return {
     id,
     tool,
@@ -207,8 +213,8 @@ function createPane(tool: string, src?: Partial<Pane> & { b?: number; c?: number
     sync,
     view: {
       id: `${props.tab.id}__${id}`,
-      label: comparison ? store.t('Verse Comparison') : tool,
-      title: comparison ? 'Verses' : tool,
+      label: comparison ? store.t('Verse Comparison') : notePayload ? notePayload.label : tool,
+      title: comparison ? 'Verses' : notePayload ? 'Notes' : tool,
       bible: props.tab.bible,
       b,
       c,
@@ -221,7 +227,7 @@ const presets: Record<string, Layout> = {
   'Book Study': { cols: 2, panels: ['Analysis', 'BookIndex'] },
   'Chapter Study': { cols: 3, panels: ['Summary', 'Commentary', 'ChapterIndex'] },
   'Verse Deep Dive': { cols: 3, panels: ['Xrefs', 'Commentary', 'Indexes'] },
-  'Word Study': { cols: 2, panels: ['Morphology', 'Notes'] },
+  'Word Study': { cols: 2, panels: ['Morphology', 'VerseNote'] },
   'Topic Study': { cols: 2, panels: ['Topics', 'Notepad'] },
 }
 const presetAliases: Record<string, string> = {
@@ -233,7 +239,8 @@ function toPanes(raw: unknown): Pane[] {
   if (!Array.isArray(raw)) return []
   const out: Pane[] = []
   for (const item of raw) {
-    const tool = typeof item === 'string' ? item : String((item as Pane)?.tool || '')
+    const rawTool = typeof item === 'string' ? item : String((item as Pane)?.tool || '')
+    const tool = rawTool === 'Notes' ? 'VerseNote' : rawTool
     if (!paneToolOptions.includes(tool)) continue
     const src = typeof item === 'string' ? undefined : (item as Pane & { b?: number; c?: number; v?: number })
     out.push(createPane(tool, src))
@@ -269,8 +276,8 @@ const customNames = computed(() => Object.keys(custom.value))
 function copyPassage(pane: Pane) {
   pane.view.bible = props.tab.bible
   pane.view.b = props.tab.b
-  pane.view.c = props.tab.c
-  pane.view.v = props.tab.v
+  pane.view.c = pane.tool === 'BookNote' ? 0 : props.tab.c
+  pane.view.v = pane.tool === 'BookNote' || pane.tool === 'ChapterNote' ? 0 : (pane.tool === 'VerseNote' ? (props.tab.v || 1) : props.tab.v)
   if (pane.tool === 'VerseComparison') {
     pane.view.query = comparisonQuery(props.tab.b, props.tab.c, props.tab.v)
   }

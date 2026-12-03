@@ -1,6 +1,6 @@
 <template>
   <div class="column full-height no-wrap">
-    <div class="row items-center q-gutter-xs q-pa-xs">
+    <div class="row items-center q-gutter-xs q-pa-xs bm-minimal-hide">
       <q-input v-model="title" dense outlined class="col" style="min-width: 90px" :label="store.t('Journey title')" @change="remember" />
       <q-btn-toggle v-model="unit" dense no-caps toggle-color="primary" :options="[{ label: store.t('km'), value: 'km' }, { label: store.t('miles'), value: 'mi' }]" />
       <div v-if="totalLabel" class="text-subtitle2 text-secondary">{{ totalLabel }}</div>

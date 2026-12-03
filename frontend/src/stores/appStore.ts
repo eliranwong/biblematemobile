@@ -152,6 +152,7 @@ export const useAppStore = defineStore('app', {
     bibleSelectTargetArea: 1 as 1 | 2,
     syncScrollEnabled: true,
     windowFullscreen: false,
+    minimalMode: localStorage.getItem('bm-minimal') === '1',
     tabCounter1: 3,
     tabCounter2: 3,
     agentInbox: null as null | { n: number; quotes: AgentQuote[]; prompt: string },
@@ -193,7 +194,18 @@ export const useAppStore = defineStore('app', {
       this.libraryNonce += 1
     },
 
+    setMinimalMode(on: boolean) {
+      this.minimalMode = on
+      localStorage.setItem('bm-minimal', on ? '1' : '0')
+      document.body.classList.toggle('bm-minimal', on)
+    },
+
+    toggleMinimalMode() {
+      this.setMinimalMode(!this.minimalMode)
+    },
+
     async init() {
+      document.body.classList.toggle('bm-minimal', this.minimalMode)
       const [mediaBaseURL, settings, resources, translations, booksData, palette, crBooks] = await Promise.all([
         callGo<string>('GetMediaBaseURL'),
         callGo('GetSettings'),
@@ -204,6 +216,9 @@ export const useAppStore = defineStore('app', {
         callGo<Record<string, number>>('GetCRBooks'),
       ])
       this.mediaBaseURL = mediaBaseURL || ''
+      if (settings && typeof settings.show_focus_button !== 'boolean') {
+        settings.show_focus_button = true
+      }
       this.settings = settings
       this.resources = resources
       this.translations = translations

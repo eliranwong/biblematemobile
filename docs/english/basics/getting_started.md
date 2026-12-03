@@ -6,9 +6,9 @@
 
 ## 1. BibleMate Data Storage
 
-### Android (`Documents/biblemate`)
-- On Android, BibleMate Mobile reads directly from your device's **`Documents/biblemate`** folder (containing `data/`, `data_custom/`, and `notes/`), or downloads libraries automatically on first launch if missing.
-- When prompted on first launch, grant **"All files access"** (`MANAGE_EXTERNAL_STORAGE`) so the app can read and write `Documents/biblemate` directly without duplicating gigabytes of SQLite files.
+### Android (`filesDir/biblemate` or `Documents/biblemate`)
+- **Fresh install (default):** If `Documents/biblemate` does not exist yet, Android downloads and stores libraries in the app-private directory (`/data/user/0/ai.biblemate.mobile/files/biblemate`, i.e., `filesDir/biblemate`). No extra storage permission is required, and an internet connection is needed on first launch to download the default libraries.
+- **Pre-existing `Documents/biblemate`:** If `/storage/emulated/0/Documents/biblemate` already exists and is readable, BibleMate Mobile uses it directly (containing `data/`, `data_custom/`, and `notes/`). On Android 11+, if `Documents/biblemate` exists without **"All files access"** (`MANAGE_EXTERNAL_STORAGE`) granted, the app opens the Android settings prompt so you can grant access (falling back to `filesDir/biblemate` for that launch).
 
 ### iOS (Files App Container)
 - On iOS, the app stores its libraries in its own **Documents** folder, which is visible in the built-in Apple **Files** app (**On My iPhone / iPad → BibleMate AI**).

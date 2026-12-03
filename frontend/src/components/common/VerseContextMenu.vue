@@ -18,10 +18,6 @@
           <q-item-section avatar><q-icon :name="bookmarked ? 'bookmark_remove' : 'bookmark_add'" /></q-item-section>
           <q-item-section>{{ bookmarked ? store.t('Remove bookmark') : store.t('Bookmark Verse') }}</q-item-section>
         </q-item>
-        <q-item clickable v-close-popup @click="addToNotepad">
-          <q-item-section avatar><q-icon name="note_add" /></q-item-section>
-          <q-item-section>{{ store.t('Add to Notepad') }}</q-item-section>
-        </q-item>
         <q-item clickable v-close-popup @click="openTool('Audio')">
           <q-item-section avatar><q-icon name="headphones" /></q-item-section>
           <q-item-section>{{ store.t('Bible Audio') }}</q-item-section>
@@ -50,21 +46,25 @@
           <q-item-section avatar><q-icon name="compare" /></q-item-section>
           <q-item-section>{{ store.t('Verse Comparison') }}</q-item-section>
         </q-item>
+        <q-item clickable v-close-popup @click="deepDive">
+          <q-item-section avatar><q-icon name="dashboard" /></q-item-section>
+          <q-item-section>{{ store.t('Verse Deep Dive') }}</q-item-section>
+        </q-item>
         <q-item clickable v-close-popup @click="openTool('Indexes')">
           <q-item-section avatar><q-icon name="list_alt" /></q-item-section>
           <q-item-section>{{ store.t('Verse Indexes') }}</q-item-section>
         </q-item>
         <q-item clickable v-close-popup @click="openTool('Notes')">
           <q-item-section avatar><q-icon name="edit_note" /></q-item-section>
-          <q-item-section>{{ store.t('Notes') }}</q-item-section>
+          <q-item-section>{{ store.t('Verse Note') }}</q-item-section>
+        </q-item>
+        <q-item clickable v-close-popup @click="addToNotepad">
+          <q-item-section avatar><q-icon name="note_add" /></q-item-section>
+          <q-item-section>{{ store.t('Add to Notepad') }}</q-item-section>
         </q-item>
         <q-item clickable v-close-popup @click="quoteInAgents">
           <q-item-section avatar><q-icon name="smart_toy" color="secondary" /></q-item-section>
           <q-item-section>{{ store.t('Quote in Agents') }}</q-item-section>
-        </q-item>
-        <q-item clickable v-close-popup @click="deepDive">
-          <q-item-section avatar><q-icon name="dashboard" /></q-item-section>
-          <q-item-section>{{ store.t('Verse Deep Dive') }}</q-item-section>
         </q-item>
       </q-list>
 

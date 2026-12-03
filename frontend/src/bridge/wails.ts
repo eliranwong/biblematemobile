@@ -4,6 +4,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { Browser } from '@capacitor/browser'
 import { Share } from '@capacitor/share'
+import { StatusBar } from '@capacitor/status-bar'
 
 export interface BibleMateCorePlugin {
   startServer(): Promise<{ url: string; dataDir?: string }>
@@ -93,6 +94,27 @@ function registerBuiltInMobileHandlers() {
       }
     }
     window.open(url, '_blank', 'noopener')
+  })
+
+  onGoEvent('mobile:fullscreen', async (on: boolean) => {
+    if (Capacitor.isNativePlatform()) {
+      try {
+        if (on) await StatusBar.hide()
+        else await StatusBar.show()
+        return
+      } catch {
+        // fallback below
+      }
+    }
+    try {
+      if (on && !document.fullscreenElement) {
+        await document.documentElement.requestFullscreen()
+      } else if (!on && document.fullscreenElement) {
+        await document.exitFullscreen()
+      }
+    } catch {
+      // ignore if browser blocks programmatic fullscreen
+    }
   })
 
   onGoEvent('mobile:export', async (payload: { filename: string; downloadUrl: string; path?: string }) => {

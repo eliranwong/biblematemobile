@@ -1,6 +1,6 @@
 <template>
   <div class="column full-height no-wrap">
-    <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
+    <div class="row items-center q-gutter-xs q-pa-xs bm-minimal-hide" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
       <q-input
         v-model="query"
         dense

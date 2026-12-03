@@ -1,6 +1,6 @@
 <template>
   <div class="column full-height no-wrap">
-    <div class="row items-center q-gutter-xs q-pa-xs">
+    <div class="row items-center q-gutter-xs q-pa-xs bm-minimal-hide">
       <q-btn flat dense round icon="chevron_left" @click="step(-1)">
         <q-tooltip>{{ store.t('Previous') }}</q-tooltip>
       </q-btn>
@@ -25,24 +25,6 @@
           </q-list>
         </q-menu>
       </q-btn>
-    </div>
-    <div v-if="isChapter" class="row items-center q-gutter-xs q-px-xs q-pb-xs">
-      <span class="text-caption text-secondary">{{ store.t('Chapter Tools') }}</span>
-      <q-btn flat dense no-caps icon="diamond" :label="store.t('Chapter Summary')" @click="openChapterTool('Summary')" />
-      <q-btn flat dense no-caps icon="map" :label="store.t('Chapter Map')" @click="openChapterMap" />
-      <q-btn flat dense no-caps icon="podcasts" :label="store.t('Bible Podcast')" @click="openChapterTool('Podcast')" />
-      <q-btn flat dense no-caps icon="volume_up" :label="store.t('Bible Audio')" @click="openChapterTool('Audio')" />
-      <q-btn flat dense no-caps icon="list_alt" :label="store.t('Verse Indexes')" @click="openChapterTool('Indexes')" />
-      <q-btn flat dense no-caps icon="menu_book" :label="store.t('Book Indexes')" @click="openChapterTool('BookIndex')" />
-      <q-btn flat dense no-caps icon="edit_note" :label="store.t('Notes')" @click="openChapterNote" />
-    </div>
-    <div v-else class="row items-center q-gutter-xs q-px-xs q-pb-xs">
-      <span class="text-caption text-secondary">{{ store.t('Book Tools') }}</span>
-      <q-btn flat dense no-caps icon="timeline" :label="store.t('Bible Timelines')" @click="openBookTool('Timelines')" />
-      <q-btn flat dense no-caps icon="auto_awesome" :label="store.t('Book Analysis')" @click="openBookTool('Analysis')" />
-      <q-btn v-for="section in bookSections" :key="section" flat dense no-caps icon="insights" :label="store.t(section)" @click="openBookTool('Analysis', { query: section })" />
-      <q-btn flat dense no-caps icon="library_books" :label="store.t('Chapter Indexes')" @click="openBookTool('ChapterIndex')" />
-      <q-btn flat dense no-caps icon="edit_note" :label="store.t('Notes')" @click="openBookTool('Notes', { c: 0, v: 0 })" />
     </div>
     <q-scroll-area class="col q-pa-sm">
       <q-expansion-item
@@ -248,6 +230,24 @@
           </template>
         </div>
       </q-expansion-item>
+      <div v-if="isChapter" class="row items-center q-gutter-xs q-mt-md">
+        <span class="text-caption text-secondary">{{ store.t('Chapter Tools') }}</span>
+        <q-btn flat dense no-caps icon="diamond" :label="store.t('Chapter Summary')" @click="openChapterTool('Summary')" />
+        <q-btn flat dense no-caps icon="map" :label="store.t('Chapter Map')" @click="openChapterMap" />
+        <q-btn flat dense no-caps icon="podcasts" :label="store.t('Bible Podcast')" @click="openChapterTool('Podcast')" />
+        <q-btn flat dense no-caps icon="volume_up" :label="store.t('Bible Audio')" @click="openChapterTool('Audio')" />
+        <q-btn flat dense no-caps icon="list_alt" :label="store.t('Verse Indexes')" @click="openChapterTool('Indexes')" />
+        <q-btn flat dense no-caps icon="menu_book" :label="store.t('Book Indexes')" @click="openChapterTool('BookIndex')" />
+        <q-btn flat dense no-caps icon="edit_note" :label="store.t('Notes')" @click="openChapterNote" />
+      </div>
+      <div v-else class="row items-center q-gutter-xs q-mt-md">
+        <span class="text-caption text-secondary">{{ store.t('Book Tools') }}</span>
+        <q-btn flat dense no-caps icon="timeline" :label="store.t('Bible Timelines')" @click="openBookTool('Timelines')" />
+        <q-btn flat dense no-caps icon="auto_awesome" :label="store.t('Book Analysis')" @click="openBookTool('Analysis')" />
+        <q-btn v-for="section in bookSections" :key="section" flat dense no-caps icon="insights" :label="store.t(section)" @click="openBookTool('Analysis', { query: section })" />
+        <q-btn flat dense no-caps icon="library_books" :label="store.t('Chapter Indexes')" @click="openBookTool('ChapterIndex')" />
+        <q-btn flat dense no-caps icon="edit_note" :label="store.t('Notes')" @click="openBookTool('Notes', { c: 0, v: 0 })" />
+      </div>
     </q-scroll-area>
   </div>
 </template>

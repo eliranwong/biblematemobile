@@ -6,9 +6,9 @@
 
 ## 1. BibleMate 数据存储位置
 
-### Android（`Documents/biblemate`）
-- Android 版会直接读取设备内的 **`Documents/biblemate`** 文件夹（包含 `data/`、`data_custom/`、`notes/`）；若缺少数据库，首次启动时可自动下载。
-- 首次启动提示时，请授予 **“所有文件访问权限”**（`MANAGE_EXTERNAL_STORAGE`），即可直接读写 `Documents/biblemate`，无需重复复制数 GB 的 SQLite 数据库。
+### Android（`filesDir/biblemate` 或 `Documents/biblemate`）
+- **全新安装（默认）：** 若设备上尚不存在 `Documents/biblemate`，Android 版会将数据库下载并保存在应用私有目录（`/data/user/0/ai.biblemate.mobile/files/biblemate`，即 `filesDir/biblemate`）。该目录无需额外存储权限，首次启动需联网自动下载基础库。
+- **已有 `Documents/biblemate`：** 若 `/storage/emulated/0/Documents/biblemate` 已存在且可读，Android 版会直接读取其中的 `data/`、`data_custom/` 与 `notes/`。在 Android 11+ 上，若该目录存在但尚未授予 **“所有文件访问权限”**（`MANAGE_EXTERNAL_STORAGE`），应用会打开系统授权设置页面（本次启动会先回退使用 `filesDir/biblemate`）。
 
 ### iOS（“文件”App 容器）
 - iOS 版会将数据库存放在 App 专属的 **Documents** 文件夹中，您可直接在 Apple 内置的 **“文件”** App（**我的 iPhone / iPad → BibleMate AI**）中管理。

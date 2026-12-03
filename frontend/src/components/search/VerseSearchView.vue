@@ -1,6 +1,6 @@
 <template>
   <div class="column full-height no-wrap">
-    <div class="column bm-verse-toolbar">
+    <div class="column bm-verse-toolbar bm-minimal-hide">
       <div class="row items-center no-wrap q-gutter-xs q-px-xs q-pt-xs">
       <q-input
         v-model="query"

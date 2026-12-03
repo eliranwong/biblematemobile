@@ -2,6 +2,7 @@
   <div class="column full-height no-wrap">
     <BibleSelector
       ref="selector"
+      class="bm-minimal-hide"
       :bible="tab.bible || 'NET'"
       :b="tab.b"
       :c="tab.c"
@@ -25,21 +26,25 @@
           <q-tooltip>{{ store.t(bookHasNote ? 'Book (note saved)' : 'Book') }}</q-tooltip>
           <q-menu>
             <q-list dense style="min-width: 220px">
-              <q-item clickable v-close-popup @click="openChapterTool('BookIndex', 'Book Indexes')">
-                <q-item-section>{{ store.t('Book Indexes') }}</q-item-section>
-              </q-item>
               <q-item clickable v-close-popup @click="openChapterTool('Timelines', 'Bible Timelines')">
                 <q-item-section>{{ store.t('Bible Timelines') }}</q-item-section>
               </q-item>
               <q-item v-if="hasStudyArticle" clickable v-close-popup @click="openStudy">
                 <q-item-section>{{ store.t('Introduction') }}</q-item-section>
               </q-item>
-              <q-item clickable v-close-popup @click="openBookNote">
-                <q-item-section>{{ store.t('Book Note') }}</q-item-section>
-              </q-item>
               <q-separator />
               <q-item v-for="section in analysisSections" :key="section" clickable v-close-popup @click="openAnalysis(section)">
                 <q-item-section>{{ store.t(section) }}</q-item-section>
+              </q-item>
+              <q-separator />
+              <q-item clickable v-close-popup @click="openBookStudy">
+                <q-item-section>{{ store.t('Book Study') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="openChapterTool('BookIndex', 'Book Indexes')">
+                <q-item-section>{{ store.t('Book Indexes') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="openBookNote">
+                <q-item-section>{{ store.t('Book Note') }}</q-item-section>
               </q-item>
             </q-list>
           </q-menu>
@@ -48,18 +53,11 @@
           <q-tooltip>{{ store.t(chapterHasNote ? 'Chapter (note saved)' : 'Chapter') }}</q-tooltip>
           <q-menu>
             <q-list dense style="min-width: 240px">
-              <q-item clickable v-close-popup @click="openBookAnalysis">
-                <q-item-section>{{ store.t('Book Analysis') }}</q-item-section>
-              </q-item>
-              <q-separator />
               <q-item clickable v-close-popup @click="copyChapter">
                 <q-item-section>{{ store.t('Copy Chapter') }}</q-item-section>
               </q-item>
               <q-item clickable v-close-popup @click="bookmarkChapter">
                 <q-item-section>{{ chapterBookmarked ? store.t('Remove chapter bookmark') : store.t('Bookmark Chapter') }}</q-item-section>
-              </q-item>
-              <q-item clickable v-close-popup @click="addChapterToNotepad">
-                <q-item-section>{{ store.t('Add to Notepad') }}</q-item-section>
               </q-item>
               <q-item clickable v-close-popup @click="openChapterTool('Audio', 'Bible Audio')">
                 <q-item-section>{{ store.t('Bible Audio') }}</q-item-section>
@@ -82,25 +80,14 @@
               <q-item clickable v-close-popup @click="openChapterStudy">
                 <q-item-section>{{ store.t('Chapter Study') }}</q-item-section>
               </q-item>
-              <q-separator />
-              <q-item clickable v-close-popup @click="openChapterTool('BookIndex', 'Book Indexes')">
-                <q-item-section>{{ store.t('Book Indexes') }}</q-item-section>
-              </q-item>
               <q-item clickable v-close-popup @click="openChapterTool('ChapterIndex', 'Chapter Indexes')">
                 <q-item-section>{{ store.t('Chapter Indexes') }}</q-item-section>
-              </q-item>
-              <q-item clickable v-close-popup @click="openChapterTool('Indexes', 'Verse Indexes')">
-                <q-item-section>{{ store.t('Verse Indexes') }}</q-item-section>
-              </q-item>
-              <q-separator />
-              <q-item clickable v-close-popup @click="openBookNote">
-                <q-item-section>{{ store.t('Book Note') }}</q-item-section>
               </q-item>
               <q-item clickable v-close-popup @click="openChapterNote">
                 <q-item-section>{{ store.t('Chapter Note') }}</q-item-section>
               </q-item>
-              <q-item clickable v-close-popup @click="openVerseNote">
-                <q-item-section>{{ store.t('Verse Note') }}</q-item-section>
+              <q-item clickable v-close-popup @click="addChapterToNotepad">
+                <q-item-section>{{ store.t('Add to Notepad') }}</q-item-section>
               </q-item>
               <q-separator />
               <q-item-label header>{{ store.t('Search selection') }}</q-item-label>
@@ -459,6 +446,17 @@ function searchSelection(scope: 'bible' | 'ot' | 'nt' | 'book') {
     v: props.tab.v,
     query,
     label: `${store.t('Search')}: ${text.slice(0, 32)}`,
+  }, true)
+}
+
+function openBookStudy() {
+  store.openInArea2('MultiTool', {
+    bible: props.tab.bible,
+    b: props.tab.b,
+    c: props.tab.c,
+    v: props.tab.v,
+    query: 'Book Study',
+    label: store.t('Book Study'),
   }, true)
 }
 

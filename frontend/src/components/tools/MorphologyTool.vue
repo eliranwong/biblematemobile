@@ -1,6 +1,6 @@
 <template>
   <div class="column full-height no-wrap">
-    <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
+    <div class="row items-center q-gutter-xs q-pa-xs bm-minimal-hide" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
       <q-btn flat dense round icon="chevron_left" size="sm" @click="step(-1)">
         <q-tooltip>{{ store.t('Previous verse') }}</q-tooltip>
       </q-btn>

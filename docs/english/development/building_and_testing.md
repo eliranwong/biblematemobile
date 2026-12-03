@@ -81,3 +81,19 @@ Then copy [ios_template/BibleMateCorePlugin.swift](../../../ios_template/BibleMa
 cd go
 go test ./internal/...
 ```
+
+---
+
+## 6. Direct APK Distribution (Without Google Play)
+
+If you want to share the app directly with testers or friends without publishing to Google Play:
+
+- **Debug APK:** `./gradlew assembleDebug` (in `frontend/android`) generates `frontend/android/app/build/outputs/apk/debug/app-debug.apk`.
+- **Signed Release APK:** Once `signingConfigs.release` is configured (see [Publishing Android App to Google Play Store](publishing_android_play_store.md)), `./gradlew assembleRelease` generates `frontend/android/app/build/outputs/apk/release/app-release.apk`.
+- **Sideloading:** Recipients open the `.apk` on their Android phone, allow **"Install unknown apps"** when prompted, and tap **Install**.
+
+### Android Compatibility & First-Launch Behavior
+- **Supported Android versions:** `minSdkVersion = 26` (Android 8.0) to `targetSdkVersion = 36` (Android 16), packaged with all four ABIs (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`).
+- **16 KB page-size support:** `libgojni.so` is compiled with `-Wl,-z,max-page-size=16384`, so the same APK runs on both 4 KB page-size devices (pre-Android 15/16) and 16 KB page-size Android 15/16 devices.
+- **First-launch download:** On first launch (`check_library_on_launch` enabled by default), the app calls `PrepareLibrary()` and downloads missing libraries from GitHub (requiring an internet connection).
+- **Default storage path:** On a fresh device without `Documents/biblemate`, data is downloaded to app-private storage (`/data/user/0/ai.biblemate.mobile/files/biblemate`, i.e., `getContext().getFilesDir()/biblemate`). If `/storage/emulated/0/Documents/biblemate` already exists and is readable, the app uses that folder instead.

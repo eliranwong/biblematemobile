@@ -1,6 +1,6 @@
 <template>
   <div class="column full-height no-wrap q-pa-sm bm-notes" @keydown="onEditorKeydown">
-    <div class="row items-center q-gutter-xs">
+    <div class="row items-center q-gutter-xs bm-minimal-hide">
       <q-btn
         flat
         dense

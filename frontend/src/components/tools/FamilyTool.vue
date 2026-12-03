@@ -1,6 +1,6 @@
 <template>
   <div class="column full-height no-wrap">
-    <div class="row items-center q-gutter-xs q-pa-xs">
+    <div class="row items-center q-gutter-xs q-pa-xs bm-minimal-hide">
       <q-select
         v-model="personId"
         :options="filtered"

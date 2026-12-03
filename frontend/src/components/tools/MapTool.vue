@@ -1,6 +1,6 @@
 <template>
   <div class="column full-height no-wrap">
-    <div class="row items-center q-gutter-xs q-pa-xs">
+    <div class="row items-center q-gutter-xs q-pa-xs bm-minimal-hide">
       <div class="relative-position col" style="min-width: 110px">
         <q-input
           v-model="query"

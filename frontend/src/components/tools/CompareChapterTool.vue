@@ -1,6 +1,6 @@
 <template>
   <div class="column full-height no-wrap">
-    <div class="column bm-compare-toolbar">
+    <div class="column bm-compare-toolbar bm-minimal-hide">
       <div class="row items-center no-wrap q-gutter-xs q-px-xs q-pt-xs">
       <q-btn flat dense round icon="chevron_left" size="sm" @click="shiftChapter(-1)">
         <q-tooltip>{{ store.t('Prev Chapter') }}</q-tooltip>

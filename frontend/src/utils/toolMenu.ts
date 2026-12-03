@@ -22,7 +22,7 @@ export function isSearchTool(id: string) {
 export const studyToolIds = toolOptions.filter((id) => !isSearchTool(id) && id !== 'Agents')
 
 // A pane cannot contain the workspace that holds the panes.
-export const paneToolOptions = ['Notes', ...toolOptions.filter((id) => id !== 'MultiTool' && id !== 'BookNote' && id !== 'ChapterNote' && id !== 'VerseNote')]
+export const paneToolOptions = toolOptions.filter((id) => id !== 'MultiTool')
 
 export function isNoteToolId(id: string): id is 'BookNote' | 'ChapterNote' | 'VerseNote' {
   return id === 'BookNote' || id === 'ChapterNote' || id === 'VerseNote'

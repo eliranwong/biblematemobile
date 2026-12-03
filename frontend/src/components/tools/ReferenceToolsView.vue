@@ -1,6 +1,6 @@
 <template>
   <div class="column full-height no-wrap">
-    <div class="row items-center q-gutter-xs q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
+    <div class="row items-center q-gutter-xs q-pa-xs bm-minimal-hide" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
       <q-input v-if="tab.title === 'Chronology'" v-model="filter" dense outlined class="col" style="min-width: 110px; max-width: 280px" :placeholder="store.t('Filter year, event, or reference')" enterkeyhint="search" @update:model-value="load" @keydown.enter.prevent="load" />
       <q-btn v-if="tab.title === 'Chronology'" flat dense round icon="content_copy" :title="store.t('Copy')" @click="copyChronology">
         <q-tooltip>{{ store.t('Copy') }}</q-tooltip>
@@ -216,7 +216,9 @@
             </q-item>
           </template>
         </q-select>
-        <q-btn flat dense no-caps icon="content_copy" :label="store.t('Copy')" @click="copyAnalysis" />
+        <q-btn flat dense round icon="content_copy" :title="store.t('Copy')" @click="copyAnalysis">
+          <q-tooltip>{{ store.t('Copy') }}</q-tooltip>
+        </q-btn>
         <q-btn flat dense round icon="description" title="DOCX" @click="exportAnalysis('docx')">
           <q-tooltip>DOCX</q-tooltip>
         </q-btn>

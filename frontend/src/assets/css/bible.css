@@ -984,3 +984,12 @@ body.body--dark .bm-person.is-f {
 :root.bm-ios .bm-tooltip-sheet {
   bottom: calc(56px + env(safe-area-inset-bottom)) !important;
 }
+
+/* Minimal distraction-free reading mode */
+body.bm-minimal .bm-minimal-hide {
+  display: none !important;
+}
+body.bm-minimal .bm-page {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}

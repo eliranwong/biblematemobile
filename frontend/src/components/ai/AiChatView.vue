@@ -1,6 +1,6 @@
 <template>
   <div class="column full-height no-wrap bm-agents" @click="onAgentLink" @keydown="onEditorKeydown">
-    <div class="q-pa-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
+    <div class="q-pa-xs bm-minimal-hide" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
       <div class="row items-center no-wrap q-gutter-xs" style="overflow-x: auto">
         <q-select
           v-model="backend"
@@ -384,7 +384,7 @@
       </div>
     </q-scroll-area>
 
-    <template v-if="!doc">
+    <div v-if="!doc" class="bm-minimal-hide">
     <div v-if="quotes.length" class="row q-gutter-xs q-px-sm q-pt-xs">
       <q-chip
         v-for="(q, i) in quotes"
@@ -470,7 +470,7 @@
         <q-tooltip>{{ store.t('Stop') }}</q-tooltip>
       </q-btn>
     </div>
-    </template>
+    </div>
   </div>
 </template>
 

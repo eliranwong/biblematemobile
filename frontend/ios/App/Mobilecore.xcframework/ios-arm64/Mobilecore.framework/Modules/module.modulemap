@@ -1,0 +1,8 @@
+framework module "Mobilecore" {
+	header "ref.h"
+    header "Mobilecore.objc.h"
+    header "Universe.objc.h"
+    header "Mobilecore.h"
+
+    export *
+}

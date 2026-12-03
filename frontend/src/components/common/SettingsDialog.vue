@@ -133,6 +133,14 @@
             <q-toggle v-model="store.settings.notes" :label="store.t('Note Markers')" />
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Place a mark beside a verse that has a saved note.') }}</q-tooltip>
           </div>
+          <div class="bm-span-4">
+            <q-toggle v-model="store.settings.show_focus_button" :label="store.t('Focus Button')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show the floating Focus Mode button.') }}</q-tooltip>
+          </div>
+          <div class="bm-span-4">
+            <q-toggle :model-value="store.windowFullscreen" :label="store.t('Fullscreen')" @update:model-value="store.setWindowFullscreen" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Enter or exit fullscreen mode.') }}</q-tooltip>
+          </div>
         </div>
 
         <q-separator />
