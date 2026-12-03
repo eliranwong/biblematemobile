@@ -380,7 +380,7 @@ async function drawPlaceMap() {
 const chipFilter = ref('')
 const mapOpen = ref(false)
 const mapBusy = ref(false)
-const sectionOpen = ref<Record<string, boolean>>({ topics: true })
+const sectionOpen = ref<Record<string, boolean>>({})
 const sectionLoaded = ref<Record<string, boolean>>({})
 const vocabLoaded = ref(false)
 const graphLoaded = ref(false)
@@ -643,10 +643,9 @@ async function load() {
   pins.value = []
   mapBusy.value = false
   chapterCollections.value = { promises: [], parallels: [] }
-  sectionOpen.value = { topics: true }
+  sectionOpen.value = {}
   mapOpen.value = false
   clearPlaceMap()
-  void ensureSection('topics')
   if (isChapter.value) void ensureCollections()
 }
 
