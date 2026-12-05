@@ -6796,6 +6796,93 @@ func rewriteBookFootnotes(s string) string {
 }
 
 var (
+	anteFootHeadRe = regexp.MustCompile(`(?i)>FOOTNOTES</p>`)
+	anteNoteParaRe = regexp.MustCompile(`(?i)<p(?:\s[^>]*)?>\s*<span style="color:#DA3737;(?:font-weight:bold;|font-style:italic;)?"><sup>(\d+)</sup></span>`)
+	anteNoteSpanRe = regexp.MustCompile(`(?i)<span style="color:#DA3737;(?:font-weight:bold;|font-style:italic;)?"><sup>(\d+)</sup></span>`)
+)
+
+// rewriteAnteNiceneFootnotes turns a red note number in the Ante-Nicene
+// Fathers into a jump to the note under that chapter's FOOTNOTES heading.
+// The number is stored as a colored superscript, not as a link. A chapter
+// that holds several works restarts the numbers, so the second 1 opens the
+// second note.
+func rewriteAnteNiceneFootnotes(s string) string {
+	if !strings.Contains(s, "#DA3737") || !strings.Contains(s, "FOOTNOTES") {
+		return s
+	}
+	heads := anteFootHeadRe.FindAllStringIndex(s, -1)
+	if len(heads) == 0 {
+		return s
+	}
+	type edit struct {
+		start int
+		end   int
+		text  string
+	}
+	var edits []edit
+	var noteParas [][2]int
+	seen := map[string]int{}
+	prev := 0
+	for i, head := range heads {
+		noteEnd := len(s)
+		if i+1 < len(heads) {
+			noteEnd = heads[i+1][0]
+		}
+		noteSlice := s[head[1]:noteEnd]
+		firstNote := map[string]int{}
+		for _, loc := range anteNoteParaRe.FindAllStringSubmatchIndex(noteSlice, -1) {
+			paraEnd := strings.Index(s[head[1]+loc[1]:noteEnd], "</p>")
+			if paraEnd < 0 {
+				paraEnd = loc[1]
+			} else {
+				paraEnd = loc[1] + paraEnd + len("</p>")
+			}
+			noteParas = append(noteParas, [2]int{head[1] + loc[0], head[1] + paraEnd})
+			n := noteSlice[loc[2]:loc[3]]
+			if _, ok := firstNote[n]; ok {
+				continue
+			}
+			firstNote[n] = head[1] + loc[2]
+		}
+		body := s[prev:head[0]]
+		for n, numAt := range firstNote {
+			idx := seen[n]
+			seen[n] = idx + 1
+			if numAt < 5 || !strings.EqualFold(s[numAt-5:numAt], "<sup>") {
+				continue
+			}
+			edits = append(edits, edit{numAt - 5, numAt, `<sup data-bm-fn="` + n + `">`})
+			args := `['` + n + `']`
+			if idx > 0 {
+				args = `['` + n + `', '` + strconv.Itoa(idx) + `']`
+			}
+			open := `<a href="#bm-fn-` + n + `" onclick="emitEvent('bookfn', ` + args + `); return false;">`
+			for _, loc := range anteNoteSpanRe.FindAllStringSubmatchIndex(body, -1) {
+				if body[loc[2]:loc[3]] != n || posInRanges(prev+loc[0], noteParas) {
+					continue
+				}
+				edits = append(edits, edit{prev + loc[0], prev + loc[1], open + body[loc[0]:loc[1]] + `</a>`})
+			}
+		}
+		prev = head[1]
+	}
+	sort.Slice(edits, func(i, j int) bool { return edits[i].start > edits[j].start })
+	for _, e := range edits {
+		s = s[:e.start] + e.text + s[e.end:]
+	}
+	return s
+}
+
+func posInRanges(pos int, ranges [][2]int) bool {
+	for _, r := range ranges {
+		if pos >= r[0] && pos < r[1] {
+			return true
+		}
+	}
+	return false
+}
+
+var (
 	bookHTTPOpenRe         = regexp.MustCompile(`(?i)<a\b[^>]*\bhref\s*=\s*['"](?:https?://|(?:www\.)?[a-z0-9][a-z0-9.-]*\.(?:com|org|net|edu))[^'"]*['"][^>]*>`)
 	localPageLinkRe        = regexp.MustCompile(`(?is)<a\s+href=["']([A-Za-z0-9][A-Za-z0-9_&-]*\.html?)["']\s*>(.*?)</a>`)
 	namedChapterHashSingle = regexp.MustCompile(`(?is)<a\s+[^>]*href\s*=\s*'#([^']+)'[^>]*>(.*?)</a>`)
@@ -8814,6 +8901,7 @@ func PrepareBookHTML(content string, dark bool) string {
 	content = rewriteBibleTitleLinks(content)
 	content = rewriteLinkEvents(content)
 	content = rewriteBookFootnotes(content)
+	content = rewriteAnteNiceneFootnotes(content)
 	content = rewriteTheWordBibleLinks(content)
 	content = rewriteTheWordCommentaryLinks(content)
 	content = rewriteHistoryNav(content)

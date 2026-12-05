@@ -2,11 +2,11 @@ package mobileapp
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"fmt"
 	"image"
 	"image/png"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"BibleMateMobile/internal/mapimg"
-
 )
 
 // JourneyPin is the pixel center of one numbered stop on the exported picture.
@@ -103,23 +102,16 @@ func pictureFrom(res mapimg.Result) (JourneyPicture, error) {
 	}, nil
 }
 
-func (a *App) fetchOSMTile(client *http.Client, z, x, y int) (image.Image, error) {
-	url := fmt.Sprintf("https://tile.openstreetmap.org/%d/%d/%d.png", z, x, y)
-	req, err := http.NewRequestWithContext(a.ctx, http.MethodGet, url, nil)
+func (a *App) fetchOSMTile(_ *http.Client, z, x, y int) (image.Image, error) {
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	b, err := a.mapTileBytes(ctx, z, x, y)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "BibleMateAI/1.0 (desktop; journey map)")
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		_, _ = io.Copy(io.Discard, resp.Body)
-		return nil, fmt.Errorf("tile %s", resp.Status)
-	}
-	img, _, err := image.Decode(io.LimitReader(resp.Body, 1<<20))
+	img, _, err := image.Decode(bytes.NewReader(b))
 	return img, err
 }
 

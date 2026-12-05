@@ -241,9 +241,9 @@ async function showLocationMap() {
   locCenter = [place.lat, place.lng]
   locZoom = 9
   locMap = L.map(locMapEl.value, { center: locCenter, zoom: locZoom })
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap',
-    maxZoom: 18,
+  L.tileLayer(`${store.mediaBaseURL}/maptile/{z}/{x}/{y}.png`, {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    maxZoom: 19,
   }).addTo(locMap)
   const icon = L.divIcon({ className: 'bm-map-pin', html: '<span></span>', iconSize: [14, 14], iconAnchor: [7, 7] })
   const label = (place.name || store.t('Location')).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch))

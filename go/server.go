@@ -351,6 +351,8 @@ func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request, p string) bo
 			_, _ = w.Write([]byte(html))
 			return true
 		}
+	case strings.HasPrefix(p, "/maptile/"):
+		return app.serveMapTile(w, r)
 	case strings.HasPrefix(p, "/dbimage/"):
 		rel := strings.TrimPrefix(p, "/dbimage/")
 		parts := strings.SplitN(rel, "/", 2)

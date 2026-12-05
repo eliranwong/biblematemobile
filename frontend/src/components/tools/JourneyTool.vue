@@ -488,9 +488,9 @@ onMounted(async () => {
   await nextTick()
   if (!mapEl.value) return
   map = L.map(mapEl.value, { center: [31.777, 35.235], zoom: 8 })
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap',
-    maxZoom: 18,
+  L.tileLayer(`${store.mediaBaseURL}/maptile/{z}/{x}/{y}.png`, {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    maxZoom: 19,
   }).addTo(map)
   layer = L.layerGroup().addTo(map)
   draw()

@@ -1003,6 +1003,51 @@ func TestBookFootnoteJumpsToNote(t *testing.T) {
 	}
 }
 
+func TestAnteNiceneFootnoteJumpsToNote(t *testing.T) {
+	in := `<p>Jesus Christ,<span style="color:#DA3737;"><sup>2</sup></span> who loved us. <span style="color:#DA3737;font-weight:bold;"><sup>3</sup></span></p>` +
+		`<p style="text-align:center;font-weight:bold;text-decoration:underline ;">FOOTNOTES</p>` +
+		`<p><span style="color:#DA3737;"><sup>2</sup></span> Cod. Sin. inserts and.</p>` +
+		`<p><span style="color:#DA3737;"><sup>3</sup></span> A title note.</p>`
+	out := PrepareBookHTML(in, false)
+	if !strings.Contains(out, `emitEvent('bookfn', ['2'])`) || !strings.Contains(out, `emitEvent('bookfn', ['3'])`) || !strings.Contains(out, `<sup data-bm-fn="2">`) {
+		t.Fatalf("ante footnote = %s", out)
+	}
+	if strings.Contains(out, `data-bm-fn="2"></sup></span></a>`) || strings.Contains(out, `bookfn', ['9']`) {
+		t.Fatalf("note target linked = %s", out)
+	}
+	plain := `<p>Title<span style="color:#DA3737;"><sup>9</sup></span> and <span style="color:#DA3737;"><sup>1</sup></span></p><p>FOOTNOTES</p><p><span style="color:#DA3737;"><sup>1</sup></span> only.</p>`
+	out = PrepareBookHTML(plain, false)
+	if strings.Contains(out, `bookfn', ['9']`) || !strings.Contains(out, `bookfn', ['1']`) {
+		t.Fatalf("unmatched number = %s", out)
+	}
+	two := `<p>A<span style="color:#DA3737;"><sup>1</sup></span></p><p>FOOTNOTES</p>` +
+		`<p><span style="color:#DA3737;"><sup>1</sup></span> first.</p>` +
+		`<p>B<span style="color:#DA3737;"><sup>1</sup></span></p><p>FOOTNOTES</p>` +
+		`<p><span style="color:#DA3737;"><sup>1</sup></span> second.</p>`
+	out = PrepareBookHTML(two, false)
+	if !strings.Contains(out, `emitEvent('bookfn', ['1'])`) || !strings.Contains(out, `emitEvent('bookfn', ['1', '1'])`) || strings.Count(out, `data-bm-fn="1"`) != 2 {
+		t.Fatalf("restarted number = %s", out)
+	}
+	path := os.Getenv("HOME") + "/biblemate/data/books/Ante-nicene fathers volume 1.book"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	var prefaceID int
+	for _, ch := range FetchBookChapters(path) {
+		if strings.Contains(ch.Title, "Vol. 1 - Preface") {
+			prefaceID = ch.ID
+			break
+		}
+	}
+	if prefaceID == 0 {
+		t.Fatal("ante-nicene preface not found")
+	}
+	live := FetchBookContent(path, prefaceID, false)
+	if !strings.Contains(live, `emitEvent('bookfn', ['1'])`) || !strings.Contains(live, `data-bm-fn="1"`) || strings.Contains(live, `data-bm-fn="1"></sup></span></a>`) {
+		t.Fatalf("live ante preface: %.400s", live)
+	}
+}
+
 func TestBookChapterCommandOpensMap(t *testing.T) {
 	in := `<em><ref onclick='document.title="BOOK:::Maps_NET:::OT1 - The_World_of_the_Patriarchs"'>OT1</ref></em>`
 	out := PrepareBookHTML(in, false)

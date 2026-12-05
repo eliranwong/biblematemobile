@@ -367,9 +367,9 @@ async function drawPlaceMap() {
   const lat = pins.value.reduce((sum, pin) => sum + pin.lat, 0) / pins.value.length
   const lng = pins.value.reduce((sum, pin) => sum + pin.lng, 0) / pins.value.length
   placeMap = L.map(mapEl.value, { center: [lat, lng], zoom: pins.value.length === 1 ? 9 : 6 })
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap',
-    maxZoom: 18,
+  L.tileLayer(`${store.mediaBaseURL}/maptile/{z}/{x}/{y}.png`, {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    maxZoom: 19,
   }).addTo(placeMap)
   const icon = L.divIcon({
     className: '',
