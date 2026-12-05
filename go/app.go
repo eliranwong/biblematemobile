@@ -1619,7 +1619,7 @@ func (a *App) LinkNoteHTML(html string) string {
 	if lang == "" {
 		lang = "eng"
 	}
-	return db.LinkPlainBookTitles(parser.NewVerseParser(lang).ParseText(html))
+	return db.LinkNoteText(lang, html)
 }
 
 func (a *App) SearchNotes(query string) []notes.NoteHit {

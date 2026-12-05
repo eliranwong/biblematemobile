@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf8"
 )
 
 //go:embed bible_books_data.json
@@ -52,19 +53,25 @@ func loadBooks() {
 		}
 		// Add common English/Chinese abbreviations
 		extra := map[string]int{
-			"ge": 1, "gn": 1, "gen": 1, "ex": 2, "exo": 2, "le": 3, "lv": 3, "lev": 3, "nm": 4, "nu": 4, "dt": 5, "deu": 5,
-			"jos": 6, "jdg": 7, "jg": 7, "ru": 8, "rth": 8, "1sa": 9, "2sa": 10, "1ki": 11, "1kin": 11, "1king": 11, "2ki": 12, "2kin": 12, "2king": 12, "3ki": 11, "3kin": 11, "3king": 11, "3kings": 11, "3kgs": 11, "4ki": 12, "4kin": 12, "4king": 12, "4kings": 12, "4kgs": 12, "1ch": 13, "1 chr": 13, "2ch": 14, "2 chr": 14,
-			"ezr": 15, "ne": 16, "est": 17, "jb": 18, "ps": 19, "psa": 19, "psal": 19, "psalm": 19, "pr": 20, "pro": 20,
+			"ge": 1, "gn": 1, "gen": 1, "ex": 2, "exo": 2, "le": 3, "lv": 3, "lev": 3, "levit": 3, "neb": 16, "nm": 4, "nu": 4, "dt": 5, "deu": 5,
+			"jos": 6, "jdg": 7, "jg": 7, "ru": 8, "rth": 8, "1sa": 9, "1sm": 9, "1 sm": 9, "2sa": 10, "2sm": 10, "2 sm": 10, "1ki": 11, "1kg": 11, "1 kg": 11, "1kin": 11, "1king": 11, "1kings": 11, "2ki": 12, "2kg": 12, "2 kg": 12, "2kin": 12, "2king": 12, "2kings": 12, "3ki": 11, "3kin": 11, "3king": 11, "3kings": 11, "3kgs": 11, "4ki": 12, "4kin": 12, "4king": 12, "4kings": 12, "4kgs": 12, "1 reg": 9, "2 reg": 10, "3 reg": 11, "4 reg": 12, "1ch": 13, "1 chr": 13, "1 chron": 13, "1chron": 13, "2ch": 14, "2 chr": 14, "2 chron": 14, "2chron": 14, "1 paral": 13, "2 paral": 14,
+			"ezr": 15, "ne": 16, "est": 17, "jb": 18, "ps": 19, "psa": 19, "psal": 19, "psalm": 19, "pss": 19, "pr": 20, "pro": 20,
 			"ec": 21, "ecc": 21, "eccles": 21, "sos": 22, "ss": 22, "son": 22, "cant": 22, "canticles": 22, "song solomon": 22, "song of solomon": 22, "is": 23, "isa": 23, "je": 24, "jer": 24, "la": 25,
 			"eze": 26, "ezk": 26, "da": 27, "dn": 27, "ho": 28, "jl": 29, "joe": 29, "am": 30, "amo": 30, "lamo": 25, "ob": 31, "oba": 31, "jnh": 32, "jon": 32,
 			"mi": 33, "na": 34, "hb": 35, "zep": 36, "hg": 37, "zec": 38, "ml": 39,
-			"mt": 40, "mat": 40, "mk": 41, "mar": 41, "mrk": 41, "lk": 42, "luk": 42, "jn": 43, "joh": 43, "ac": 44, "act": 44, "rm": 45, "ro": 45,
-			"1co": 46, "2co": 47, "ga": 48, "ep": 49, "php": 50, "phi": 50, "col": 51, "1th": 52, "1thes": 52, "2th": 53, "2thes": 53,
-			"1ti": 54, "2ti": 55, "tit": 56, "phm": 57, "he": 58, "jas": 59, "jm": 59,
-			"1pe": 60, "2pe": 61, "1jn": 62, "1jh": 62, "1jo": 62, "2jn": 63, "2jo": 63, "3jn": 64, "3jo": 64, "jud": 65, "judeu": 65, "re": 66, "rv": 66, "apoc": 66, "jam": 59,
-			"1ma": 81, "2ma": 82, "3ma": 83, "4ma": 84, "1mac": 81, "2mac": 82, "3mac": 83, "4mac": 84, "1es": 76, "1esdr": 76, "2es": 77, "2esdr": 77, "ecclus": 87, "ecclesiasticus": 87, "wisd": 89, "wisdom": 89, "sap": 89,
+			"mt": 40, "mat": 40, "mk": 41, "mar": 41, "mrk": 41, "lk": 42, "luk": 42, "jn": 43, "jno": 43, "joh": 43, "ac": 44, "act": 44, "rm": 45, "ro": 45,
+			"1co": 46, "2co": 47, "ga": 48, "ep": 49, "ephes": 49, "ph": 50, "php": 50, "phi": 50, "col": 51, "1th": 52, "1thes": 52, "2th": 53, "2thes": 53,
+			"1ti": 54, "1tm": 54, "1 tm": 54, "2ti": 55, "2tm": 55, "2 tm": 55, "tit": 56, "phm": 57, "philem": 57, "he": 58, "jas": 59, "jm": 59,
+			"1pe": 60, "1pt": 60, "1 pt": 60, "2pe": 61, "2pt": 61, "2 pt": 61, "1jn": 62, "1jh": 62, "1jo": 62, "1 jo": 62, "2jn": 63, "2 jn": 63, "2jo": 63, "2 jo": 63, "3jn": 64, "3 jn": 64, "3jo": 64, "3 jo": 64, "jud": 65, "judeu": 65, "re": 66, "rv": 66, "apoc": 66, "jam": 59,
+			"1ma": 81, "2ma": 82, "3ma": 83, "4ma": 84, "1mac": 81, "2mac": 82, "3mac": 83, "4mac": 84, "1 maccab": 81, "2 maccab": 82, "3 maccab": 83, "4 maccab": 84, "1es": 76, "1esdr": 76, "1 esr": 76, "1 esra": 76, "1 ezra": 76, "2es": 77, "2esdr": 77, "4 esr": 77, "4 esra": 77, "4 ezr": 77, "4 ezra": 77, "ecclus": 87, "ecclesiasticus": 87, "jdth": 80, "jth": 80, "wisd": 89, "wisd. of sol": 89, "wisd of sol": 89, "wisdom": 89, "sap": 89, "ps. sol": 90, "pss. sol": 90, "ps sol": 90, "pss sol": 90,
 			"song of three child": 72, "song of three children": 72, "song of the three holy children": 72,
 			"greek esther": 192, "esther (greek)": 192, "gk esth": 192,
+			"列王記上": 11, "列王記下": 12, "列王记上": 11, "列王记下": 12, "列上": 11, "列下": 12, "哀歌": 25, "斯帖記": 17, "斯帖记": 17, "以斯帖": 17, "撒母耳上": 9, "撒母耳下": 10, "約壹": 62, "约壹": 62, "所羅門之歌": 22, "約翰": 43, "约翰": 43, "何西阿": 28, "彌迦": 33, "弥迦": 33, "耶利米": 24, "出埃及": 2, "哈巴谷": 35, "伯記": 18, "伯记": 18, "歷上": 13, "歷下": 14, "历上": 13, "历下": 14, "阿摩司": 30, "尼希米": 16, "哥前": 46, "哥後": 47, "哥后": 47, "以弗所": 49, "瑪太福音": 40, "玛太福音": 40, "智慧篇": 89, "默示錄": 66, "默示录": 66,
+			"腓利比書": 50, "腓利比书": 50, "約翰壹書": 62, "约翰壹书": 62, "約翰貳書": 63, "约翰贰书": 63, "約翰參書": 64, "约翰参书": 64,
+			"三童歌": 72, "以斯帖記補編": 78, "以斯帖记补编": 78, "以斯拉續篇上卷": 76, "以斯拉续篇上卷": 76, "以斯拉續篇下卷": 77, "以斯拉续篇下卷": 77,
+			"便西拉智訓": 87, "便西拉智训": 87, "多比傳": 88, "多比传": 88, "巴錄書": 70, "巴录书": 70, "所羅門智訓": 89, "所罗门智训": 89, "所羅門詩篇": 90, "所罗门诗篇": 90,
+			"比勒與大龍": 73, "比勒与大龙": 73, "猶滴傳": 80, "犹滴传": 80, "瑪拿西禱言": 85, "玛拿西祷言": 85, "耶利米書信": 79, "耶利米书信": 79, "蘇撒拿傳": 75, "苏撒拿传": 75,
+			"馬加比一書": 81, "马加比一书": 81, "馬加比二書": 82, "马加比二书": 82, "馬加比三書": 83, "马加比三书": 83, "馬加比四書": 84, "马加比四书": 84,
 		}
 		for k, v := range extra {
 			if _, exists := bookAlias[k]; !exists {
@@ -151,8 +158,18 @@ func GetChaptersCount(b int) int {
 	return booksData.Chapters[strconv.Itoa(b)]
 }
 
+// TextlessBook is named in the book list but is not in the installed library.
+// Jubilees, Enoch, and Hermas stay text instead of opening an empty chapter.
+func TextlessBook(book int) bool {
+	switch book {
+	case 93, 94, 95, 105, 106, 107, 113:
+		return true
+	}
+	return false
+}
+
 func realVerse(book, chapter, verse int) bool {
-	if chapter < 1 || verse < 1 {
+	if TextlessBook(book) || chapter < 1 || verse < 1 {
 		return false
 	}
 	if n := GetChaptersCount(book); n > 0 && chapter > n {
@@ -260,7 +277,7 @@ func (p *VerseParser) ExtractAllReferences(input string, tagged bool) []VerseRef
 
 	// Normalize Chinese full-width punctuation and the dashes used in chronology ranges.
 	// A chronology range is often written with two hyphens, as in Acts 3:1 --4:31.
-	norm := strings.NewReplacer("：", ":", "；", ";", "，", ",", "、", ",", "－", "-", "—", "-", "–", "-", "||", ";").Replace(input)
+	norm := strings.NewReplacer("：", ":", "；", ";", "，", ",", "、", ",", "－", "-", "—", "-", "–", "-", "||", ";").Replace(normalizeFullwidth(input))
 	norm = strings.ReplaceAll(norm, "--", "-")
 	norm = normalizeRomanBooks(norm)
 	// A slash separates passages, as in "2 Chr 29:3 / Isaiah 14:28-32".
@@ -292,6 +309,7 @@ func (p *VerseParser) ExtractAllReferences(input string, tagged bool) []VerseRef
 		} else {
 			continue
 		}
+		rest = chineseMarkedRest(rest, bookNum)
 
 		// Handle comma-separated sub-references within the same book/chapter
 		lastChap := 1
@@ -319,6 +337,11 @@ func (p *VerseParser) ExtractAllReferences(input string, tagged bool) []VerseRef
 					refs = append(refs, VerseRef{Book: bookNum, Chapter: lastChap, Verse: v})
 					continue
 				}
+			}
+
+			// 約第3節 is not John 3. A one-chapter book such as 門第12節 is rewritten before this loop.
+			if markedJieRe.MatchString(sp) && GetChaptersCount(bookNum) != 1 {
+				continue
 			}
 
 			// Jude 14, Philemon 10, and 2 John 7 name a verse. Those books have one chapter.
@@ -350,6 +373,8 @@ func (p *VerseParser) ExtractAllReferences(input string, tagged bool) []VerseRef
 			if c1 <= 0 {
 				continue
 			}
+			bookNum = sirachAbbrev(part, bookNum, c1)
+			lastBook = bookNum
 			lastChap = c1
 			if m[2] == "" {
 				// Chapter-only reference (e.g. "John 3")
@@ -490,10 +515,31 @@ func normalizeRomanBooks(s string) string {
 	return romanBookLeadRe.ReplaceAllStringFunc(s, arabicBook)
 }
 
+// sirachAbbrev reads Eccles. 48:18 as Sirach. Chapters 1–12 stay Ecclesiastes.
+func sirachAbbrev(name string, book, chapter int) int {
+	if book != 21 || chapter < 13 || chapter > 51 {
+		return book
+	}
+	word := strings.ToLower(strings.TrimSpace(name))
+	if i := strings.IndexAny(word, " .:"); i >= 0 {
+		word = word[:i]
+	}
+	word = strings.TrimRight(word, ".")
+	switch word {
+	case "ecc", "eccl", "eccles":
+		return 87
+	}
+	return book
+}
+
 func arabicBook(name string) string {
 	fields := strings.Fields(name)
 	if len(fields) < 2 {
 		return name
+	}
+	if head := fields[0]; len(head) == 2 && head[1] == '.' && head[0] >= '1' && head[0] <= '4' {
+		fields[0] = head[:1]
+		return strings.Join(fields, " ")
 	}
 	switch strings.ToUpper(fields[0]) {
 	case "I":
@@ -526,7 +572,11 @@ func matchLeadingBook(s string) (int, string) {
 	for _, key := range aliasKeys {
 		if strings.HasPrefix(lower, key) {
 			after := lower[len(key):]
-			if after == "" || after[0] == ' ' || after[0] == '.' || after[0] == '_' || (after[0] >= '0' && after[0] <= '9') {
+			afterRune := rune(0)
+			if after != "" {
+				afterRune, _ = utf8.DecodeRuneInString(after)
+			}
+			if after == "" || after[0] == ' ' || after[0] == '.' || after[0] == '_' || (after[0] >= '0' && after[0] <= '9') || afterRune == '第' {
 				rest := strings.TrimLeft(s[len(key):], " \t._")
 				return bookAlias[key], rest
 			}
@@ -534,6 +584,43 @@ func matchLeadingBook(s string) (int, string) {
 	}
 	return 0, s
 }
+
+func chineseMarkedRest(rest string, book int) string {
+	rest = strings.TrimSpace(rest)
+	if m := markedZhangRe.FindStringSubmatchIndex(rest); m != nil && m[0] == 0 && citeTail(rest[m[1]:]) {
+		chapter := rest[m[2]:m[3]]
+		verse := rest[m[4]:m[5]]
+		if m[6] >= 0 {
+			return chapter + ":" + verse + "-" + rest[m[6]:m[7]]
+		}
+		return chapter + ":" + verse
+	}
+	if GetChaptersCount(book) == 1 {
+		if m := markedJieRe.FindStringSubmatch(rest); len(m) == 2 {
+			return m[1]
+		}
+	}
+	return rest
+}
+
+func citeTail(s string) bool {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return true
+	}
+	for _, r := range s {
+		switch r {
+		case '。', '，', ',', '；', ';', '、', ' ', '\t':
+			continue
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+var markedZhangRe = regexp.MustCompile(`^第?(\d{1,3})章第?(\d{1,3})(?:(?:至|到|[-－~～])第?(\d{1,3}))?[節节]`)
+var markedJieRe = regexp.MustCompile(`^第(\d{1,3})[節节]$`)
 
 // CommentaryTargets turns a reference string into passages.
 // A chapter such as "John 3" is returned with verse 0, meaning the whole chapter.
@@ -562,7 +649,7 @@ func (p *VerseParser) CommentaryTargets(query string) [][3]int {
 		if len(refs) == 0 {
 			continue
 		}
-		if !strings.Contains(part, ":") {
+		if !strings.Contains(part, ":") && !strings.ContainsAny(part, "節节") {
 			add(refs[0].Book, refs[0].Chapter, 0)
 			continue
 		}
@@ -655,12 +742,25 @@ var plainRefRe = regexp.MustCompile(`(?i)\b(?:also)?((?:` +
 	`bel\s+and\s+the\s+dragon|` +
 	`song\s+(?:of\s+)?(?:solomon|songs)|` +
 	`(?:[1-4]\s*|(?:III|II|IV|I)\s+)?[A-Za-z]+` +
-	`))(?:\s+|_)(\d+):(\d+)(?:\s*[-–]\s*(\d+)(?::(\d+))?)?`)
+	`))(?:[\s_]*)(\d+):(\d+)(?:\s*[-–]\s*(\d+)(?::(\d+))?)?`)
 
 // ParseText tags plain-text verse references into clickable <ref onclick="bcv(b,c,v)"> links.
 // Matches already inside a tag or an existing reference are left alone.
+func normalizeFullwidth(s string) string {
+	if !strings.ContainsAny(s, "０１２３４５６７８９：－") {
+		return s
+	}
+	return strings.NewReplacer(
+		"０", "0", "１", "1", "２", "2", "３", "3", "４", "4",
+		"５", "5", "６", "6", "７", "7", "８", "8", "９", "9",
+		"：", ":",
+		"－", "-",
+	).Replace(s)
+}
+
 func (p *VerseParser) ParseText(text string) string {
 	loadBooks()
+	text = normalizeFullwidth(text)
 	locs := plainRefRe.FindAllStringIndex(text, -1)
 	if len(locs) == 0 {
 		return linkLooseVerseCites(text)
@@ -694,8 +794,34 @@ func (p *VerseParser) ParseText(text string) string {
 
 // abbrevVerseRe matches a period after the book, as in Gal. 5:2, Rom. 1.21, or 1 Macc. 12:7.
 // dottedVerseRe matches a dot between chapter and verse, as in John 3.16 or 1 John 2.13.
-var abbrevVerseRe = regexp.MustCompile(`(?i)\b((?:(?:[1-4]\s*|(?:III|II|IV|I)\s+))?[A-Za-z]{2,16})\.\s*(\d{1,3})[:.](\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?`)
-var dottedVerseRe = regexp.MustCompile(`(?i)\b((?:(?:[1-4]\s*|(?:III|II|IV|I)\s+))?[A-Za-z]{2,16})\s+(\d{1,3})\.(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?`)
+var abbrevVerseRe = regexp.MustCompile(`(?i)\b((?:(?:[1-4]\.\s+|[1-4]\s*|(?:III|II|IV|I)\s+))?[A-Za-z]{2,16})\.\s*(\d{1,3})[:.](\d{1,3})(?:\s*[-–]\s*(\d{1,3})(?:[:.](\d{1,3}))?)?`)
+
+// solomonPsalmRe matches Ps. Sol. 17:27. The installed Septuagint has that book.
+var solomonPsalmRe = regexp.MustCompile(`(?i)\b((?:Pss|Ps)\.?\s*Sol\.?)\s+(\d{1,3}):(\d{1,3})`)
+
+// hanVerseRe matches 創世記 1:1 and 约 3:16. The book list has those names.
+// A full-width colon is the same mark.
+var hanVerseRe = regexp.MustCompile(`(\p{Han}{1,12})\s*(\d{1,3})[:：](\d{1,3})(?:\s*[-–－]\s*(\d{1,3}))?`)
+
+// hanOneChapterRe matches 門 12, 猶 14, and 約二 7. Only a one-chapter book is linked.
+var hanOneChapterRe = regexp.MustCompile(`(\p{Han}{1,12})\s*(\d{1,3})(?:\s*[-–－]\s*(\d{1,3}))?`)
+
+// hanZhangRe matches 創世記第1章第1節. The 第 before the chapter keeps the book name clear of that character.
+var hanZhangRe = regexp.MustCompile(`(\p{Han}{1,12}?)第(\d{1,3})章第?(\d{1,3})(?:(?:至|到|[-－~～])第?(\d{1,3}))?[節节]`)
+
+// hanZhangPlainRe matches 约3章16节, where no 第 sits before the chapter.
+var hanZhangPlainRe = regexp.MustCompile(`(\p{Han}{1,12})(\d{1,3})章第?(\d{1,3})(?:(?:至|到|[-－~～])第?(\d{1,3}))?[節节]`)
+
+// hanJieRe matches 門第12節. A book with more than one chapter stays text.
+var hanJieRe = regexp.MustCompile(`(\p{Han}{1,12}?)第(\d{1,3})[節节]`)
+
+// A chapter with no verse, such as 創世記第1章 or 约3章.
+var hanZhangChapterRe = regexp.MustCompile(`(\p{Han}{1,12}?)第(\d{1,3})章`)
+var hanZhangPlainChapterRe = regexp.MustCompile(`(\p{Han}{1,12})(\d{1,3})章`)
+
+// wisdomSolomonRe matches Wisd. of Sol. 7:17. Sol. alone is not Song of Solomon.
+var wisdomSolomonRe = regexp.MustCompile(`(?i)\b(Wisd\.\s+of\s+Sol\.?)\s+(\d{1,3}):(\d{1,3})`)
+var dottedVerseRe = regexp.MustCompile(`(?i)\b((?:(?:[1-4]\s*|(?:III|II|IV|I)\s+))?[A-Za-z]{2,16})\s+(\d{1,3})\.(\d{1,3})(?:\s*[-–]\s*(\d{1,3})(?:[:.](\d{1,3}))?)?`)
 
 // looseEnglishAbbrev is a two-letter Bible abbreviation that is also an ordinary word.
 // "is 1.2" stays plain. "Is. 1:2" still opens Isaiah because the period marks an abbreviation.
@@ -714,16 +840,230 @@ func LinkLooseVerseCites(text string) string {
 
 func linkLooseVerseCites(text string) string {
 	if strings.Contains(text, ".") {
+		text = linkLooseMatches(text, solomonPsalmRe, false)
+		text = linkLooseMatches(text, wisdomSolomonRe, false)
 		text = linkLooseMatches(text, abbrevVerseRe, false)
+		text = linkNumberedKings(text)
+		text = linkNumberedPeter(text)
 		text = linkLooseMatches(text, dottedVerseRe, true)
+		text = linkApocalypseRoman(text)
 		text = linkRomanChapterCites(text)
 	}
+	if strings.ContainsFunc(text, func(r rune) bool { return r >= 0x4E00 && r <= 0x9FFF }) {
+		text = linkHanVerses(text)
+		text = linkHanChapterMarks(text)
+		text = linkHanOneChapter(text)
+	}
 	return linkOneChapterVerses(text)
+}
+
+// linkHanVerses opens 創世記 1:1. A word before the book, such as 見創世記 1:1, stays outside the link.
+func linkHanVerses(content string) string {
+	matches := hanVerseRe.FindAllStringSubmatchIndex(content, -1)
+	if len(matches) == 0 {
+		return content
+	}
+	var buf strings.Builder
+	last := 0
+	for _, m := range matches {
+		if m[0] < last || insideMarkup(content, m[0]) {
+			continue
+		}
+		name := content[m[2]:m[3]]
+		book, bookName := hanBook(name)
+		if book == 0 {
+			continue
+		}
+		chapter, _ := strconv.Atoi(content[m[4]:m[5]])
+		verse, _ := strconv.Atoi(content[m[6]:m[7]])
+		end := 0
+		if len(m) > 9 && m[8] >= 0 {
+			end, _ = strconv.Atoi(content[m[8]:m[9]])
+		}
+		ref, ok := looseVerseRef(bookName, chapter, verse, end, false)
+		if !ok || ref.Book != book {
+			continue
+		}
+		start := m[3] - len(bookName)
+		buf.WriteString(content[last:start])
+		fmt.Fprintf(&buf, `<ref onclick="bcv(%d,%d,%d)">%s</ref>`, ref.Book, ref.Chapter, ref.Verse, content[start:m[1]])
+		last = m[1]
+	}
+	if last == 0 {
+		return content
+	}
+	buf.WriteString(content[last:])
+	return buf.String()
+}
+
+// linkHanOneChapter opens 門 12 and 約二 7. 創世記 1 stays text, because Genesis has more than one chapter.
+func linkHanOneChapter(content string) string {
+	matches := hanOneChapterRe.FindAllStringSubmatchIndex(content, -1)
+	if len(matches) == 0 {
+		return content
+	}
+	var buf strings.Builder
+	last := 0
+	for _, m := range matches {
+		if m[0] < last || insideMarkup(content, m[0]) || followedByVerseMark(content, m[1]) {
+			continue
+		}
+		name := content[m[2]:m[3]]
+		book, bookName := hanBook(name)
+		if book == 0 {
+			continue
+		}
+		verse, _ := strconv.Atoi(content[m[4]:m[5]])
+		end := 0
+		if len(m) > 7 && m[6] >= 0 {
+			end, _ = strconv.Atoi(content[m[6]:m[7]])
+		}
+		ref, ok := singleChapterVerse(book, verse, end)
+		if !ok {
+			continue
+		}
+		start := m[3] - len(bookName)
+		buf.WriteString(content[last:start])
+		fmt.Fprintf(&buf, `<ref onclick="bcv(%d,%d,%d)">%s</ref>`, ref.Book, ref.Chapter, ref.Verse, content[start:m[1]])
+		last = m[1]
+	}
+	if last == 0 {
+		return content
+	}
+	buf.WriteString(content[last:])
+	return buf.String()
+}
+
+// linkHanChapterMarks opens 創世記第1章第1節, 约3章16节, 門第12節, and a chapter such as 創世記第1章.
+func linkHanChapterMarks(content string) string {
+	content = linkHanZhang(content, hanZhangRe, true)
+	content = linkHanZhang(content, hanZhangPlainRe, true)
+	content = linkHanZhang(content, hanJieRe, false)
+	content = linkHanChapterOnly(content, hanZhangChapterRe)
+	return linkHanChapterOnly(content, hanZhangPlainChapterRe)
+}
+
+func linkHanChapterOnly(content string, re *regexp.Regexp) string {
+	matches := re.FindAllStringSubmatchIndex(content, -1)
+	if len(matches) == 0 {
+		return content
+	}
+	var buf strings.Builder
+	last := 0
+	for _, m := range matches {
+		if m[0] < last || insideMarkup(content, m[0]) || hanVerseFollows(content[m[1]:]) {
+			continue
+		}
+		name := content[m[2]:m[3]]
+		book, bookName := hanBook(name)
+		if book == 0 {
+			continue
+		}
+		chapter, _ := strconv.Atoi(content[m[4]:m[5]])
+		if !realVerse(book, chapter, 1) {
+			continue
+		}
+		start := m[3] - len(bookName)
+		buf.WriteString(content[last:start])
+		fmt.Fprintf(&buf, `<ref onclick="bcv(%d,%d,1)">%s</ref>`, book, chapter, content[start:m[1]])
+		last = m[1]
+	}
+	if last == 0 {
+		return content
+	}
+	buf.WriteString(content[last:])
+	return buf.String()
+}
+
+// hanVerseFollows keeps 創世記第1章第1節 as one verse link. The chapter pattern stops before 第1節.
+func hanVerseFollows(s string) bool {
+	s = strings.TrimLeft(s, " \t")
+	if strings.HasPrefix(s, "第") {
+		s = strings.TrimPrefix(s, "第")
+	}
+	i := 0
+	for i < len(s) && i < 3 && s[i] >= '0' && s[i] <= '9' {
+		i++
+	}
+	if i == 0 {
+		return false
+	}
+	return strings.HasPrefix(s[i:], "節") || strings.HasPrefix(s[i:], "节")
+}
+
+func linkHanZhang(content string, re *regexp.Regexp, withChapter bool) string {
+	matches := re.FindAllStringSubmatchIndex(content, -1)
+	if len(matches) == 0 {
+		return content
+	}
+	var buf strings.Builder
+	last := 0
+	for _, m := range matches {
+		if m[0] < last || insideMarkup(content, m[0]) {
+			continue
+		}
+		name := content[m[2]:m[3]]
+		book, bookName := hanBook(name)
+		if book == 0 {
+			continue
+		}
+		var ref VerseRef
+		var ok bool
+		if withChapter {
+			chapter, _ := strconv.Atoi(content[m[4]:m[5]])
+			verse, _ := strconv.Atoi(content[m[6]:m[7]])
+			end := 0
+			if len(m) > 9 && m[8] >= 0 {
+				end, _ = strconv.Atoi(content[m[8]:m[9]])
+			}
+			ref, ok = looseVerseRef(bookName, chapter, verse, end, false)
+			if ok && ref.Book != book {
+				ok = false
+			}
+		} else {
+			verse, _ := strconv.Atoi(content[m[4]:m[5]])
+			ref, ok = singleChapterVerse(book, verse, 0)
+		}
+		if !ok {
+			continue
+		}
+		start := m[3] - len(bookName)
+		buf.WriteString(content[last:start])
+		fmt.Fprintf(&buf, `<ref onclick="bcv(%d,%d,%d)">%s</ref>`, ref.Book, ref.Chapter, ref.Verse, content[start:m[1]])
+		last = m[1]
+	}
+	if last == 0 {
+		return content
+	}
+	buf.WriteString(content[last:])
+	return buf.String()
+}
+
+func hanBook(name string) (int, string) {
+	rs := []rune(name)
+	for i := 0; i < len(rs); i++ {
+		// A one-character name such as 約 is only the book when it is the whole word.
+		// 大約 3:16 is not John.
+		if i > 0 && len(rs)-i < 2 {
+			continue
+		}
+		part := string(rs[i:])
+		book, rest := matchLeadingBook(part)
+		if book != 0 && strings.TrimSpace(rest) == "" && !TextlessBook(book) {
+			return book, part
+		}
+	}
+	return 0, ""
 }
 
 // romanChapterCiteRe matches an old citation such as Eph. iii. 8 or Isa. liv. 10.
 // A single letter such as v. is left alone, because those commentaries also use it for "verse".
 var romanChapterCiteRe = regexp.MustCompile(`(?i)\b((?:[1-4]\s*)?[A-Za-z]{2,16})\.\s+([ivxlcdm]{2,8})\.\s*(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?`)
+
+// apocRomanRe matches "Apoc. i. 5" and "Apoc. v. 6". Other books keep a single
+// letter plain, so "Heb. v. 8" still means verse 8. "Cod. Apoc. V.T." has no
+// verse number, and "Hor. Apoc. iv. 367" is a page.
+var apocRomanRe = regexp.MustCompile(`(?i)\bApoc\.\s+([ivx])\.\s*(\d{1,3})`)
 var romanSectionTailRe = regexp.MustCompile(`^\s*\.\s*\d`)
 var romanDottedWordRe = regexp.MustCompile(`(?i)([A-Za-z]+)\.\s*$`)
 var romanAdRe = regexp.MustCompile(`(?i)\bad\s+$`)
@@ -732,6 +1072,120 @@ var romanDeRe = regexp.MustCompile(`(?i)\bde\s+$`)
 var romanCiteSignal = map[string]bool{
 	"cf": true, "cp": true, "comp": true, "see": true, "ver": true, "vv": true,
 	"ch": true, "chap": true, "v": true, "viz": true,
+}
+
+// numberedKingsRe matches "1 K. 19:8" and "2 K. 1:8". The letter is Kings.
+// "3 K." is the Septuagint's 3 Kingdoms, which is 1 Kings. "13 K. Lake" is a person.
+var numberedKingsRe = regexp.MustCompile(`(?i)\b([1-4])\s+K\.\s*(\d{1,3}):(\d{1,3})`)
+
+func linkNumberedKings(content string) string {
+	if !strings.Contains(content, " K.") && !strings.Contains(content, " k.") {
+		return content
+	}
+	matches := numberedKingsRe.FindAllStringSubmatchIndex(content, -1)
+	if len(matches) == 0 {
+		return content
+	}
+	var buf strings.Builder
+	last := 0
+	for _, m := range matches {
+		if m[0] < last || insideMarkup(content, m[0]) {
+			continue
+		}
+		n, _ := strconv.Atoi(content[m[2]:m[3]])
+		chapter, _ := strconv.Atoi(content[m[4]:m[5]])
+		verse, _ := strconv.Atoi(content[m[6]:m[7]])
+		book := 11
+		if n == 2 || n == 4 {
+			book = 12
+		}
+		if !realVerse(book, chapter, verse) {
+			continue
+		}
+		buf.WriteString(content[last:m[0]])
+		fmt.Fprintf(&buf, `<ref onclick="bcv(%d,%d,%d)">%s</ref>`, book, chapter, verse, content[m[0]:m[1]])
+		last = m[1]
+	}
+	if last == 0 {
+		return content
+	}
+	buf.WriteString(content[last:])
+	return buf.String()
+}
+
+// numberedPeterRe matches "1 P. 1:20" and "2 P. 3:11". The letter is Peter.
+// "1 P. 94" is a page, because it has no verse.
+var numberedPeterRe = regexp.MustCompile(`(?i)\b([12])\s+P\.\s*(\d{1,3}):(\d{1,3})`)
+
+func linkNumberedPeter(content string) string {
+	if !strings.Contains(content, " P.") && !strings.Contains(content, " p.") {
+		return content
+	}
+	matches := numberedPeterRe.FindAllStringSubmatchIndex(content, -1)
+	if len(matches) == 0 {
+		return content
+	}
+	var buf strings.Builder
+	last := 0
+	for _, m := range matches {
+		if m[0] < last || insideMarkup(content, m[0]) {
+			continue
+		}
+		n, _ := strconv.Atoi(content[m[2]:m[3]])
+		chapter, _ := strconv.Atoi(content[m[4]:m[5]])
+		verse, _ := strconv.Atoi(content[m[6]:m[7]])
+		book := 59 + n
+		if !realVerse(book, chapter, verse) {
+			continue
+		}
+		buf.WriteString(content[last:m[0]])
+		fmt.Fprintf(&buf, `<ref onclick="bcv(%d,%d,%d)">%s</ref>`, book, chapter, verse, content[m[0]:m[1]])
+		last = m[1]
+	}
+	if last == 0 {
+		return content
+	}
+	buf.WriteString(content[last:])
+	return buf.String()
+}
+
+func linkApocalypseRoman(content string) string {
+	if !strings.Contains(strings.ToLower(content), "apoc.") {
+		return content
+	}
+	matches := apocRomanRe.FindAllStringSubmatchIndex(content, -1)
+	if len(matches) == 0 {
+		return content
+	}
+	var buf strings.Builder
+	last := 0
+	for _, m := range matches {
+		if m[0] < last || insideMarkup(content, m[0]) {
+			continue
+		}
+		chapter := 0
+		switch strings.ToLower(content[m[2]:m[3]]) {
+		case "i":
+			chapter = 1
+		case "v":
+			chapter = 5
+		case "x":
+			chapter = 10
+		}
+		verse, _ := strconv.Atoi(content[m[4]:m[5]])
+		ref, ok := looseVerseRef("Apoc", chapter, verse, 0, false)
+		if !ok {
+			continue
+		}
+		buf.WriteString(content[last:m[0]])
+		fmt.Fprintf(&buf, `<ref onclick="bcv(%d,%d,%d)">%s</ref>`, ref.Book, ref.Chapter, ref.Verse, content[m[0]:m[1]])
+		last = m[1]
+	}
+	if last == 0 {
+		return content
+	}
+	buf.WriteString(content[last:])
+	return buf.String()
 }
 
 func linkRomanChapterCites(content string) string {
@@ -831,7 +1285,7 @@ func toRoman(n int) string {
 }
 
 // oneChapterCiteRe matches "Jude 14", "Philemon 10", and "2 John 7".
-var oneChapterCiteRe = regexp.MustCompile(`(?i)\b((?:(?:[1-3]|III|II|IV|I)\s+)?[A-Za-z]{3,22})\s+(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?`)
+var oneChapterCiteRe = regexp.MustCompile(`(?i)\b((?:(?:[1-3]|III|II|IV|I)\s*)?[A-Za-z]{2,22})(?:\.\s*|\s+)(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?`)
 
 // songOfThreeRe matches the Cambridge abbreviation "Song of Three Child. 26".
 // The period ends the shortened title. The number is a verse of that one chapter.
@@ -839,32 +1293,38 @@ var songOfThreeRe = regexp.MustCompile(`(?i)\b(Song of Three Child(?:ren)?)\.\s*
 
 func linkOneChapterVerses(content string) string {
 	content = linkSongOfThree(content)
-	matches := oneChapterCiteRe.FindAllStringSubmatchIndex(content, -1)
-	if len(matches) == 0 {
-		return content
-	}
 	var buf strings.Builder
 	last := 0
-	for _, m := range matches {
-		if m[0] < last || insideMarkup(content, m[0]) || followedByVerseMark(content, m[1]) {
+	pos := 0
+	for pos < len(content) {
+		m := oneChapterCiteRe.FindStringSubmatchIndex(content[pos:])
+		if m == nil {
+			break
+		}
+		start, end := pos+m[0], pos+m[1]
+		if insideMarkup(content, start) || followedByVerseMark(content, end) {
+			pos = end
 			continue
 		}
-		book, rest := matchLeadingBook(arabicBook(content[m[2]:m[3]]))
-		if book == 0 || strings.TrimSpace(rest) != "" {
-			continue
-		}
-		verse, _ := strconv.Atoi(content[m[4]:m[5]])
-		end := 0
+		book, rest := matchLeadingBook(arabicBook(content[pos+m[2] : pos+m[3]]))
+		verse, _ := strconv.Atoi(content[pos+m[4] : pos+m[5]])
+		endVerse := 0
 		if len(m) > 7 && m[6] >= 0 {
-			end, _ = strconv.Atoi(content[m[6]:m[7]])
+			endVerse, _ = strconv.Atoi(content[pos+m[6] : pos+m[7]])
 		}
-		ref, ok := singleChapterVerse(book, verse, end)
+		ref, ok := VerseRef{}, false
+		if book != 0 && strings.TrimSpace(rest) == "" {
+			ref, ok = singleChapterVerse(book, verse, endVerse)
+		}
 		if !ok {
+			// "See 2 Jn. 7" first looks like the word See plus a number.
+			pos = start + 1
 			continue
 		}
-		buf.WriteString(content[last:m[0]])
-		fmt.Fprintf(&buf, `<ref onclick="bcv(%d,%d,%d)">%s</ref>`, ref.Book, ref.Chapter, ref.Verse, content[m[0]:m[1]])
-		last = m[1]
+		buf.WriteString(content[last:start])
+		fmt.Fprintf(&buf, `<ref onclick="bcv(%d,%d,%d)">%s</ref>`, ref.Book, ref.Chapter, ref.Verse, content[start:end])
+		last = end
+		pos = end
 	}
 	if last == 0 {
 		return content
@@ -933,12 +1393,18 @@ func linkLooseMatches(content string, re *regexp.Regexp, rejectWord bool) string
 			continue
 		}
 		end := 0
-		if len(m) > 9 && m[8] >= 0 {
+		// Jer. 2:1-3:5 runs into the next chapter. The number after the dash is not a verse.
+		if len(m) > 11 && m[10] >= 0 {
+			end = 0
+		} else if len(m) > 9 && m[8] >= 0 {
 			end, _ = strconv.Atoi(content[m[8]:m[9]])
 		}
 		chapter, _ := strconv.Atoi(content[m[4]:m[5]])
 		verse, _ := strconv.Atoi(content[m[6]:m[7]])
 		ref, ok := looseVerseRef(content[m[2]:m[3]], chapter, verse, end, rejectWord)
+		if !ok {
+			ref, ok = judgesFromJud(content, m[0], content[m[2]:m[3]], chapter, verse)
+		}
 		if !ok {
 			continue
 		}
@@ -951,6 +1417,22 @@ func linkLooseMatches(content string, re *regexp.Regexp, rejectWord bool) string
 	}
 	buf.WriteString(content[last:])
 	return buf.String()
+}
+
+func judgesFromJud(content string, at int, bookText string, chapter, verse int) (VerseRef, bool) {
+	name := strings.TrimRight(strings.TrimSpace(bookText), ".")
+	if !strings.EqualFold(name, "Jud") || chapter < 2 {
+		return VerseRef{}, false
+	}
+	from := at - 48
+	if from < 0 {
+		from = 0
+	}
+	pre := strings.ToLower(content[from:at])
+	if strings.Contains(pre, "test") || strings.Contains(pre, "patr") || strings.Contains(pre, "judith") {
+		return VerseRef{}, false
+	}
+	return looseVerseRef("Judg", chapter, verse, 0, false)
 }
 
 func looseVerseRef(bookText string, chapter, verse, end int, rejectWord bool) (VerseRef, bool) {
@@ -968,6 +1450,10 @@ func looseVerseRef(bookText string, chapter, verse, end int, rejectWord bool) (V
 	if book == 0 || strings.TrimSpace(rest) != "" {
 		return VerseRef{}, false
 	}
+	book = sirachAbbrev(bookText, book, chapter)
+	if TextlessBook(book) {
+		return VerseRef{}, false
+	}
 	chapters := GetChaptersCount(book)
 	if chapter < 1 || (chapters > 0 && chapter > chapters) {
 		return VerseRef{}, false
@@ -983,6 +1469,9 @@ func looseVerseRef(bookText string, chapter, verse, end int, rejectWord bool) (V
 	if end > verse && end <= limit {
 		ref.EndVerse = end
 		ref.EndChapter = chapter
+	} else if end > limit {
+		// 2Sa. 12:23-40 names a real verse and then runs past the chapter.
+		// The full name 2 Samuel 12:23-40 already opens verse 23.
 	} else if end > 0 {
 		return VerseRef{}, false
 	}

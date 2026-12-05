@@ -121,9 +121,9 @@ const bibleModes = [
 ]
 
 const studyTools = [
-  { id: 'BookIndex', label: 'Book Indexes', icon: 'library_books' },
-  { id: 'ChapterIndex', label: 'Chapter Indexes', icon: 'format_list_numbered' },
-  { id: 'Indexes', label: 'Verse Indexes', icon: 'list_alt' },
+  { id: 'BookIndex', label: 'Book Indexes', icon: 'collections_bookmark' },
+  { id: 'ChapterIndex', label: 'Chapter Indexes', icon: 'list_alt' },
+  { id: 'Indexes', label: 'Verse Indexes', icon: 'format_list_numbered' },
   { id: 'Analysis', label: 'Book Analysis', icon: 'analytics' },
   { id: 'Summary', label: 'Chapter Summary', icon: 'summarize' },
   { id: 'Xrefs', label: 'Cross-references', icon: 'link' },

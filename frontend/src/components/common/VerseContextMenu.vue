@@ -51,7 +51,7 @@
           <q-item-section>{{ store.t('Verse Deep Dive') }}</q-item-section>
         </q-item>
         <q-item clickable v-close-popup @click="openTool('Indexes')">
-          <q-item-section avatar><q-icon name="list_alt" /></q-item-section>
+          <q-item-section avatar><q-icon name="format_list_numbered" /></q-item-section>
           <q-item-section>{{ store.t('Verse Indexes') }}</q-item-section>
         </q-item>
         <q-item clickable v-close-popup @click="openTool('Notes')">

@@ -284,6 +284,7 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
       const strong = (word?.getAttribute('class') || '').split(/\s+/).find((token) => /^[HG]\d+$/.test(token))
       if (strong) {
         ev.preventDefault()
+        ev.stopPropagation()
         store.openInArea2('Lexicons', { query: strong, label: `${store.t('Lexicon')}: ${strong}` }, true)
         return
       }

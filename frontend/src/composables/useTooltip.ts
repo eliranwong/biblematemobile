@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { callGo } from '../bridge/wails'
 import { useAppStore } from '../stores/appStore'
 
@@ -7,13 +7,52 @@ export const tooltipState = ref({
   html: '',
   top: 0,
   left: 0,
+  placed: false,
 })
+
+type TooltipBox = { left: number; top: number; right: number; bottom: number; width: number; height: number }
+
+// Place the card on the side of the word that can hold it, then keep it inside the window.
+export function placeTooltip(
+  anchor: TooltipBox,
+  card: { width: number; height: number },
+  view: { width: number; height: number },
+  margin = 12,
+) {
+  const gap = 8
+  const spaceBelow = view.height - anchor.bottom - margin
+  const spaceAbove = anchor.top - margin
+  let top = anchor.bottom + gap
+  if (card.height > spaceBelow && spaceAbove > spaceBelow) {
+    top = anchor.top - card.height - gap
+  }
+  let left = anchor.left + anchor.width / 2 - card.width / 2
+  const maxLeft = view.width - card.width - margin
+  if (left < margin) left = margin
+  if (left > maxLeft) left = Math.max(margin, maxLeft)
+  const maxTop = view.height - card.height - margin
+  if (top < margin) top = margin
+  if (top > maxTop) top = Math.max(margin, maxTop)
+  return { top, left }
+}
 
 const cache = new Map<string, string>()
 let hideTimer: any = null
 let showTimer: any = null
 let pinned = false
 let tooltipBible = ''
+let anchorEl: HTMLElement | null = null
+
+function fitOpenTooltip() {
+  if (!tooltipState.value.visible || !anchorEl?.isConnected) return
+  const card = document.querySelector('.bm-word-tooltip') as HTMLElement | null
+  if (!card) return
+  const placed = placeTooltip(anchorEl.getBoundingClientRect(), card.getBoundingClientRect(), {
+    width: window.innerWidth,
+    height: window.innerHeight,
+  })
+  tooltipState.value = { ...tooltipState.value, ...placed, placed: true }
+}
 
 export function tooltipBibleNow() {
   return tooltipBible
@@ -36,27 +75,20 @@ export function initTooltipListeners() {
       cache.set(word, html)
     }
 
-    const rect = el.getBoundingClientRect()
-    const vw = window.innerWidth
-    const vh = window.innerHeight
-    const estW = 340
-    const estH = 260
-
-    let left = rect.left + rect.width / 2 - estW / 2
-    if (left < 12) left = 12
-    if (left + estW > vw - 12) left = vw - estW - 12
-
-    let top = rect.bottom + 8
-    if (top + estH > vh - 12 && rect.top > estH + 12) {
-      top = rect.top - estH - 8
-    }
-
+    anchorEl = el
+    const guess = placeTooltip(el.getBoundingClientRect(), { width: 340, height: 260 }, {
+      width: window.innerWidth,
+      height: window.innerHeight,
+    })
     tooltipState.value = {
       visible: true,
       html,
-      top: Math.max(12, top),
-      left,
+      top: guess.top,
+      left: guess.left,
+      placed: false,
     }
+    await nextTick()
+    requestAnimationFrame(() => fitOpenTooltip())
   }
 
   document.addEventListener('mouseover', (e) => {
@@ -78,8 +110,12 @@ export function initTooltipListeners() {
     }, 320)
   })
 
+  document.addEventListener('scroll', () => fitOpenTooltip(), true)
+  window.addEventListener('resize', () => fitOpenTooltip())
+
   document.addEventListener('click', (e) => {
     const target = (e.target as HTMLElement)?.closest?.('.tooltip-word') as HTMLElement | null
+    if (target?.hasAttribute('data-bm-lex')) return
     if (target) {
       pinned = true
       clearTimeout(hideTimer)

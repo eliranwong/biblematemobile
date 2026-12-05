@@ -1052,3 +1052,86 @@ func TestEncyclopediaBibliographyStaysReadable(t *testing.T) {
 		t.Fatalf("Huhn = %.240s", huhn)
 	}
 }
+
+func TestThayerFootnoteReadsCleanly(t *testing.T) {
+	got := PrepareStudyHTML(`<ref onclick="bcv(19,38,14)">Psa 38:14</ref><FOOTNOTE:10> (Ps. 39:14>); <ref onclick="bcv(19,12,3)">Psa 12:3</ref><FOOTNOTE:10> (Ps. 13>:)); <FOOTNOTE:10> (<ref onclick="bcv(19,114,4)">Psa 114:4</ref>)`)
+	if strings.Contains(got, "FOOTNOTE") || strings.Contains(got, "39:14>") || strings.Contains(got, "13>:") || !strings.Contains(got, "(Ps. 39:14)") || !strings.Contains(got, "(Ps. 13:)") || !strings.Contains(got, "emitEvent('bcv', [19,114,4])") {
+		t.Fatalf("footnote = %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/lexicons/Thayer.lexicon"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchLexiconEntry(path, "G404")
+	if strings.Contains(live, "FOOTNOTE") || strings.Contains(live, "39:14>") || !strings.Contains(live, "(Ps. 39:14)") {
+		t.Fatal("Thayer still shows the alternate psalm number as a broken footnote")
+	}
+}
+
+func TestLSJMaccabeesCitationOpens(t *testing.T) {
+	got := PrepareStudyHTML(`Lxx&amp;4Ma;10.5, cf. Lxx 1Es.6.32; 2Es.9.2. LxxIs.12.6, LxxProv.23.6. Is.8.43 stays.`)
+	if strings.Contains(got, "&amp;4Ma;") || strings.Contains(got, "1Es.") || strings.Contains(got, "2Es.") || strings.Contains(got, "Is.12.6") || strings.Contains(got, "Prov.23.6") || !strings.Contains(got, "Is.8.43") || !strings.Contains(got, "emitEvent('bcv', [84,10,5])") || !strings.Contains(got, "4 Macc. 10:5") || !strings.Contains(got, "emitEvent('bcv', [76,6,32])") || !strings.Contains(got, "emitEvent('bcv', [77,9,2])") || !strings.Contains(got, "emitEvent('bcv', [23,12,6])") || !strings.Contains(got, "Isa. 12:6") || !strings.Contains(got, "emitEvent('bcv', [20,23,6])") {
+		t.Fatalf("macc = %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data_custom/lexicons/LSJ.lexicon"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchLexiconEntry(path, "LSJ18412")
+	if strings.Contains(live, "&amp;4Ma;") || !strings.Contains(live, "emitEvent('bcv', [84,10,5])") {
+		t.Fatal("Liddell and Scott still shows 4 Maccabees as a code")
+	}
+	esdras := FetchLexiconEntry(path, "LSJ4978")
+	if strings.Contains(esdras, "1Es.") || !strings.Contains(esdras, "emitEvent('bcv', [76,6,32])") {
+		t.Fatal("Liddell and Scott still leaves 1 Esdras as plain text")
+	}
+	isaiah := FetchLexiconEntry(path, "LSJ452")
+	if strings.Contains(isaiah, "Is.12.6") || !strings.Contains(isaiah, "emitEvent('bcv', [23,12,6])") {
+		t.Fatal("Liddell and Scott still leaves LXX Isaiah as plain text")
+	}
+}
+
+func TestEsdrasNotOpenedAsEsther(t *testing.T) {
+	got := PrepareStudyHTML(`Lxx<ref onclick="bcv(17,8,15)">Es.8.15</ref> <ref onclick="bcv(78,1,11)">Es.11.11</ref> <ref onclick="bcv(78,15,13)">Es.8.13(E 21)</ref> <ref onclick="bcv(78,15,10)">Es.15.10</ref> <ref onclick="bcv(15,2,62)">2Es.2.62</ref>`)
+	for _, want := range []string{
+		`emitEvent('bcv', [15,8,15])`, `>Es.8.15</ref>`,
+		`emitEvent('bcv', [77,11,11])`, `>Es.11.11</ref>`,
+		`emitEvent('bcv', [15,8,13])`, `>Es.8.13(E 21)</ref>`,
+		`emitEvent('bcv', [77,15,10])`, `>Es.15.10</ref>`,
+		`emitEvent('bcv', [15,2,62])`, `>2Es.2.62</ref>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "[17,8,15]") || strings.Contains(got, "[78,1,11]") || strings.Contains(got, "[78,15,13]") {
+		t.Fatalf("esdras = %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data_custom/lexicons/LSJ.lexicon"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchLexiconEntry(path, "LSJ2347")
+	if strings.Contains(live, "[17,8,15]") || !strings.Contains(live, "emitEvent('bcv', [15,8,15])") {
+		t.Fatal("Liddell and Scott still opens Es.8.15 as Esther")
+	}
+}
+
+func TestFirstKingdomNotOpenedAsKings(t *testing.T) {
+	got := PrepareStudyHTML(`<LXX><ref onclick="bcv(11,17,22)">1Ki.17.22</ref> <ref onclick="bcv(11,1,47)">3Ki.1.47</ref> <ref onclick="bcv(9,20,7)">1Ki.20.7</ref>`)
+	if !strings.Contains(got, "emitEvent('bcv', [9,17,22])") || !strings.Contains(got, ">1Ki.17.22</ref>") || !strings.Contains(got, "emitEvent('bcv', [11,1,47])") || !strings.Contains(got, "emitEvent('bcv', [9,20,7])") || strings.Contains(got, "[11,17,22]") {
+		t.Fatalf("kingdom = %s", got)
+	}
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data_custom/lexicons/LSJ.lexicon"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	live := FetchLexiconEntry(path, "LSJ38137")
+	if strings.Contains(live, "[11,17,22]") || !strings.Contains(live, "emitEvent('bcv', [9,17,22])") {
+		t.Fatal("Liddell and Scott still opens 1Ki.17.22 as 1 Kings")
+	}
+}

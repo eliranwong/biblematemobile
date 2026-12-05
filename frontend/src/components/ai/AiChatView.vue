@@ -415,6 +415,15 @@
     <div class="row items-center q-gutter-xs q-px-sm q-pt-xs" style="flex-wrap: wrap">
       <q-btn flat dense no-caps icon="format_quote" :label="store.t('Quote highlight')" :disable="streaming" @mousedown.prevent @click="quoteHighlight" />
       <q-btn flat dense no-caps icon="menu_book" :label="store.t('Quote this verse')" :disable="streaming" @click="quoteVerse" />
+      <span>
+        <q-toggle
+          v-model="store.settings.auto_scroll"
+          dense
+          :label="store.t('Auto-scroll')"
+          @update:model-value="store.saveSettings()"
+        />
+        <q-tooltip>{{ store.t('Scroll to the end automatically') }}</q-tooltip>
+      </span>
       <q-btn flat dense no-caps icon="auto_awesome" :label="store.t('Suggestion')" :disable="streaming">
         <q-menu auto-close>
           <q-list dense style="min-width: 220px">
@@ -775,6 +784,7 @@ function plainHTML(html: string) {
 }
 
 function scrollDown() {
+  if (store.settings.auto_scroll === false) return
   nextTick(() => scrollArea.value?.setScrollPercentage?.('vertical', 1, 150))
 }
 

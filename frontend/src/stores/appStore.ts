@@ -3,6 +3,12 @@ import { Dark, setCssVar } from 'quasar'
 import { callGo } from '../bridge/wails'
 import { activeTranslation, bibleCode } from '../utils/bibleOptions'
 
+function clampTabCount(value: unknown) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return 1
+  return Math.min(10, Math.max(1, Math.round(n)))
+}
+
 export interface AgentQuote {
   label: string
   text: string
@@ -639,6 +645,19 @@ export const useAppStore = defineStore('app', {
       }
       if (this.area2Tabs.length === 0) {
         this.area2Tabs.push({ id: this.nextTabId(2), label: 'Commentary', title: 'Commentary', b: 1, c: 1, v: 1 })
+      }
+      const bibleN = clampTabCount(this.settings.default_number_of_tabs1)
+      const toolN = clampTabCount(this.settings.default_number_of_tabs2)
+      const src = this.area1Tabs.find((t) => t.b > 0) || this.area1Tabs[0]
+      const b = src?.b || 1
+      const c = src?.c || 1
+      const v = src?.v || 1
+      while (this.area1Tabs.length < bibleN) {
+        this.area1Tabs.push({ id: this.nextTabId(1), title: 'PickBible', label: 'Bible Translation', b, c, v })
+      }
+      const bible = this.windowBible()
+      while (this.area2Tabs.length < toolN) {
+        this.area2Tabs.push({ id: this.nextTabId(2), title: 'PickTool', label: 'Tool', bible, b, c, v })
       }
       return this.area1Tabs.length + this.area2Tabs.length > before
     },

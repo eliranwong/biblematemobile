@@ -96,7 +96,7 @@
         >
           <template #before>
             <div v-show="layout !== 3" data-bm-area="1" class="column full-height no-wrap">
-              <div class="row items-center bm-tabbar bm-minimal-hide">
+              <div v-show="store.settings.show_tabs !== false" class="row items-center bm-tabbar bm-minimal-hide">
                 <q-tabs v-model="store.activeArea1Tab" dense align="left" class="col text-secondary bm-area-tabs" inline-label outside-arrows mobile-arrows>
                   <q-tab v-for="t in store.area1Tabs" :key="t.id" :name="t.id" :label="store.tabCaption(t)" no-caps>
                     <q-btn v-if="store.area1Tabs.length > 1" flat dense round icon="close" size="xs" class="q-ml-xs" @click.stop="store.closeTab(1, t.id)" />
@@ -156,7 +156,7 @@
 
           <template #after>
             <div v-show="layout !== 1" data-bm-area="2" class="column full-height no-wrap">
-              <div class="row items-center bm-tabbar bm-minimal-hide">
+              <div v-show="store.settings.show_tabs !== false" class="row items-center bm-tabbar bm-minimal-hide">
                 <q-tabs v-model="store.activeArea2Tab" dense align="left" class="col text-secondary bm-area-tabs" inline-label outside-arrows mobile-arrows>
                   <q-tab v-for="t in store.area2Tabs" :key="t.id" :name="t.id" :label="store.tabCaption(t)" no-caps>
                     <q-btn v-if="store.area2Tabs.length > 1" flat dense round icon="close" size="xs" class="q-ml-xs" @click.stop="store.closeTab(2, t.id)">

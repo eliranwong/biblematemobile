@@ -121,6 +121,10 @@
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show a short note when the pointer rests on a word.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
+            <q-toggle v-model="store.settings.show_tabs" :label="store.t('Show Tabs')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Toggle Display of Tab Names') }}</q-tooltip>
+          </div>
+          <div class="bm-span-4">
             <q-toggle v-model="store.settings.cache_bible_search" :label="store.t('In-Memory Search')">
               <q-tooltip>{{ store.t('Caches recently searched Bibles and the Morphology index in memory for instant search. Disable to minimize RAM usage and use concurrent streaming instead.') }}</q-tooltip>
             </q-toggle>
@@ -140,6 +144,19 @@
           <div class="bm-span-4">
             <q-toggle :model-value="store.windowFullscreen" :label="store.t('Fullscreen')" @update:model-value="store.setWindowFullscreen" />
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Enter or exit fullscreen mode.') }}</q-tooltip>
+          </div>
+        </div>
+
+        <q-separator />
+        <div class="text-subtitle2">{{ store.t('Tabs Management') }}</div>
+        <div class="bm-grid">
+          <div class="bm-span-6">
+            <div class="text-caption q-mb-xs">{{ store.t('Bible Tabs') }}: {{ clampTabCount(store.settings.default_number_of_tabs1) }}</div>
+            <q-slider v-model="store.settings.default_number_of_tabs1" :min="1" :max="10" :step="1" label color="primary" />
+          </div>
+          <div class="bm-span-6">
+            <div class="text-caption q-mb-xs">{{ store.t('Tool Tabs') }}: {{ clampTabCount(store.settings.default_number_of_tabs2) }}</div>
+            <q-slider v-model="store.settings.default_number_of_tabs2" :min="1" :max="10" :step="1" label color="primary" />
           </div>
         </div>
 
@@ -588,6 +605,12 @@ function clampVerseLimit(raw: unknown) {
   return Math.min(50000, Math.max(1, Math.round(n)))
 }
 
+function clampTabCount(raw: unknown) {
+  const n = Number(raw)
+  if (!Number.isFinite(n)) return 1
+  return Math.min(10, Math.max(1, Math.round(n)))
+}
+
 function stepVerseLimit(delta: number) {
   store.settings.verses_limit = clampVerseLimit(verseLimit.value + delta)
 }
@@ -665,6 +688,8 @@ async function saveAndClose() {
     store.settings.ollama_server = String(store.settings.ollama_server || '').trim()
     store.settings.google_client_id = String(store.settings.google_client_id || '').trim()
     store.settings.google_client_secret = String(store.settings.google_client_secret || '').trim()
+    store.settings.default_number_of_tabs1 = clampTabCount(store.settings.default_number_of_tabs1)
+    store.settings.default_number_of_tabs2 = clampTabCount(store.settings.default_number_of_tabs2)
     store.ensureDefaultTabs()
     await store.saveSettings()
     snapshot = JSON.parse(JSON.stringify(store.settings))

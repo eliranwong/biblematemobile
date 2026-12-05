@@ -2,9 +2,9 @@
   <div
     v-if="tooltipState.visible"
     ref="rootEl"
-    class="tooltip-content"
+    class="tooltip-content bm-word-tooltip"
     :class="{ 'bm-tooltip-sheet': isPhone }"
-    :style="isPhone ? undefined : { top: tooltipState.top + 'px', left: tooltipState.left + 'px' }"
+    :style="isPhone ? undefined : { top: tooltipState.top + 'px', left: tooltipState.left + 'px', visibility: tooltipState.placed ? 'visible' : 'hidden' }"
     @mouseenter="keepTooltipOpen"
     @mouseleave="scheduleTooltipHide"
   >

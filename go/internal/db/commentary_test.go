@@ -622,13 +622,13 @@ func TestCommentaryIntroductionIsNotNumberedZero(t *testing.T) {
 }
 
 func TestSameChapterVerseOpens(t *testing.T) {
-	got := prepareVerseCommentary("", `(verse 22). Hom. Il. vii., ver. 305. Act. v. ver. 51. See verse 3. (Verses 35, 36.) See verses 6 and 16. Ver. 26, 20:11. (vv. 6, 7.) recall Absalom, vv. 1-20. In Verr. vv. 46. <ref onclick="bcv(43,3,2)">Ver. 2</ref>`, "eng", 43, 3)
-	for _, want := range []string{"[43,3,22]", "[43,3,3]", "[43,3,35]", "[43,3,36]", "[43,3,6]", "[43,3,16]", "[43,3,26]", "[43,3,7]", "[43,3,1]"} {
+	got := prepareVerseCommentary("", `from vs. 28. vs. 5 -8. Konig vs. Smend. ver.12 and vv.27. (verse 22). Hom. Il. vii., ver. 305. Act. v. ver. 51. See verse 3. (Verses 35, 36.) See verses 6 and 16. Ver. 26, 20:11. (vv. 6, 7.) recall Absalom, vv. 1-20. In Verr. vv. 46. verse22. <ref onclick="bcv(43,3,2)">Ver. 2</ref>`, "eng", 43, 3)
+	for _, want := range []string{"[43,3,22]", "[43,3,3]", "[43,3,35]", "[43,3,36]", "[43,3,6]", "[43,3,16]", "[43,3,26]", "[43,3,7]", "[43,3,1]", "[43,3,12]", "[43,3,27]", "[43,3,28]", "[43,3,5]"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %s in %s", want, got)
 		}
 	}
-	if strings.Contains(got, "[43,3,305]") || strings.Contains(got, "[43,3,51]") || strings.Contains(got, "[43,3,20]") || strings.Contains(got, "[43,3,46]") {
+	if strings.Contains(got, "[43,3,305]") || strings.Contains(got, "[43,3,51]") || strings.Contains(got, "[43,3,20]") || strings.Contains(got, "[43,3,46]") || strings.Contains(got, "[43,3,8]") || strings.Count(got, "[43,3,22]") != 1 || !strings.Contains(got, "vs. Smend") {
 		t.Fatalf("wrong citation linked: %s", got)
 	}
 	if strings.Contains(got, `">Ver. 2</ref></ref>`) || strings.Count(got, ">Ver. 2</ref>") != 1 {
@@ -653,13 +653,13 @@ func TestSameChapterVerseOpens(t *testing.T) {
 }
 
 func TestSameBookChapterOpens(t *testing.T) {
-	got := prepareVerseCommentary("", `(chap. 7.). In chapters 10 and 17. See chap. 13:26, 27. (chaps. 15., 16.) (ch. 8-10.) <b>Chapter 8</b> Book II, chap. 1. b. 7:, ch. 7. l. 2. ch. 10. The end. chap. 52.`, "eng", 43, 3)
-	for _, want := range []string{"[43,7,1]", "[43,10,1]", "[43,17,1]", "[43,13,26]", "[43,13,27]", "[43,15,1]", "[43,16,1]", "[43,8,1]"} {
+	got := prepareVerseCommentary("", `chap.6 and ch.17:16. See chaps. 1:19-2:1. (chap. 7.). In chapters 10 and 17. See chap. 13:26, 27. (chaps. 15., 16.) (ch. 8-10.) Ch 6:19 - 7:12. chapter52. <b>Chapter 8</b> Book II, chap. 1. b. 7:, ch. 7. l. 2. ch. 10. The end. chap. 52.`, "eng", 43, 3)
+	for _, want := range []string{"[43,7,1]", "[43,10,1]", "[43,17,1]", "[43,13,26]", "[43,13,27]", "[43,15,1]", "[43,16,1]", "[43,8,1]", "[43,6,19]", "[43,7,12]", "[43,1,19]", "[43,2,1]", "[43,6,1]", "[43,17,16]"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %s in %s", want, got)
 		}
 	}
-	if strings.Contains(got, ">Chapter 8</ref>") || strings.Contains(got, ">chap. 1</ref>") || strings.Contains(got, ">ch. 7</ref>") || strings.Contains(got, ">ch. 10</ref>") || strings.Contains(got, "[43,52,") {
+	if strings.Contains(got, ">Chapter 8</ref>") || strings.Contains(got, ">chap. 1</ref>") || strings.Contains(got, ">ch. 7</ref>") || strings.Contains(got, ">ch. 10</ref>") || strings.Contains(got, "[43,52,") || strings.Contains(got, ">7</ref>:12") || strings.Contains(got, ">2</ref>:1") {
 		t.Fatalf("heading or other work linked: %s", got)
 	}
 	home, _ := os.UserHomeDir()
@@ -1026,9 +1026,13 @@ func TestSplitBibleLinksOpenTheNamedBook(t *testing.T) {
 	if !strings.Contains(philemon, `emitEvent('bcv', [57,1,13])`) || !strings.Contains(philemon, ">Philemon 13</ref>") {
 		t.Fatalf("philemon: %s", philemon)
 	}
-	sirach := finishCommentaryLinks(`<ref onclick="bcv(『Sir』,7,15)">Sir 7:15</ref> <ref onclick="bcv(『1Ma』,4,28)">1Ma 4:28</ref> <ref onclick="bcv(『Wis』,7,7)">Wis 7:7</ref> <ref onclick="bcv(『Dt』,24,1)">Dt 24:1-4</ref> <ref onclick="bcv(『Jo.』,4,22)">Jo. 4:22</ref> <ref onclick="bcv(『Ez.』,48,1)">Ez. 48:1</ref> <ref onclick="bcv(『The』,1,1)">The 1:1</ref>`)
-	if !strings.Contains(sirach, `emitEvent('bcv', [87,7,15])`) || !strings.Contains(sirach, `emitEvent('bcv', [81,4,28])`) || !strings.Contains(sirach, `emitEvent('bcv', [89,7,7])`) || !strings.Contains(sirach, `emitEvent('bcv', [5,24,1])`) || !strings.Contains(sirach, `emitEvent('bcv', [43,4,22])`) || !strings.Contains(sirach, `emitEvent('bcv', [26,48,1])`) || !strings.Contains(sirach, "『The』") {
+	sirach := finishCommentaryLinks(`<ref onclick="bcv(『Sir』,7,15)">Sir 7:15</ref> <ref onclick="bcv(『1Ma』,4,28)">1Ma 4:28</ref> <ref onclick="bcv(『Wis』,7,7)">Wis 7:7</ref> <ref onclick="bcv(『Dt』,24,1)">Dt 24:1-4</ref> <ref onclick="bcv(『Jo.』,4,22)">Jo. 4:22</ref> <ref onclick="bcv(『Ez.』,48,1)">Ez. 48:1</ref> <ref onclick="bcv(『The』,1,1)">The 1:1</ref> <ref onclick="bcv(『3Ma』,5,1)">3Ma 5:1</ref> <ref onclick="bcv(『4Ma』,16,2)">4Ma 16:2</ref> <ref onclick="bcv(『Bar』,6,43)">Bar 6:43</ref>`)
+	if !strings.Contains(sirach, `emitEvent('bcv', [87,7,15])`) || !strings.Contains(sirach, `emitEvent('bcv', [81,4,28])`) || !strings.Contains(sirach, `emitEvent('bcv', [89,7,7])`) || !strings.Contains(sirach, `emitEvent('bcv', [5,24,1])`) || !strings.Contains(sirach, `emitEvent('bcv', [43,4,22])`) || !strings.Contains(sirach, `emitEvent('bcv', [26,48,1])`) || !strings.Contains(sirach, "The 1:1") || strings.Contains(sirach, "『The』") || !strings.Contains(sirach, `emitEvent('bcv', [83,5,1])`) || !strings.Contains(sirach, `emitEvent('bcv', [84,16,2])`) || !strings.Contains(sirach, "Bar 6:43") || strings.Contains(sirach, "『Bar』") {
 		t.Fatalf("bracket books: %s", sirach)
+	}
+	sameBook := finishCommentaryLinks(`<vid id="v46.1.1"></vid><ref onclick="bcv(『Int』,6,1)">(6:1-11)</ref> <ref onclick="bcv(『Int』,21,15)">(21:15)</ref> at the end of 2 Cor. <ref onclick="bcv(『The』,13,14)">(13:14)</ref> once in Philippians <ref onclick="bcv(『The』,2,10)">(2:10)</ref>`)
+	if !strings.Contains(sameBook, `emitEvent('bcv', [46,6,1])`) || !strings.Contains(sameBook, "(21:15)") || strings.Contains(sameBook, "『Int』") || strings.Contains(sameBook, "[46,21,15]") || !strings.Contains(sameBook, `emitEvent('bcv', [47,13,14])`) || !strings.Contains(sameBook, `emitEvent('bcv', [50,2,10])`) || strings.Contains(sameBook, "[46,2,10]") {
+		t.Fatalf("same book: %s", sameBook)
 	}
 	home, _ := os.UserHomeDir()
 	path := home + "/biblemate/data/commentaries/cICCNT.commentary"
@@ -1341,6 +1345,17 @@ func TestCommentaryAbbreviationsReadAsWords(t *testing.T) {
 	liveHeb := FetchCommentary(whedon, 36, 1, 0, "eng")
 	if strings.Contains(liveHeb, "?Hebrews") || !strings.Contains(liveHeb, "enemies of the Hebrews? 3.") {
 		t.Fatal("Whedon Zephaniah 1 still hides Hebrews")
+	}
+	codes := prepareVerseCommentary("", `lsr&amp;#181;l &amp;c; &amp;frac15; &amp;Aelig; &amp;LDQUO;Titles&amp;RDQUO; &amp;nbsp;`, "eng", 1, 1)
+	if strings.Contains(codes, "&amp;#") || strings.Contains(codes, "&amp;frac") || strings.Contains(codes, "&amp;Aelig") || strings.Contains(codes, "&amp;LDQUO") || strings.Contains(codes, "&amp;RDQUO") || strings.Contains(codes, "&amp;nbsp") || !strings.Contains(codes, "&#181;") || !strings.Contains(codes, "&amp;c;") || !strings.Contains(codes, "&frac15;") || !strings.Contains(codes, "&AElig;") || !strings.Contains(codes, "&ldquo;Titles&rdquo;") || !strings.Contains(codes, "&nbsp;") {
+		t.Fatalf("codes = %s", codes)
+	}
+	anf := home + "/biblemate/data_custom/commentaries/cANF.commentary"
+	if _, err := os.Stat(anf); err == nil {
+		liveCodes := FetchCommentary(anf, 40, 2, 0, "eng")
+		if strings.Contains(liveCodes, "&amp;#181;") || !strings.Contains(liveCodes, "&#181;") {
+			t.Fatal("Ante-Nicene Fathers still shows the character code")
+		}
 	}
 	escaped := prepareVerseCommentary("", `Trench, &amp;amp; Co. <gu>de&amp;lt; pro&amp;gt;</gu>`, "eng", 1, 1)
 	if strings.Contains(escaped, "&amp;amp;") || strings.Contains(escaped, "&amp;lt;") || strings.Contains(escaped, "&amp;gt;") || !strings.Contains(escaped, "Trench, &amp; Co.") || !strings.Contains(escaped, "de&lt; pro&gt;") {

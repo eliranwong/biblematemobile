@@ -480,6 +480,183 @@ func jsArg(s string) string {
 	return s
 }
 
+// lxxMaccRe matches a Septuagint citation stored as &amp;4Ma;10.5 in Liddell and Scott.
+var lxxMaccRe = regexp.MustCompile(`&amp;([1-4])Ma;(\d{1,3})\.(\d{1,3})`)
+
+// lxxEsdrasRe matches 1Es.6.32 and 2Es.9.2, including one written after <LXX>.
+var lxxEsdrasRe = regexp.MustCompile(`([^A-Za-z0-9])?([12])Es\.(\d{1,3})\.(\d{1,3})`)
+
+func linkLXXMaccabees(s string) string {
+	if strings.Contains(s, "Ma;") {
+		books := map[string]int{"1": 81, "2": 82, "3": 83, "4": 84}
+		s = lxxMaccRe.ReplaceAllStringFunc(s, func(m string) string {
+			p := lxxMaccRe.FindStringSubmatch(m)
+			if len(p) != 4 {
+				return m
+			}
+			book := books[p[1]]
+			chapter, _ := strconv.Atoi(p[2])
+			verse, _ := strconv.Atoi(p[3])
+			if !lxxVerseOK(book, chapter, verse) {
+				return m
+			}
+			return fmt.Sprintf(`<ref onclick="bcv(%d,%d,%d)">%s Macc. %d:%d</ref>`, book, chapter, verse, p[1], chapter, verse)
+		})
+	}
+	if strings.Contains(s, "Es.") {
+		s = linkLXXEsdras(s)
+	}
+	if strings.Contains(strings.ToLower(s), "lxx") {
+		s = linkLXXPrefixedBooks(s)
+	}
+	return s
+}
+
+// lxxPrefixedBookRe matches a Septuagint citation written right after Lxx, such as LxxIs.12.6.
+// Isaeus is also abbreviated Is., so the Lxx mark is required.
+var lxxPrefixedBookRe = regexp.MustCompile(`(?i)(^|[^A-Za-z0-9])Lxx(?:</span>)?\s*(?:<LXX>)?\s*([1-4]?[A-Za-z]{2,12})\.(\d{1,3})\.(\d{1,3})`)
+
+func linkLXXPrefixedBooks(s string) string {
+	matches := lxxPrefixedBookRe.FindAllStringSubmatchIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	for _, m := range matches {
+		if m[0] < last || lxxInsideRef(s, m[4]) {
+			continue
+		}
+		name := s[m[4]:m[5]]
+		book, ok := parser.LookupBook(name)
+		if !ok || book == 76 || book == 77 {
+			continue
+		}
+		chapter, _ := strconv.Atoi(s[m[6]:m[7]])
+		verse, _ := strconv.Atoi(s[m[8]:m[9]])
+		if !lxxVerseOK(book, chapter, verse) {
+			continue
+		}
+		b.WriteString(s[last:m[4]])
+		fmt.Fprintf(&b, `<ref onclick="bcv(%d,%d,%d)">%s. %d:%d</ref>`, book, chapter, verse, parser.GetBookName(book, "eng", false), chapter, verse)
+		last = m[1]
+	}
+	if last == 0 {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+func lxxInsideRef(s string, at int) bool {
+	if at > len(s) {
+		at = len(s)
+	}
+	lower := strings.ToLower(s[:at])
+	open := strings.LastIndex(lower, "<ref")
+	if open < 0 {
+		return false
+	}
+	return strings.LastIndex(lower, "</ref>") < open
+}
+
+func linkLXXEsdras(s string) string {
+	matches := lxxEsdrasRe.FindAllStringSubmatchIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	for _, m := range matches {
+		if m[0] < last {
+			continue
+		}
+		prefix := ""
+		if m[2] >= 0 {
+			prefix = s[m[2]:m[3]]
+			if prefix == ">" && lxxTagIsLink(s, m[2]) {
+				continue
+			}
+		}
+		number := s[m[4]:m[5]]
+		book := 76
+		if number == "2" {
+			book = 77
+		}
+		chapter, _ := strconv.Atoi(s[m[6]:m[7]])
+		verse, _ := strconv.Atoi(s[m[8]:m[9]])
+		if !lxxVerseOK(book, chapter, verse) {
+			continue
+		}
+		b.WriteString(s[last:m[0]])
+		fmt.Fprintf(&b, `%s<ref onclick="bcv(%d,%d,%d)">%s Esdr. %d:%d</ref>`, prefix, book, chapter, verse, number, chapter, verse)
+		last = m[1]
+	}
+	if last == 0 {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+func lxxTagIsLink(s string, gt int) bool {
+	lt := strings.LastIndex(s[:gt], "<")
+	if lt < 0 {
+		return false
+	}
+	tag := strings.ToLower(s[lt+1 : gt])
+	return strings.HasPrefix(tag, "ref") || tag == "a" || strings.HasPrefix(tag, "a ")
+}
+
+// thayerFootnoteRe matches Thayer's alternate-number marker, as in <FOOTNOTE:10> (Ps. 39:14>).
+var thayerFootnoteRe = regexp.MustCompile(`(?i)<FOOTNOTE:\d+>`)
+
+func repairThayerFootnotes(s string) string {
+	if !strings.Contains(strings.ToLower(s), "footnote:") {
+		return s
+	}
+	matches := thayerFootnoteRe.FindAllStringIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	for _, m := range matches {
+		if m[0] < last {
+			continue
+		}
+		b.WriteString(s[last:m[0]])
+		rest := s[m[1]:]
+		pad := 0
+		for pad < len(rest) && (rest[pad] == ' ' || rest[pad] == '\t') {
+			pad++
+		}
+		note := rest[pad:]
+		if strings.HasPrefix(note, "(") {
+			end := strings.Index(note, ")")
+			lt := strings.Index(note, "<")
+			if end > 0 && (lt < 0 || end < lt) {
+				b.WriteString(strings.ReplaceAll(note[:end+1], ">", ""))
+				last = m[1] + pad + end + 1
+				continue
+			}
+		}
+		last = m[1]
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+func lxxVerseOK(book, chapter, verse int) bool {
+	if book < 1 || chapter < 1 || verse < 1 {
+		return false
+	}
+	if n := parser.GetChaptersCount(book); n > 0 && chapter > n {
+		return false
+	}
+	return verseInBook(book, chapter, verse)
+}
+
 func rewriteLinkEvents(s string) string {
 	s = rewriteUBABibleLinks(s)
 	s = rewriteBookChapterLinks(s)
@@ -2441,7 +2618,61 @@ func markSpokenRed(s string) string {
 	return strings.ReplaceAll(s, "</r>", "</j>")
 }
 
+// estherEsdrasRe matches Esdras stored as Esther, as in bcv(17,8,15) labeled Es.8.15.
+// A numbered 2Es. is the Septuagint name for Ezra and is left as stored.
+var estherEsdrasRe = regexp.MustCompile(`(?i)(<ref\b[^>]*onclick="bcv\()(\d+),(\d+),(\d+)(\)"[^>]*>)Es\.(\d{1,3})\.(\d{1,3})`)
+
+func repairEsdrasReadAsEsther(s string) string {
+	if !strings.Contains(s, ">Es.") && !strings.Contains(s, ">es.") {
+		return s
+	}
+	return estherEsdrasRe.ReplaceAllStringFunc(s, func(m string) string {
+		p := estherEsdrasRe.FindStringSubmatch(m)
+		if len(p) != 8 {
+			return m
+		}
+		have, _ := strconv.Atoi(p[2])
+		storedChapter, _ := strconv.Atoi(p[3])
+		storedVerse, _ := strconv.Atoi(p[4])
+		chapter, _ := strconv.Atoi(p[6])
+		verse, _ := strconv.Atoi(p[7])
+		book := 0
+		if chapter >= 1 && chapter <= 10 && verseInBook(15, chapter, verse) {
+			book = 15
+		} else if chapter >= 11 && chapter <= 16 && lxxVerseOK(77, chapter, verse) {
+			book = 77
+		}
+		if book == 0 || (have == book && storedChapter == chapter && storedVerse == verse) {
+			return m
+		}
+		return p[1] + strconv.Itoa(book) + "," + strconv.Itoa(chapter) + "," + strconv.Itoa(verse) + p[5] + "Es." + p[6] + "." + p[7]
+	})
+}
+
+// firstKingdomRe matches 1 Kingdoms stored as 1 Kings. In this lexicon 1Ki. is 1 Samuel.
+var firstKingdomRe = regexp.MustCompile(`(?i)(<ref\b[^>]*onclick="bcv\()11,(\d+),(\d+)(\)"[^>]*>)1Ki\.(\d{1,3})\.(\d{1,3})`)
+
+func repairFirstKingdomReadAsKings(s string) string {
+	if !strings.Contains(s, "1Ki.") && !strings.Contains(s, "1ki.") {
+		return s
+	}
+	return firstKingdomRe.ReplaceAllStringFunc(s, func(m string) string {
+		p := firstKingdomRe.FindStringSubmatch(m)
+		if len(p) != 7 {
+			return m
+		}
+		chapter, _ := strconv.Atoi(p[5])
+		verse, _ := strconv.Atoi(p[6])
+		if !verseInBook(9, chapter, verse) {
+			return m
+		}
+		return p[1] + "9," + p[5] + "," + p[6] + p[4] + "1Ki." + p[5] + "." + p[6]
+	})
+}
+
 func PrepareStudyHTML(s string) string {
+	s = repairDoubleEntities(s)
+	s = repairThayerFootnotes(s)
 	s = repairImageMIME(s)
 	// A final pe in McClintock was stored as a Windows control, so כָּנָף showed without its last letter.
 	if strings.Contains(s, "\u008a") {
@@ -2476,7 +2707,16 @@ func PrepareStudyHTML(s string) string {
 	s = repairStudyOutlineAnchors(s)
 	s = repairMismatchedFootnoteMarks(s)
 	s = repairCheckedReferences(s)
+	s = repairEsdrasReadAsEsther(s)
+	s = repairFirstKingdomReadAsKings(s)
 	s = repairImpossibleVerseLinks(s)
+	s = repairSplitBookNumbers(s)
+	s = linkLXXKingdoms(s)
+	s = linkLXXMaccabees(s)
+	s = linkPlainMaccabees(s)
+	s = linkPlainDeuterocanon(s)
+	s = linkAbbreviatedDeuterocanon(s)
+	s = linkPlainCanonicalCitations(s)
 	s = rewriteLinkEvents(s)
 	s = parser.OpenBibleSchemeLinks(s)
 	s = strings.ReplaceAll(s, `<div id="map" style="width:100%;height:500px"></div>`, "")

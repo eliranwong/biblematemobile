@@ -28,7 +28,7 @@
           <div class="row items-baseline q-gutter-sm">
             <heb v-if="w.b < 40" class="tooltip-word" :id="`wh${w.word_id}`" :data-word="`wh${w.word_id}`">{{ w.word }}</heb>
             <grk v-else class="tooltip-word" :id="`w${w.word_id}`" :data-word="`w${w.word_id}`">{{ w.word }}</grk>
-            <component :is="'ref'" @click="openLex(strongLex(w), strongId(w))">
+            <component :is="'ref'" class="tooltip-word" data-bm-lex :data-word="strongId(w)" @click="openLex(strongLex(w), strongId(w))">
               <heb v-if="w.b < 40">{{ w.lexeme }}</heb>
               <grk v-else>{{ w.lexeme }}</grk>
             </component>

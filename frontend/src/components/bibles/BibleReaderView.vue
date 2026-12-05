@@ -22,8 +22,8 @@
         >
           <q-tooltip>{{ store.t('Open Parallel Bible in Tool Area') }}</q-tooltip>
         </q-btn>
-        <q-btn flat dense round icon="menu_book" size="sm" :color="bookHasNote ? 'secondary' : undefined">
-          <q-tooltip>{{ store.t(bookHasNote ? 'Book (note saved)' : 'Book') }}</q-tooltip>
+        <q-btn flat dense round icon="collections_bookmark" size="sm" :color="bookHasNote ? 'secondary' : undefined">
+          <q-tooltip>{{ store.t(bookHasNote ? 'Book Tools (note saved)' : 'Book Tools') }}</q-tooltip>
           <q-menu>
             <q-list dense style="min-width: 220px">
               <q-item clickable v-close-popup @click="openChapterTool('Timelines', 'Bible Timelines')">
@@ -49,8 +49,8 @@
             </q-list>
           </q-menu>
         </q-btn>
-        <q-btn flat dense round icon="more_vert" size="sm" :color="chapterHasNote ? 'secondary' : undefined">
-          <q-tooltip>{{ store.t(chapterHasNote ? 'Chapter (note saved)' : 'Chapter') }}</q-tooltip>
+        <q-btn flat dense round icon="list_alt" size="sm" :color="chapterHasNote ? 'secondary' : undefined">
+          <q-tooltip>{{ store.t(chapterHasNote ? 'Chapter Tools (note saved)' : 'Chapter Tools') }}</q-tooltip>
           <q-menu>
             <q-list dense style="min-width: 240px">
               <q-item clickable v-close-popup @click="copyChapter">

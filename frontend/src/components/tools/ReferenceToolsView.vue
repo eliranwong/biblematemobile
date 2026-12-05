@@ -356,15 +356,15 @@
         </q-expansion-item>
         <div class="row items-center q-gutter-xs q-mt-md">
           <span class="text-caption text-secondary">{{ store.t('Verse Tools') }}</span>
+          <q-btn flat dense no-caps icon="headphones" :label="store.t('Bible Audio')" @click="openVerseTool('Audio')" />
           <q-btn flat dense no-caps icon="link" :label="store.t('Cross-references')" @click="openVerseTool('Xrefs')" />
-          <q-btn flat dense no-caps icon="account_balance" :label="store.t('Treasury')" @click="openVerseTool('Treasury')" />
-          <q-btn flat dense no-caps icon="psychology" :label="store.t('AI Commentary')" @click="openAiCommentary" />
-          <q-btn flat dense no-caps icon="menu_book" :label="store.t('Commentaries')" @click="openVerseTool('Commentary')" />
-          <q-btn flat dense no-caps icon="biotech" :label="store.t('Morphology')" @click="openVerseTool('Morphology')" />
-          <q-btn flat dense no-caps icon="compare" :label="store.t('Comparison')" @click="openComparison" />
-          <q-btn flat dense no-caps icon="volume_up" :label="store.t('Bible Audio')" @click="openVerseTool('Audio')" />
-          <q-btn flat dense no-caps icon="library_books" :label="store.t('Chapter Indexes')" @click="openVerseTool('ChapterIndex')" />
-          <q-btn flat dense no-caps icon="edit_note" :label="store.t('Notes')" @click="openVerseTool('Notes')" />
+          <q-btn flat dense no-caps icon="library_books" :label="store.t('Treasury')" @click="openVerseTool('Treasury')" />
+          <q-btn flat dense no-caps icon="comment" :label="store.t('Commentary')" @click="openVerseTool('Commentary')" />
+          <q-btn flat dense no-caps icon="route" :label="store.t('Journey')" @click="openVerseJourney" />
+          <q-btn flat dense no-caps icon="translate" :label="store.t('Morphology')" @click="openVerseTool('Morphology')" />
+          <q-btn flat dense no-caps icon="compare" :label="store.t('Verse Comparison')" @click="openComparison" />
+          <q-btn flat dense no-caps icon="dashboard" :label="store.t('Verse Deep Dive')" @click="openVerseTool('MultiTool', { query: 'Verse Deep Dive', label: store.t('Verse Deep Dive') })" />
+          <q-btn flat dense no-caps icon="edit_note" :label="store.t('Verse Note')" @click="openVerseTool('Notes', { label: `${store.bookName(props.tab.b)} ${props.tab.c}:${props.tab.v || 1} ${store.t('Verse Note')}` })" />
         </div>
       </div>
 
@@ -1423,6 +1423,11 @@ function openComparison() {
   })
   const ref = `${store.bookName(props.tab.b, true)} ${props.tab.c}:${props.tab.v}`
   openVerseTool('Verses', { query: versions.length ? `${versions.join(',')}:::${ref}` : ref, label: ref })
+}
+
+function openVerseJourney() {
+  const ref = `${store.bookName(props.tab.b, true)} ${props.tab.c}:${props.tab.v || 1}`
+  openVerseTool('Journey', { query: ref, label: store.t('Journey') })
 }
 
 function chronText(ev: Record<string, unknown>, key: string) {

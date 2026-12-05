@@ -232,21 +232,21 @@
       </q-expansion-item>
       <div v-if="isChapter" class="row items-center q-gutter-xs q-mt-md">
         <span class="text-caption text-secondary">{{ store.t('Chapter Tools') }}</span>
+        <q-btn flat dense no-caps icon="volume_up" :label="store.t('Bible Audio')" @click="openChapterTool('Audio')" />
+        <q-btn flat dense no-caps icon="podcasts" :label="store.t('Bible Podcast')" @click="openChapterTool('Podcast')" />
+        <q-btn flat dense no-caps icon="compare" :label="store.t('Chapter Comparison')" @click="openChapterTool('CompareChapter')" />
         <q-btn flat dense no-caps icon="diamond" :label="store.t('Chapter Summary')" @click="openChapterTool('Summary')" />
         <q-btn flat dense no-caps icon="map" :label="store.t('Chapter Map')" @click="openChapterMap" />
-        <q-btn flat dense no-caps icon="podcasts" :label="store.t('Bible Podcast')" @click="openChapterTool('Podcast')" />
-        <q-btn flat dense no-caps icon="volume_up" :label="store.t('Bible Audio')" @click="openChapterTool('Audio')" />
-        <q-btn flat dense no-caps icon="list_alt" :label="store.t('Verse Indexes')" @click="openChapterTool('Indexes')" />
-        <q-btn flat dense no-caps icon="menu_book" :label="store.t('Book Indexes')" @click="openChapterTool('BookIndex')" />
-        <q-btn flat dense no-caps icon="edit_note" :label="store.t('Notes')" @click="openChapterNote" />
+        <q-btn flat dense no-caps icon="route" :label="store.t('Chapter Journey')" @click="openChapterJourney" />
+        <q-btn flat dense no-caps icon="dashboard" :label="store.t('Chapter Study')" @click="openChapterTool('MultiTool', { query: 'Chapter Study', label: store.t('Chapter Study') })" />
+        <q-btn flat dense no-caps icon="edit_note" :label="store.t('Chapter Note')" @click="openChapterNote" />
       </div>
       <div v-else class="row items-center q-gutter-xs q-mt-md">
         <span class="text-caption text-secondary">{{ store.t('Book Tools') }}</span>
         <q-btn flat dense no-caps icon="timeline" :label="store.t('Bible Timelines')" @click="openBookTool('Timelines')" />
-        <q-btn flat dense no-caps icon="auto_awesome" :label="store.t('Book Analysis')" @click="openBookTool('Analysis')" />
-        <q-btn v-for="section in bookSections" :key="section" flat dense no-caps icon="insights" :label="store.t(section)" @click="openBookTool('Analysis', { query: section })" />
-        <q-btn flat dense no-caps icon="library_books" :label="store.t('Chapter Indexes')" @click="openBookTool('ChapterIndex')" />
-        <q-btn flat dense no-caps icon="edit_note" :label="store.t('Notes')" @click="openBookTool('Notes', { c: 0, v: 0 })" />
+        <q-btn v-for="section in bookSections" :key="section.label" flat dense no-caps :icon="section.icon" :label="store.t(section.label)" @click="openBookTool('Analysis', { query: section.label })" />
+        <q-btn flat dense no-caps icon="dashboard" :label="store.t('Book Study')" @click="openBookTool('MultiTool', { query: 'Book Study', label: store.t('Book Study') })" />
+        <q-btn flat dense no-caps icon="edit_note" :label="store.t('Book Note')" @click="openBookTool('Notes', { c: 0, v: 0, label: `${store.bookName(props.tab.b)} ${store.t('Book Note')}` })" />
       </div>
     </q-scroll-area>
   </div>
@@ -280,7 +280,18 @@ const store = useAppStore()
 const $q = useQuasar()
 const passage = ref('')
 const isChapter = computed(() => props.tab.title === 'ChapterIndex')
-const bookSections = ['Overview', 'Structural Outline', 'Themes', 'Theology', 'Summary']
+const bookSections = [
+  { label: 'Overview', icon: 'info' },
+  { label: 'Structural Outline', icon: 'account_tree' },
+  { label: 'Logical Flow', icon: 'low_priority' },
+  { label: 'Historical Setting', icon: 'history_edu' },
+  { label: 'Themes', icon: 'style' },
+  { label: 'Keywords', icon: 'vpn_key' },
+  { label: 'Theology', icon: 'auto_stories' },
+  { label: 'Canonical Placement', icon: 'format_list_numbered' },
+  { label: 'Practical Living', icon: 'volunteer_activism' },
+  { label: 'Summary', icon: 'summarize' },
+]
 const data = ref<Record<string, Chip[]>>({})
 const vocab = ref<Vocab>(emptyVocab())
 const hideCommon = ref(true)
@@ -710,6 +721,11 @@ function openChapterTool(title: string, extra: Partial<TabItem> = {}) {
 function openChapterMap() {
   const ref = `${store.bookName(props.tab.b, true)} ${props.tab.c}`
   openChapterTool('Maps', { query: `${ref}:1-180`, label: store.t('Chapter Map') })
+}
+
+function openChapterJourney() {
+  const ref = `${store.bookName(props.tab.b, true)} ${props.tab.c}`
+  openChapterTool('Journey', { query: ref, v: 0, label: store.t('Chapter Journey') })
 }
 
 function openChapterNote() {
