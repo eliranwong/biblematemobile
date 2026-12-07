@@ -888,13 +888,8 @@ func TestAddBibleWordTooltips(t *testing.T) {
 	out2 := AddBibleWordTooltips(in2, "ORB")
 	note := `<sup><ref onclick='bn(43, 3, 3, "[1]")'>&oplus;</ref></sup>`
 	marked := AddBibleWordTooltips(note, "BSB")
-	if !strings.Contains(marked, `data-word="bn,BSB,43,3,3,[1]"`) || !strings.Contains(marked, ">1</ref>") || strings.Contains(marked, "oplus") {
+	if !strings.Contains(marked, `data-word="bn,BSB,43,3,3,[1]"`) || !strings.Contains(marked, ">&oplus;</ref>") {
 		t.Fatalf("footnote marker: %s", marked)
-	}
-	esv := `<sup><ref onclick='bn(19, 23, 1, "[†1-26]")'>&oplus;</ref></sup><sup><ref onclick='bn(19, 23, 1, "ⓐ")'>&oplus;</ref></sup>`
-	esvOut := AddBibleWordTooltips(esv, "ESV2016")
-	if !strings.Contains(esvOut, ">†1-26</ref>") || !strings.Contains(esvOut, ">ⓐ</ref>") || strings.Contains(esvOut, "oplus") {
-		t.Fatalf("esv markers: %s", esvOut)
 	}
 	if out2 != `<grk id="w050393" data-word="w050393" class="tooltip-word c10398 G1510">Ἦν</grk>` {
 		t.Fatalf("expected merged class attribute, got %s", out2)

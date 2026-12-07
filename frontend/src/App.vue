@@ -347,7 +347,7 @@ import { Capacitor } from '@capacitor/core'
 import { useAppStore } from './stores/appStore'
 import { callGo, onGoEvent } from './bridge/wails'
 import { selectionForSearch, setupGlobalBibleEvents } from './composables/useBibleEvents'
-import { hideTooltip, initTooltipListeners, tooltipState } from './composables/useTooltip'
+import { clearTooltipCache, hideTooltip, initTooltipListeners, tooltipState } from './composables/useTooltip'
 import { initOriginalHighlightListeners } from './composables/useOriginalHighlight'
 import { setupSyncScrollForActiveTabs } from './composables/useSyncScroll'
 
@@ -687,6 +687,10 @@ async function runLibrary(show: boolean) {
     library.report = audio
       ? await callGo('InstallBibleAudio', audio)
       : await callGo('PrepareLibrary')
+    if (audio) {
+      clearTooltipCache()
+      store.resources = await callGo('GetResources')
+    }
   } catch (err) {
     library.report = { missing: !booted, errors: [String(err)] }
   } finally {

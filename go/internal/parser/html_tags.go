@@ -142,9 +142,6 @@ func AddBibleWordTooltips(content, version string) string {
 	} else if strings.Contains(content, `<ref onclick="bn(`) {
 		content = bnDoubleRe.ReplaceAllString(content, fmt.Sprintf(`<ref data-word="bn,%s,$1,$2,$3,$4" class="tooltip-word">`, version))
 	}
-	if strings.Contains(content, "&oplus;") || strings.Contains(content, "⊕") {
-		content = revealFootnoteMarks(content)
-	}
 
 	lexData := staticdata.Get().LexicalData
 	replaceLex := func(re *regexp.Regexp, s string) string {

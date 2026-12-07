@@ -51,15 +51,11 @@ type audioModule struct {
 	Folder string
 }
 
-// DefaultAudio is installed on launch. The labels match biblematedata.
-var DefaultAudio = []string{
-	"NET (American accent; verse-by-verse)",
-	"OHGB (Hebrew & Greek; slow; verse-by-verse)",
-	"BHS5 (Hebrew; word-by-word)",
-	"OGNT (Greek; word-by-word)",
-}
+// DefaultAudio is empty; Bible audio and podcasts are downloaded on demand.
+var DefaultAudio []string
 
 var audioCatalog = []audioModule{
+	{"Bible Podcast (English)", "Podcast", podcastRepo, ""},
 	{"ASV (American accent; verse-by-verse)", "ASV", "eliranwong/MP3_AmericanStandardVersion_american", "default"},
 	{"BBE (British accent; verse-by-verse)", "BBE", "eliranwong/MP3_BibleInBasicEnglish_british", "default"},
 	{"BHS5 (Hebrew; word-by-word)", "BHS5", "eliranwong/MP3_BHS5_word-by-word", "default"},
@@ -74,6 +70,8 @@ var audioCatalog = []audioModule{
 	{"KJV (British accent; verse-by-verse)", "KJV", "eliranwong/MP3_KingJamesVersion_british", "default"},
 	{"LEB (American accent; verse-by-verse)", "LEB", "eliranwong/MP3_LexhamEnglishBible_american", "default"},
 	{"LEB (British accent; verse-by-verse)", "LEB", "eliranwong/MP3_LexhamEnglishBible_british", "default"},
+	{"LXX (Greek Septuagint; verse + word)", "LXX", "eliranwong/MP3_LXX-main", "default"},
+	{"LXX-a (Greek Septuagint Alternate; verse + word)", "LXX-a", "eliranwong/MP3_LXX-alternate", "default"},
 	{"NET (American accent; verse-by-verse)", "NET", "eliranwong/MP3_NewEnglishTranslation_american", "default"},
 	{"NET (British accent; verse-by-verse)", "NET", "eliranwong/MP3_NewEnglishTranslation_british", "default"},
 	{"OGNT (Greek; word-by-word)", "OGNT", "eliranwong/MP3_OpenGNT_word-by-word", "default"},
@@ -95,11 +93,110 @@ func AudioByLabel(label string) (audioModule, bool) {
 	return audioModule{}, false
 }
 
-// AudioChoices lists every Bible audio the desktop app can install.
+func audioTargetDir(dataDir string, item audioModule) string {
+	if item.Module == "Podcast" {
+		return filepath.Join(dataDir, "podcast")
+	}
+	return filepath.Join(dataDir, "audio", "bibles", item.Module, item.Folder)
+}
+
+// AudioEstimate describes the download size and available storage for an audio module.
+type AudioEstimate struct {
+	Label         string `json:"label"`
+	Module        string `json:"module"`
+	DownloadBytes int64  `json:"downloadBytes"`
+	RequiredBytes int64  `json:"requiredBytes"`
+	FreeBytes     int64  `json:"freeBytes"`
+	EnoughSpace   bool   `json:"enoughSpace"`
+	Installed     bool   `json:"installed"`
+	Error         string `json:"error,omitempty"`
+}
+
+func formatBytes(b int64) string {
+	const unit = 1024
+	if b < unit {
+		return fmt.Sprintf("%d B", b)
+	}
+	div, exp := int64(unit), 0
+	for n := b / unit; n >= unit; n /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f %cB", float64(b)/float64(div), "KMGTPE"[exp])
+}
+
+// ResolveBibleAudioLabel picks the default audio catalog label for a Bible module.
+func ResolveBibleAudioLabel(bible string) string {
+	switch bible {
+	case "Podcast":
+		return "Bible Podcast (English)"
+	case "ORB", "OIB", "OPB", "ODB", "OLB", "OHGB", "OHGBi":
+		return "OHGB (Hebrew & Greek; slow; verse-by-verse)"
+	case "LXX-int":
+		bible = "LXX"
+	case "LXX-int-a":
+		bible = "LXX-a"
+	}
+	for _, item := range audioCatalog {
+		if item.Module == bible {
+			return item.Label
+		}
+	}
+	return "NET (American accent; verse-by-verse)"
+}
+
+// EstimateAudio calculates the download size, required space, and free disk space.
+func EstimateAudio(ctx context.Context, dataDir, label string) AudioEstimate {
+	est := AudioEstimate{Label: label, EnoughSpace: true}
+	item, ok := AudioByLabel(label)
+	if !ok {
+		est.Error = "unknown audio " + label
+		return est
+	}
+	est.Module = item.Module
+	dir := audioTargetDir(dataDir, item)
+	est.Installed = dirHasFiles(dir)
+	est.FreeBytes = diskFreeBytes(dataDir)
+
+	blobs, err := listBlobs(ctx, item.Repo, branchMain)
+	if err != nil {
+		blobs, err = listBlobs(ctx, item.Repo, "master")
+	}
+	if err != nil {
+		est.Error = err.Error()
+		return est
+	}
+	var total int64
+	var maxZip int64
+	for _, b := range blobs {
+		if item.Module == "Podcast" {
+			if strings.Contains(b.Path, "/") {
+				total += b.Size
+			}
+		} else if strings.HasSuffix(b.Path, ".zip") {
+			total += b.Size
+			if b.Size > maxZip {
+				maxZip = b.Size
+			}
+		}
+	}
+	est.DownloadBytes = total
+	if item.Module == "Podcast" {
+		est.RequiredBytes = total
+	} else {
+		est.RequiredBytes = total + maxZip
+	}
+	if est.FreeBytes > 0 {
+		est.EnoughSpace = est.FreeBytes >= est.RequiredBytes
+	}
+	return est
+}
+
+// AudioChoices lists every Bible audio and podcast the app can install.
 func AudioChoices(dataDir string) []map[string]any {
 	out := make([]map[string]any, 0, len(audioCatalog))
 	for _, item := range audioCatalog {
-		dir := filepath.Join(dataDir, "audio", "bibles", item.Module, item.Folder)
+		dir := audioTargetDir(dataDir, item)
 		out = append(out, map[string]any{
 			"label":     item.Label,
 			"module":    item.Module,
@@ -130,7 +227,21 @@ func Prepare(ctx context.Context, req Request) Report {
 			report.Message = report.Errors[0]
 			return report
 		}
-		if err := syncAudio(ctx, req, item, true, &report, emit); err != nil && ctx.Err() == nil {
+		emit(Progress{Phase: "audio", Action: "check", Name: item.Module, Message: "Checking " + item.Module + " storage…"})
+		est := EstimateAudio(ctx, req.DataDir, req.AudioLabel)
+		if est.FreeBytes > 0 && !est.EnoughSpace {
+			msg := fmt.Sprintf("Not enough storage space for %s: need %s, available %s.", item.Module, formatBytes(est.RequiredBytes), formatBytes(est.FreeBytes))
+			report.Errors = []string{msg}
+			report.Message = msg
+			emit(Progress{Phase: "done", Message: report.Message})
+			return report
+		}
+		if item.Module == "Podcast" {
+			emit(Progress{Phase: "podcast", Action: "check", Message: "Checking the podcast…"})
+			if err := syncPodcast(ctx, req, &report, emit); err != nil && ctx.Err() == nil {
+				report.Errors = append(report.Errors, err.Error())
+			}
+		} else if err := syncAudio(ctx, req, item, true, &report, emit); err != nil && ctx.Err() == nil {
 			report.Errors = append(report.Errors, err.Error())
 		}
 		finish(&report, req.DataDir)
@@ -149,23 +260,9 @@ func Prepare(ctx context.Context, req Request) Report {
 		report.Errors = append(report.Errors, err.Error())
 	}
 	if !report.Offline {
-		emit(Progress{Phase: "podcast", Action: "check", Message: "Checking the podcast…"})
-		if err := syncPodcast(ctx, req, &report, emit); err != nil && ctx.Err() == nil {
-			report.Errors = append(report.Errors, "podcast: "+err.Error())
-		}
 		emit(Progress{Phase: "workspace", Action: "check", Message: "Checking the agent workspace…"})
 		if err := syncWorkspace(ctx, req, &report, emit); err != nil && ctx.Err() == nil {
 			report.Errors = append(report.Errors, "workspace: "+err.Error())
-		}
-		for _, label := range DefaultAudio {
-			item, ok := AudioByLabel(label)
-			if !ok {
-				continue
-			}
-			emit(Progress{Phase: "audio", Action: "check", Name: item.Module, Message: "Checking " + item.Module + " audio…"})
-			if err := syncAudio(ctx, req, item, false, &report, emit); err != nil && ctx.Err() == nil {
-				report.Errors = append(report.Errors, item.Module+" audio: "+err.Error())
-			}
 		}
 	}
 	finish(&report, req.DataDir)

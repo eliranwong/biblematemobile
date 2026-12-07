@@ -6,7 +6,17 @@
     "Book Tools (note saved)": "Book Tools (note saved)",
     "Chapter Tools (note saved)": "Chapter Tools (note saved)",
     "Bible Compare": "Bible Compare",
-    "Open Chapter Comparison in the Bible Area instead of the Tool Area.": "Open Chapter Comparison in the Bible Area instead of the Tool Area."
+    "Open Chapter Comparison in the Bible Area instead of the Tool Area.": "Open Chapter Comparison in the Bible Area instead of the Tool Area.",
+    "More Audio": "More Audio",
+    "Audio": "Audio",
+    "Checking audio size…": "Checking audio size…",
+    "Not enough storage": "Not enough storage",
+    "Required space": "Required space",
+    "Available space": "Available space",
+    "Download size": "Download size",
+    "Download Audio": "Download Audio",
+    "Download": "Download",
+    "Download Bible audio, word-level pronunciation, or Bible Podcast on demand. Choosing another edition replaces the audio already installed for that module.": "Download Bible audio, word-level pronunciation, or Bible Podcast on demand. Choosing another edition replaces the audio already installed for that module."
   },
   "tc": {
     "Add Bible Tab": "新聖經標籤頁",
@@ -766,7 +776,16 @@
     "Book Tools (note saved)": "書卷工具（已有筆記）",
     "Chapter Tools (note saved)": "整章工具（已有筆記）",
     "Bible Compare": "主區對比",
-    "Open Chapter Comparison in the Bible Area instead of the Tool Area.": "在聖經區域而非工具區域開啟篇章對比。"
+    "Open Chapter Comparison in the Bible Area instead of the Tool Area.": "在聖經區域而非工具區域開啟篇章對比。",
+    "More Audio": "更多語音",
+    "Audio": "語音",
+    "Checking audio size…": "正在檢查語音大小…",
+    "Not enough storage": "儲存空間不足",
+    "Required space": "所需空間",
+    "Available space": "可用空間",
+    "Download size": "下載大小",
+    "Download Audio": "下載語音",
+    "Download Bible audio, word-level pronunciation, or Bible Podcast on demand. Choosing another edition replaces the audio already installed for that module.": "依需求下載聖經語音、單詞發音或聖經廣播。選擇其他版本將會取代該模組已安裝的語音。"
   },
   "sc": {
     "Add Bible Tab": "新圣经标签页",
@@ -1526,6 +1545,15 @@
     "Book Tools (note saved)": "书卷工具（已有笔记）",
     "Chapter Tools (note saved)": "整章工具（已有笔记）",
     "Bible Compare": "主区对比",
-    "Open Chapter Comparison in the Bible Area instead of the Tool Area.": "在圣经区域而非工具区域开启篇章对比。"
+    "Open Chapter Comparison in the Bible Area instead of the Tool Area.": "在圣经区域而非工具区域开启篇章对比。",
+    "More Audio": "更多语音",
+    "Audio": "语音",
+    "Checking audio size…": "正在检查语音大小…",
+    "Not enough storage": "存储空间不足",
+    "Required space": "所需空间",
+    "Available space": "可用空间",
+    "Download size": "下载大小",
+    "Download Audio": "下载语音",
+    "Download Bible audio, word-level pronunciation, or Bible Podcast on demand. Choosing another edition replaces the audio already installed for that module.": "按需下载圣经语音、单词发音或圣经广播。选择其他版本将会替换该模块已安装的语音。"
   }
 }

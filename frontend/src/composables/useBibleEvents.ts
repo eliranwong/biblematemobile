@@ -1,6 +1,7 @@
 import { callGo } from '../bridge/wails'
 import { useAppStore } from '../stores/appStore'
-import { tooltipBibleNow } from './useTooltip'
+import { clearTooltipCache, tooltipBibleNow } from './useTooltip'
+import { useAudioDownload } from './useAudioDownload'
 
 export interface VerseClickContext {
   bible: string
@@ -247,6 +248,7 @@ function verseNumber(el: Element | null) {
 
 export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: number, v: number, bible?: string, root?: HTMLElement | null) => void) {
   const store = useAppStore()
+  const { promptAudioDownload } = useAudioDownload()
 
   document.addEventListener('mousedown', (ev) => {
     pointerDown = true
@@ -342,6 +344,14 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
         const fromTip = !!lastClickEl?.closest?.('.tooltip-content')
         const bible = (fromTip ? tooltipBibleNow() : '') || clickRoot?.bible || store.currentBible
         store.openInArea2('Verses', { query, bible, label: `${store.t('Search')}: ${query}` }, inPane)
+        break
+      }
+      case 'downloadAudio': {
+        const mod = String(args[0] || '')
+        if (mod) {
+          clearTooltipCache()
+          void promptAudioDownload(mod, true)
+        }
         break
       }
       case 'studyArticle': {

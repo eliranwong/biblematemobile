@@ -29,6 +29,7 @@ var partName = regexp.MustCompile(`^(.*\.zip)(?:\.part(\d+))?$`)
 type blob struct {
 	Path string
 	SHA  string
+	Size int64
 }
 
 type archive struct {
@@ -63,6 +64,7 @@ type treeItem struct {
 	Path string `json:"path"`
 	Type string `json:"type"`
 	SHA  string `json:"sha"`
+	Size int64  `json:"size"`
 }
 
 type treeResponse struct {
@@ -99,7 +101,7 @@ func walkTree(ctx context.Context, repo, rev, prefix string, out *[]blob) error 
 			if prefix != "" {
 				path = prefix + "/" + path
 			}
-			*out = append(*out, blob{Path: path, SHA: item.SHA})
+			*out = append(*out, blob{Path: path, SHA: item.SHA, Size: item.Size})
 		}
 		return nil
 	}
@@ -120,7 +122,7 @@ func walkTree(ctx context.Context, repo, rev, prefix string, out *[]blob) error 
 		}
 		switch item.Type {
 		case "blob":
-			*out = append(*out, blob{Path: path, SHA: item.SHA})
+			*out = append(*out, blob{Path: path, SHA: item.SHA, Size: item.Size})
 		case "tree":
 			if err := walkTree(ctx, repo, item.SHA, path, out); err != nil {
 				return err

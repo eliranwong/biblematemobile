@@ -206,21 +206,28 @@ func getMorphologyTooltip(word, morphDBPath string, availableLexicons map[string
 	}
 	lexemeMorphQuery := lexEntry1 + "|%"
 
+	hasAudio := !availableLexicons["__audio_checked"] || availableLexicons["__audio:"+audioMod]
+	var audioWordHTML, audioLexHTML string
+	if hasAudio {
+		audioWordHTML = fmt.Sprintf(`<audio controls style="margin-top: 4px;">
+  <source src="%s" type="audio/mpeg">
+</audio><br>`, audioFile)
+		audioLexHTML = fmt.Sprintf(`<audio controls style="margin-top: 4px;">
+  <source src="%s" type="audio/mpeg">
+</audio><br>`, audioFileLex)
+	} else {
+		audioWordHTML = fmt.Sprintf(`<button class="bm-tip-download-btn" onclick="emitEvent('downloadAudio', ['%s']); return false;">Download %s Audio</button><br>`, audioMod, audioMod)
+	}
+
 	desc := fmt.Sprintf(`<%s onclick="emitEvent('morph', ['%s']); return false;">%s</%s> | <wphono>%s</wphono> | <wphono>%s</wphono><br>
-<audio controls style="margin-top: 4px;">
-  <source src="%s" type="audio/mpeg">
-</audio><br>
-<%s onclick="emitEvent('morph', ['%s']); return false;">%s</%s><br>
-<audio controls style="margin-top: 4px;">
-  <source src="%s" type="audio/mpeg">
-</audio><br>
-<clid>%s</clid><br>
+%s<%s onclick="emitEvent('morph', ['%s']); return false;">%s</%s><br>
+%s<clid>%s</clid><br>
 <wgloss>%s</wgloss><br>
 <wtrans>%s</wtrans>`,
 		tag, wordMorphQuery, wText, tag, translit, pron,
-		audioFile,
+		audioWordHTML,
 		tag, lexemeMorphQuery, lexeme, tag,
-		audioFileLex,
+		audioLexHTML,
 		strings.ReplaceAll(strings.TrimSuffix(morphology, ","), ",", ", "),
 		inter, tr,
 	)

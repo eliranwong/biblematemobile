@@ -183,9 +183,22 @@ func (a *App) ListBibleAudio() []map[string]any {
 	return install.AudioChoices(a.cfg.DataDir)
 }
 
+// ResolveBibleAudioLabel returns the default audio catalog label for a Bible or Podcast.
+func (a *App) ResolveBibleAudioLabel(bible string) string {
+	return install.ResolveBibleAudioLabel(bible)
+}
+
+// EstimateBibleAudio returns download size, required space, and free disk space for an audio package.
+func (a *App) EstimateBibleAudio(label string) install.AudioEstimate {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	return install.EstimateAudio(ctx, a.cfg.DataDir, label)
+}
+
 // InstallBibleAudio downloads one recording, replacing that Bible's audio.
 func (a *App) InstallBibleAudio(label string) install.Report {
 	report := a.runLibrary(install.Request{AudioLabel: label})
+	a.cfg.ScanResources()
 	return report
 }
 
@@ -512,9 +525,15 @@ func (a *App) GetTooltipData(word string) *db.TooltipData {
 			bnPath = a.cfg.GetBiblePath(parts[1], custom)
 		}
 	}
-	avail := map[string]bool{}
+	avail := map[string]bool{"__audio_checked": true}
 	for _, l := range a.cfg.GetLexiconList(custom) {
 		avail[l] = true
+	}
+	for _, mod := range []string{"BHS5", "OGNT", "LXX", "LXX-a"} {
+		dir := filepath.Join(a.cfg.DataDir, "audio", "bibles", mod, "default")
+		if entries, err := os.ReadDir(dir); err == nil && len(entries) > 0 {
+			avail["__audio:"+mod] = true
+		}
 	}
 	td := db.GetTooltipDataWithLXX(word, hebPath, grkPath, s.HebrewLexicon, s.GreekLexicon, morphDB, morphLXXDB, bnPath, avail)
 	if td != nil {

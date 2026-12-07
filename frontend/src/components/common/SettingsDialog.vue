@@ -342,31 +342,43 @@
           {{ store.t('Agents run through the signed-in Antigravity, Claude Code, Grok Build, or Codex CLI. Choose the CLI, a persona, and a skill in the Agents panel. No API key is used.') }}
         </div>
         <q-btn flat dense no-caps color="primary" icon="menu_book" class="q-mt-xs" :label="store.t('Agents instructions')" @click="openLink(agentsDocsURL)" />
-        <div class="row q-col-gutter-sm q-mt-xs">
-          <div class="col-12 col-sm-6">
-            <q-input
-              v-model="store.settings.remote_agent_url"
-              dense
-              outlined
-              clearable
-              autocomplete="off"
-              :label="store.t('Remote Agent Server URL')"
-              placeholder="http://192.168.1.x:33356 or https://..."
-            />
-          </div>
-          <div class="col-12 col-sm-6">
-            <q-input
-              v-model="store.settings.remote_agent_token"
-              dense
-              outlined
-              autocomplete="off"
-              :type="showRemoteToken ? 'text' : 'password'"
-              :label="store.t('Remote Agent Token (optional)')"
-            >
-              <template #append>
-                <q-icon :name="showRemoteToken ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showRemoteToken = !showRemoteToken" />
-              </template>
-            </q-input>
+        <div class="q-mt-xs">
+          <q-option-group
+            :model-value="store.settings.agent_mode || 'local'"
+            :options="[
+              { label: store.t('Local CLI'), value: 'local' },
+              { label: store.t('Remote Agent Server'), value: 'remote' },
+            ]"
+            inline
+            dense
+            @update:model-value="store.settings.agent_mode = $event"
+          />
+          <div v-if="(store.settings.agent_mode || 'local') === 'remote'" class="row q-col-gutter-sm q-mt-xs">
+            <div class="col-12 col-sm-6">
+              <q-input
+                v-model="store.settings.remote_agent_url"
+                dense
+                outlined
+                clearable
+                autocomplete="off"
+                :label="store.t('Remote Agent Server URL')"
+                placeholder="http://192.168.1.x:33356 or https://..."
+              />
+            </div>
+            <div class="col-12 col-sm-6">
+              <q-input
+                v-model="store.settings.remote_agent_token"
+                dense
+                outlined
+                autocomplete="off"
+                :type="showRemoteToken ? 'text' : 'password'"
+                :label="store.t('Remote Agent Token (optional)')"
+              >
+                <template #append>
+                  <q-icon :name="showRemoteToken ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showRemoteToken = !showRemoteToken" />
+                </template>
+              </q-input>
+            </div>
           </div>
         </div>
 
@@ -403,7 +415,7 @@
           <div class="bm-settings-col">
             <div class="text-subtitle2">{{ store.t('Data') }}</div>
             <div class="bm-inline">
-              <q-btn outline no-caps color="primary" :label="store.t('More Bible audio')" @click="openAudio" />
+              <q-btn outline no-caps color="primary" :label="store.t('More Audio')" @click="openAudio" />
             </div>
             <q-input v-model="store.settings.data_dir_override" outlined dense :label="store.t('Custom Data Folder (leave blank for ~/biblemate/data)')" />
           </div>
@@ -465,12 +477,12 @@
 
   <q-dialog v-model="audioOpen">
     <q-card style="width: min(94vw, 520px); max-width: 94vw">
-      <q-card-section class="text-h6">{{ store.t('More Bible audio') }}</q-card-section>
+      <q-card-section class="text-h6">{{ store.t('More Audio') }}</q-card-section>
       <q-card-section class="q-pt-none text-body2">
-        {{ store.t('NET, OHGB, BHS5, and OGNT are installed automatically. Choosing another recording replaces the audio already installed for that Bible.') }}
+        {{ store.t('Download Bible audio, word-level pronunciation, or Bible Podcast on demand. Choosing another edition replaces the audio already installed for that module.') }}
       </q-card-section>
       <q-card-section>
-        <q-select v-model="audioLabel" :options="audioOptions" emit-value map-options outlined dense :label="store.t('Bible Audio')" />
+        <q-select v-model="audioLabel" :options="audioOptions" emit-value map-options outlined dense :label="store.t('Audio')" />
       </q-card-section>
       <q-card-actions align="right">
         <q-btn flat no-caps :label="store.t('Cancel')" v-close-popup />
@@ -484,6 +496,7 @@
 import { computed, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
+import { useAudioDownload } from '../../composables/useAudioDownload'
 import { useAppStore } from '../../stores/appStore'
 import {
   SHORTCUT_ITEMS,
@@ -494,9 +507,9 @@ import {
   shortcutKeyFor,
 } from '../../utils/shortcuts'
 const store = useAppStore()
+const { promptAudioDownload } = useAudioDownload()
 const $q = useQuasar()
 const mac = computed(() => isMacPlatform())
-const showRemoteToken = ref(false)
 
 function onShortcutKey(action: ShortcutAction, e: KeyboardEvent) {
   if (['Meta', 'Control', 'Shift', 'Alt', 'CapsLock', 'Tab', 'Escape'].includes(e.key)) return
@@ -524,22 +537,23 @@ function resetShortcuts() {
 }
 const showGoogleId = ref(false)
 const showGoogleSecret = ref(false)
-const sourceURL = 'https://github.com/eliranwong/biblematemobile'
-const docsURL = 'https://github.com/eliranwong/biblematemobile/tree/main/docs'
+const showRemoteToken = ref(false)
+const sourceURL = 'https://github.com/eliranwong/biblematedesktop'
+const docsURL = 'https://github.com/eliranwong/biblematedesktop/tree/main/docs'
 const agentsDocsURL = computed(() => {
-  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/traditional_chinese/agents/README.md'
-  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/simplified_chinese/agents/README.md'
-  return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/english/agents/README.md'
+  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/traditional_chinese/agents/README.md'
+  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/simplified_chinese/agents/README.md'
+  return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/english/agents/README.md'
 })
 const notesDocsURL = computed(() => {
-  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/traditional_chinese/tools/tool_notes_notepad.md'
-  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/simplified_chinese/tools/tool_notes_notepad.md'
-  return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/english/tools/tool_notes_notepad.md'
+  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/traditional_chinese/tools/tool_notes_notepad.md'
+  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/simplified_chinese/tools/tool_notes_notepad.md'
+  return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/english/tools/tool_notes_notepad.md'
 })
 const ollamaDocsURL = computed(() => {
-  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/traditional_chinese/basics/getting_started.md#3-選用啟用語義搜索ollama'
-  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/simplified_chinese/basics/getting_started.md#3-可选启用语义搜索ollama'
-  return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/english/basics/getting_started.md#3-optional-enable-semantic-search-ollama'
+  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/traditional_chinese/basics/getting_started.md#選用啟用語義搜索'
+  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/simplified_chinese/basics/getting_started.md#可选启用语义搜索'
+  return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/english/basics/getting_started.md#optional-enable-semantic-search'
 })
 const keptOnReset = ['bookmarks', 'reading_history', 'verse_highlights', 'reading_plan_completed', 'google_client_id', 'google_client_secret', 'google_redirect_uri', 'multitool_custom_presets']
 
@@ -591,7 +605,7 @@ async function openAudio() {
 function downloadAudio() {
   const label = audioLabel.value
   audioOpen.value = false
-  if (label) store.askAudio(label)
+  if (label) void promptAudioDownload(label, false)
 }
 let snapshot: Record<string, any> | null = null
 let saving = false
@@ -690,6 +704,8 @@ async function saveAndClose() {
     store.settings.verses_limit = clampVerseLimit(store.settings.verses_limit)
     store.settings.http_port = clampPort(store.settings.http_port)
     store.settings.ollama_server = String(store.settings.ollama_server || '').trim()
+    store.settings.remote_agent_url = String(store.settings.remote_agent_url || '').trim()
+    store.settings.remote_agent_token = String(store.settings.remote_agent_token || '').trim()
     store.settings.google_client_id = String(store.settings.google_client_id || '').trim()
     store.settings.google_client_secret = String(store.settings.google_client_secret || '').trim()
     store.settings.default_number_of_tabs1 = clampTabCount(store.settings.default_number_of_tabs1)

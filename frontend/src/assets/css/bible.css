@@ -401,12 +401,19 @@ sup {
   line-height: 0;
 }
 
-ref {
+ref,
+.tooltip-content a,
+.bm-chapter a,
+.bm-study-html a {
   color: var(--bm-ref-color);
   font-weight: 600;
   cursor: pointer;
+  text-decoration: none;
 }
-ref:hover {
+ref:hover,
+.tooltip-content a:hover,
+.bm-chapter a:hover,
+.bm-study-html a:hover {
   text-decoration: underline;
 }
 
@@ -640,6 +647,21 @@ body.body--dark font[color="5"] { color: #9ca3af; }
 .tooltip-word {
   cursor: help;
   display: inline-block;
+}
+.bm-tip-download-btn {
+  display: inline-block;
+  margin-top: 6px;
+  margin-bottom: 4px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--q-primary, #827e67);
+  background: transparent;
+  color: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.bm-tip-download-btn:hover {
+  background: rgba(130, 126, 103, 0.18);
 }
 
 .tooltip-content {
@@ -967,25 +989,6 @@ body.body--dark .bm-person.is-f {
 }
 .bm-one-line.q-select .q-chip {
   flex: 0 0 auto;
-}
-
-/* Mobile bottom-sheet tooltip */
-.bm-tooltip-sheet {
-  position: fixed !important;
-  left: 12px !important;
-  right: 12px !important;
-  top: auto !important;
-  bottom: 56px !important;
-  width: auto !important;
-  max-width: none !important;
-  max-height: 46vh !important;
-  overflow-y: auto !important;
-  border-radius: 14px !important;
-  box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.28) !important;
-  z-index: 6000 !important;
-}
-:root.bm-ios .bm-tooltip-sheet {
-  bottom: calc(56px + env(safe-area-inset-bottom)) !important;
 }
 
 /* Minimal distraction-free reading mode */

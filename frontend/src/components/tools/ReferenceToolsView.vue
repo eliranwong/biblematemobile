@@ -235,7 +235,7 @@
     <!-- Audio / Podcast Player Bar -->
     <div v-if="tab.title === 'Audio' || tab.title === 'Podcast'" class="column q-px-md q-pt-sm q-pb-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
       <div class="row items-center q-gutter-sm">
-        <audio ref="audioPlayerEl" controls class="col" :src="resolvedTrackURL" @loadedmetadata="applyRate()" @ended="onTrackEnded" @play="isPlaying = true" @pause="isPlaying = false" @error="onAudioError" />
+        <audio ref="audioPlayerEl" controls class="col" :src="currentTrackURL" @loadedmetadata="applyRate()" @ended="onTrackEnded" @play="isPlaying = true" @pause="isPlaying = false" />
         <span v-if="clipLabel" class="text-caption text-secondary">{{ clipLabel }}</span>
         <q-select
           v-model="mediaRate"
@@ -435,10 +435,11 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { bindAudioPlayer, claimAudioPlayer, resolveAudioSrc, unbindAudioPlayer } from '../../composables/audioPlayback'
+import { bindAudioPlayer, claimAudioPlayer, unbindAudioPlayer } from '../../composables/audioPlayback'
 import { useQuasar } from 'quasar'
 import { marked } from 'marked'
 import { callGo } from '../../bridge/wails'
+import { useAudioDownload } from '../../composables/useAudioDownload'
 import { TabItem, useAppStore } from '../../stores/appStore'
 import { activeTranslation, bookListLabel, bookMatches, labeledBibleOptions, verseComparisonBibles } from '../../utils/bibleOptions'
 
@@ -452,6 +453,7 @@ interface AudioTrack {
 
 const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()
+const { promptAudioDownload } = useAudioDownload()
 const toolTitles: Record<string, string> = {
   Chronology: 'Bible Chronology',
   Timelines: 'Bible Timelines',
@@ -798,6 +800,14 @@ const selectedAudio = ref(defaultAudioVersion())
 watch(() => props.tab.bible, () => {
   if (props.tab.title === 'Audio') selectedAudio.value = defaultAudioVersion()
 })
+watch(() => [store.resources.audio, store.resources.podcasts], () => {
+  if (props.tab.title === 'Audio') {
+    selectedAudio.value = defaultAudioVersion()
+    void load()
+  } else if (props.tab.title === 'Podcast') {
+    void load()
+  }
+})
 const tracks = ref<AudioTrack[]>([])
 const currentTrackIndex = ref(-1)
 const clipIndex = ref(0)
@@ -845,21 +855,12 @@ const currentTrackURL = computed(() => {
   const clips = trk.clips?.length ? trk.clips : [trk.url]
   return clips[Math.min(clipIndex.value, clips.length - 1)] || ''
 })
-const resolvedTrackURL = ref('')
-watch(currentTrackURL, async (url) => {
-  resolvedTrackURL.value = url ? await resolveAudioSrc(url) : ''
-}, { immediate: true })
 const clipLabel = computed(() => {
   const trk = tracks.value[currentTrackIndex.value]
   const n = trk?.clips?.length || 0
   if (n <= 1) return ''
   return `${clipIndex.value + 1} / ${n}`
 })
-
-function onAudioError(e: Event) {
-  const el = e.target as HTMLAudioElement | null
-  console.error('Audio element error:', el?.error?.code, el?.error?.message, 'src=', el?.currentSrc || resolvedTrackURL.value)
-}
 
 async function playTrack(idx: number) {
   if (idx < 0 || idx >= tracks.value.length) return
@@ -877,10 +878,6 @@ async function playTrack(idx: number) {
     store.followFromTool(props.tab.b, trk.verse, 1)
   }
   await nextTick()
-  if (currentTrackURL.value) {
-    resolvedTrackURL.value = await resolveAudioSrc(currentTrackURL.value)
-    await nextTick()
-  }
   document.querySelector(`[data-track="${props.tab.id}-${idx}"]`)?.scrollIntoView({ block: 'nearest' })
   if (audioPlayerEl.value) {
     audioPlayerEl.value.load()
@@ -908,10 +905,6 @@ async function onTrackEnded() {
     clipIndex.value++
     isPlaying.value = true
     await nextTick()
-    if (currentTrackURL.value) {
-      resolvedTrackURL.value = await resolveAudioSrc(currentTrackURL.value)
-      await nextTick()
-    }
     if (audioPlayerEl.value) {
       audioPlayerEl.value.load()
       try {
@@ -1301,6 +1294,12 @@ async function load() {
         audioPlayerEl.value?.pause()
         currentTrackIndex.value = -1
         isPlaying.value = false
+        const target = props.tab.bible || store.currentBible
+        const installed = store.resources.audio || []
+        const mapped = target === 'LXX-int' ? 'LXX' : target === 'LXX-int-a' ? 'LXX-a' : ['ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(target) ? 'OHGB' : target
+        if (!installed.includes(mapped)) {
+          void promptAudioDownload(target, true)
+        }
       }
       break
     }
@@ -1316,6 +1315,9 @@ async function load() {
         audioPlayerEl.value?.pause()
         currentTrackIndex.value = -1
         isPlaying.value = false
+        if (!(store.resources.podcasts || []).length) {
+          void promptAudioDownload('Podcast', true)
+        }
       }
       break
     }

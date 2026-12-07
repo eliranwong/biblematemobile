@@ -54,6 +54,10 @@ function fitOpenTooltip() {
   tooltipState.value = { ...tooltipState.value, ...placed, placed: true }
 }
 
+export function clearTooltipCache() {
+  cache.clear()
+}
+
 export function tooltipBibleNow() {
   return tooltipBible
 }
