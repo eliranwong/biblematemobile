@@ -745,6 +745,10 @@ export const useAppStore = defineStore('app', {
     },
 
     openInNextArea2(title: string, opts: Partial<TabItem> = {}) {
+      if (title === 'CompareChapter' && this.settings.compare_chapter_in_bible_area) {
+        this.openInArea2(title, opts, true, false)
+        return
+      }
       if (this.area2Tabs.length <= 1) {
         const id = this.nextTabId(2)
         const here = this.currentBCV
@@ -770,6 +774,28 @@ export const useAppStore = defineStore('app', {
     },
 
     openInArea2(title: string, opts: Partial<TabItem> = {}, newTab = false, follow = true) {
+      if (title === 'CompareChapter' && this.settings.compare_chapter_in_bible_area) {
+        const bcv = this.currentBCV
+        const b = opts.b ?? bcv.b
+        const c = opts.c ?? bcv.c
+        const v = opts.v ?? bcv.v
+        const label = opts.label || this.t(title)
+        const bible = 'bible' in opts ? opts.bible : this.windowBible()
+        if (newTab || this.area1Tabs.length === 0) {
+          const id = this.nextTabId(1)
+          this.area1Tabs.push({ id, label, title, b, c, v, bible, query: opts.query })
+          this.activeArea1Tab = id
+        } else {
+          const idx = this.area1Tabs.findIndex((t) => t.id === this.activeArea1Tab)
+          if (idx >= 0) {
+            this.area1Tabs[idx] = { ...this.area1Tabs[idx], label, title, b, c, v, bible, query: opts.query }
+          }
+        }
+        if (this.settings.layout === 3) this.settings.layout = 2
+        this.updateTitle()
+        this.saveSettings()
+        return
+      }
       const bcv = this.currentBCV
       const b = opts.b ?? bcv.b
       const c = opts.c ?? bcv.c

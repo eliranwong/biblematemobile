@@ -6,6 +6,11 @@ function wordSelector(id: string) {
     const padded = id.padStart(6, '0')
     const unpadded = String(parseInt(id, 10))
     if (padded !== unpadded) selector = `[id="w${padded}"], [id="w${unpadded}"]`
+  } else if (/^l\d+$/.test(id)) {
+    const digits = id.slice(1)
+    const padded = digits.padStart(6, '0')
+    const unpadded = String(parseInt(digits, 10))
+    if (padded !== unpadded) selector = `[id="wl${padded}"], [id="wl${unpadded}"]`
   }
   return selector
 }
@@ -30,7 +35,7 @@ export function initOriginalHighlightListeners() {
     el.classList.forEach((c) => {
       if (!cl && /^ch?\d+$/.test(c)) cl = c.slice(1)
       else if (!sn && /^GE?\d+$/.test(c)) sn = c.slice(1)
-      else if (!heb && /^H\d+$/.test(c)) heb = c
+      else if (!heb && /^[HL]\d+$/.test(c)) heb = c
     })
     const strong = active ? (dark ? '#5d85fc' : '#E7EDFF') : ''
     paint(cl ? `.c${cl}` : '', active ? (dark ? '#d48f28' : 'PAPAYAWHIP') : '')
@@ -61,7 +66,7 @@ export function initOriginalHighlightListeners() {
     if (!sn) {
       const word = wlex.closest('.int')?.querySelector('heb[class], grk[class]')
       word?.classList.forEach((c) => {
-        if (!sn && /^[HG]\d+$/.test(c)) sn = c
+        if (!sn && /^[HGL]\d+$/.test(c)) sn = c
       })
     }
     if (sn && window.emitEvent) {

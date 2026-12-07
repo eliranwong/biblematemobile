@@ -31,6 +31,69 @@ var (
 func loadBooks() {
 	booksOnce.Do(func() {
 		_ = json.Unmarshal(bibleBooksJSON, &booksData)
+		lxxBooks := map[string]map[string][2]string{
+			"eng": {
+				"70": {"Bar", "Baruch"},
+				"73": {"Bel", "Bel and the Dragon"},
+				"75": {"Sus", "Susanna"},
+				"77": {"1Esdr", "1 Esdras"},
+				"79": {"EpJer", "Epistle of Jeremiah"},
+				"80": {"Jdt", "Judith"},
+				"81": {"1Mac", "1 Maccabees"},
+				"82": {"2Mac", "2 Maccabees"},
+				"83": {"3Mac", "3 Maccabees"},
+				"84": {"4Mac", "4 Maccabees"},
+				"87": {"Sir", "Wisdom of Sirach"},
+				"88": {"Tob", "Tobit"},
+				"89": {"Wis", "Wisdom of Solomon"},
+				"90": {"PsSol", "Psalms of Solomon"},
+				"91": {"Od", "Odes"},
+			},
+			"tc": {
+				"70": {"巴", "巴錄書"},
+				"73": {"彼勒", "彼勒與大龍"},
+				"75": {"蘇", "蘇撒拿"},
+				"77": {"以斯得拉一", "以斯得拉一書"},
+				"79": {"耶書", "耶利米書信"},
+				"80": {"猶滴", "猶滴傳"},
+				"81": {"馬加比一", "馬加比一書"},
+				"82": {"馬加比二", "馬加比二書"},
+				"83": {"馬加比三", "馬加比三書"},
+				"84": {"馬加比四", "馬加比四書"},
+				"87": {"便西拉", "便西拉智訓"},
+				"88": {"多比", "多比傳"},
+				"89": {"所羅門智訓", "所羅門智訓"},
+				"90": {"所羅門詩篇", "所羅門詩篇"},
+				"91": {"頌歌", "頌歌"},
+			},
+			"sc": {
+				"70": {"巴", "巴录书"},
+				"73": {"彼勒", "彼勒与大龙"},
+				"75": {"苏", "苏撒拿"},
+				"77": {"以斯得拉一", "以斯得拉一书"},
+				"79": {"耶书", "耶利米书信"},
+				"80": {"犹滴", "犹滴传"},
+				"81": {"马加比一", "马加比一书"},
+				"82": {"马加比二", "马加比二书"},
+				"83": {"马加比三", "马加比三书"},
+				"84": {"马加比四", "马加比四书"},
+				"87": {"便西拉", "便西拉智训"},
+				"88": {"多比", "多比传"},
+				"89": {"所罗门智训", "所罗门智训"},
+				"90": {"所罗门诗篇", "所罗门诗篇"},
+				"91": {"颂歌", "颂歌"},
+			},
+		}
+		for lang, entries := range lxxBooks {
+			if booksData.Abbrev[lang] == nil {
+				booksData.Abbrev[lang] = map[string][]string{}
+			}
+			for id, pair := range entries {
+				if _, exists := booksData.Abbrev[lang][id]; !exists {
+					booksData.Abbrev[lang][id] = []string{pair[0], pair[1]}
+				}
+			}
+		}
 		bookAlias = map[string]int{}
 		for _, langMap := range booksData.Abbrev {
 			for bStr, names := range langMap {

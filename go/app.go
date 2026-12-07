@@ -303,7 +303,7 @@ func (a *App) GetBibleChapterHTML(bible string, b, c int) string {
 	custom := a.cfg.IsCustomAuthorized()
 	var dbPath string
 	switch bible {
-	case "ORB", "OIB", "OPB", "ODB", "OLB":
+	case "ORB", "OIB", "OPB", "ODB", "OLB", "LXX", "LXX-a", "LXX-int", "LXX-int-a":
 		dbPath = a.cfg.GetOriginalDBPath(bible)
 	default:
 		dbPath = a.cfg.GetBiblePath(bible, custom)
@@ -317,7 +317,7 @@ func (a *App) GetBibleChapterHTML(bible string, b, c int) string {
 	}
 	content = parser.OpenBibleSchemeLinks(parser.RevealKetiv(parser.ShowHiddenMarks(parser.KeepWordSpaces(content))))
 	switch bible {
-	case "ORB", "OIB", "OPB", "ODB", "OLB":
+	case "ORB", "OIB", "OPB", "ODB", "OLB", "LXX", "LXX-a", "LXX-int", "LXX-int-a":
 	default:
 		content = parser.NormalizeChapterBreaks(content)
 	}
@@ -445,7 +445,11 @@ func (a *App) CompareVerse(bibles []string, b, c, v int) []VerseCompareRow {
 }
 
 func (a *App) GetMorphologyBreakdown(query string, books []int, chapter int) []db.MorphCount {
-	morphDB := a.cfg.ResolveDB("morphology.sqlite", a.cfg.IsCustomAuthorized())
+	morphFile := "morphology.sqlite"
+	if strings.HasPrefix(strings.TrimSpace(query), "L") {
+		morphFile = "morphologyLXX.sqlite"
+	}
+	morphDB := a.cfg.ResolveDB(morphFile, a.cfg.IsCustomAuthorized())
 	return db.MorphologyBreakdown(morphDB, query, books, chapter)
 }
 
@@ -473,7 +477,11 @@ func (a *App) searchBible(query string, bibles []string, bookFilter []int, mode 
 		}
 	}
 	if db.IsMorphologyQuery(query) {
-		morphDB := a.cfg.ResolveDB("morphology.sqlite", custom)
+		morphFile := "morphology.sqlite"
+		if strings.HasPrefix(strings.TrimSpace(query), "L") {
+			morphFile = "morphologyLXX.sqlite"
+		}
+		morphDB := a.cfg.ResolveDB(morphFile, custom)
 		refs, _ := db.MorphologyRefs(morphDB, query, bookFilter, 0, 0)
 		return db.LoadIndexedVerses(paths, refs, s.UiLanguage, limit)
 	}
@@ -495,6 +503,7 @@ func (a *App) GetTooltipData(word string) *db.TooltipData {
 	hebPath := a.cfg.GetLexiconPath(s.HebrewLexicon, custom)
 	grkPath := a.cfg.GetLexiconPath(s.GreekLexicon, custom)
 	morphDB := a.cfg.ResolveDB("morphology.sqlite", custom)
+	morphLXXDB := a.cfg.ResolveDB("morphologyLXX.sqlite", custom)
 
 	var bnPath string
 	if strings.HasPrefix(word, "bn,") {
@@ -507,7 +516,7 @@ func (a *App) GetTooltipData(word string) *db.TooltipData {
 	for _, l := range a.cfg.GetLexiconList(custom) {
 		avail[l] = true
 	}
-	td := db.GetTooltipData(word, hebPath, grkPath, s.HebrewLexicon, s.GreekLexicon, morphDB, bnPath, avail)
+	td := db.GetTooltipDataWithLXX(word, hebPath, grkPath, s.HebrewLexicon, s.GreekLexicon, morphDB, morphLXXDB, bnPath, avail)
 	if td != nil {
 		td.Description = a.rewriteMediaURLs(td.Description)
 	}
@@ -1359,6 +1368,10 @@ type AudioTrack struct {
 func (a *App) GetAudioFiles(version string, b, c int) []AudioTrack {
 	if version == "ORB" || version == "OIB" || version == "OPB" || version == "ODB" || version == "OLB" || version == "OHGB" || version == "OHGBi" {
 		version = "OHGB"
+	} else if version == "LXX-int" {
+		version = "LXX"
+	} else if version == "LXX-int-a" {
+		version = "LXX-a"
 	}
 	var dir string
 	if version == "BHS5" || version == "OGNT" {
@@ -1367,6 +1380,9 @@ func (a *App) GetAudioFiles(version string, b, c int) []AudioTrack {
 		dir = a.cfg.Audio[version]
 		if dir == "" {
 			dir = a.cfg.AudioCustom[version]
+		}
+		if dir == "" && (version == "LXX" || version == "LXX-a") {
+			dir = filepath.Join(a.cfg.DataDir, "audio", "bibles", version, "default")
 		}
 	}
 	if dir == "" {

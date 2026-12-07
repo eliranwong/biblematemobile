@@ -280,6 +280,20 @@ func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request, p string) bo
 			http.ServeFile(w, r, fp)
 			return true
 		}
+	case strings.HasPrefix(p, "/lxx_audio/"):
+		rel := strings.TrimPrefix(p, "/lxx_audio/")
+		fp := filepath.Join(app.cfg.DataDir, "audio", "bibles", "LXX", "default", filepath.FromSlash(rel))
+		if _, err := os.Stat(fp); err == nil {
+			http.ServeFile(w, r, fp)
+			return true
+		}
+	case strings.HasPrefix(p, "/lxx_a_audio/"):
+		rel := strings.TrimPrefix(p, "/lxx_a_audio/")
+		fp := filepath.Join(app.cfg.DataDir, "audio", "bibles", "LXX-a", "default", filepath.FromSlash(rel))
+		if _, err := os.Stat(fp); err == nil {
+			http.ServeFile(w, r, fp)
+			return true
+		}
 	case strings.HasPrefix(p, "/audio/"):
 		rel := strings.TrimPrefix(p, "/audio/")
 		parts := strings.SplitN(rel, "/", 2)

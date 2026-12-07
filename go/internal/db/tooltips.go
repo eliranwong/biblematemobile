@@ -21,7 +21,7 @@ type TooltipData struct {
 }
 
 var (
-	morphWordIDRe     = regexp.MustCompile(`^(wh|w)[0-9]+$`)
+	morphWordIDRe     = regexp.MustCompile(`^(wh|wl|w)[0-9]+$`)
 	strongWordRe      = regexp.MustCompile(`^(H|G)[0-9]`)
 	studyEventFns     = `bdbid|bdbeid|bdagid|halotid|chalotid|lsjid|lex|gk|cr|bcv|bn|note|luV1|luV2|luV|luW|bibleDict|encyclopedia|exlbl|exlbp|exlbt|website|searchLexicalEntry|searchWord|searchEntry|promise|harmony`
 	eventLink1Re      = regexp.MustCompile(`(onclick|ondblclick)="(` + studyEventFns + `)\((.*?)\)"`)
@@ -42,11 +42,29 @@ func GetTooltipData(
 	bibleNoteDBPath string,
 	availableLexicons map[string]bool,
 ) *TooltipData {
+	return GetTooltipDataWithLXX(word, hebrewLexPath, greekLexPath, hebrewLexName, greekLexName, morphDBPath, "", bibleNoteDBPath, availableLexicons)
+}
+
+func GetTooltipDataWithLXX(
+	word string,
+	hebrewLexPath string,
+	greekLexPath string,
+	hebrewLexName string,
+	greekLexName string,
+	morphDBPath string,
+	morphLXXDBPath string,
+	bibleNoteDBPath string,
+	availableLexicons map[string]bool,
+) *TooltipData {
 	if strings.HasPrefix(word, "bn,") {
 		return getBNData(word, bibleNoteDBPath)
 	}
 	if morphWordIDRe.MatchString(word) {
-		return getMorphologyTooltip(word, morphDBPath, availableLexicons)
+		dbPath := morphDBPath
+		if strings.HasPrefix(word, "wl") && morphLXXDBPath != "" {
+			dbPath = morphLXXDBPath
+		}
+		return getMorphologyTooltip(word, dbPath, availableLexicons)
 	}
 	if strongWordRe.MatchString(word) {
 		lexPath := greekLexPath
@@ -86,7 +104,7 @@ func getMorphologyTooltip(word, morphDBPath string, availableLexicons map[string
 		return nil
 	}
 
-	extraCols := []string{"eStrongContextSpecific", "BDAGContextSpecific", "LSJContextSpecific", "HALOTContextSpecific", "CHALOTContextSpecific", "BDBEContextSpecific"}
+	extraCols := []string{"ClauseID", "Gloss", "Source", "eStrongContextSpecific", "BDAGContextSpecific", "LSJContextSpecific", "HALOTContextSpecific", "CHALOTContextSpecific", "BDBEContextSpecific"}
 	present := map[string]bool{}
 	if rows, err := conn.Query("PRAGMA table_info(morphology)"); err == nil {
 		for rows.Next() {
@@ -109,31 +127,34 @@ func getMorphologyTooltip(word, morphDBPath string, availableLexicons map[string
 		}
 	}
 
-	baseCols := "WordID, ClauseID, Book, Chapter, Verse, Word, LexicalEntry, MorphologyCode, Morphology, Lexeme, Transliteration, Pronunciation, Interlinear, Translation, Gloss"
+	baseCols := "WordID, Book, Chapter, Verse, Word, LexicalEntry, MorphologyCode, Morphology, Lexeme, Transliteration, Pronunciation, Interlinear, Translation"
 	cols := baseCols
 	if len(presentExtras) > 0 {
 		cols += ", " + strings.Join(presentExtras, ", ")
 	}
 
+	isLXX := strings.HasPrefix(word, "wl")
 	isHeb := strings.HasPrefix(word, "wh")
-	idStr := strings.TrimPrefix(strings.TrimPrefix(word, "wh"), "w")
+	idStr := strings.TrimPrefix(strings.TrimPrefix(strings.TrimPrefix(word, "wl"), "wh"), "w")
 	wordID, err := strconv.Atoi(idStr)
 	if err != nil {
 		return nil
 	}
 
 	cond := "WordID=? AND Book > 39"
-	if isHeb {
+	if isLXX {
+		cond = "WordID=?"
+	} else if isHeb {
 		cond = "WordID=? AND Book < 40"
 	}
 	q := fmt.Sprintf("SELECT %s FROM morphology WHERE %s LIMIT 1", cols, cond)
 
 	var (
-		rWordID, clauseID, book, chapter, verse                                              int
-		wText, lexicalEntry, morphCode, morphology, lexeme, translit, pron, inter, tr, gloss string
+		rWordID, book, chapter, verse                                              int
+		wText, lexicalEntry, morphCode, morphology, lexeme, translit, pron, inter, tr string
 	)
 	extraVals := make([]string, len(presentExtras))
-	dest := []any{&rWordID, &clauseID, &book, &chapter, &verse, &wText, &lexicalEntry, &morphCode, &morphology, &lexeme, &translit, &pron, &inter, &tr, &gloss}
+	dest := []any{&rWordID, &book, &chapter, &verse, &wText, &lexicalEntry, &morphCode, &morphology, &lexeme, &translit, &pron, &inter, &tr}
 	for i := range extraVals {
 		dest = append(dest, &extraVals[i])
 	}
@@ -149,7 +170,16 @@ func getMorphologyTooltip(word, morphDBPath string, availableLexicons map[string
 	audioPath := "/ognt_audio"
 	audioMod := "OGNT"
 	tag := "grk"
-	if book < 40 {
+	if isLXX {
+		if extraMap["Source"] == "alternate" {
+			audioPath = "/lxx_a_audio"
+			audioMod = "LXX-a"
+		} else {
+			audioPath = "/lxx_audio"
+			audioMod = "LXX"
+		}
+		tag = "grk"
+	} else if book < 40 {
 		audioPath = "/bhs5_audio"
 		audioMod = "BHS5"
 		tag = "heb"
@@ -179,11 +209,11 @@ func getMorphologyTooltip(word, morphDBPath string, availableLexicons map[string
 	desc := fmt.Sprintf(`<%s onclick="emitEvent('morph', ['%s']); return false;">%s</%s> | <wphono>%s</wphono> | <wphono>%s</wphono><br>
 <audio controls style="margin-top: 4px;">
   <source src="%s" type="audio/mpeg">
-</audio>
+</audio><br>
 <%s onclick="emitEvent('morph', ['%s']); return false;">%s</%s><br>
 <audio controls style="margin-top: 4px;">
   <source src="%s" type="audio/mpeg">
-</audio>
+</audio><br>
 <clid>%s</clid><br>
 <wgloss>%s</wgloss><br>
 <wtrans>%s</wtrans>`,

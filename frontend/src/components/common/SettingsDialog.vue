@@ -117,6 +117,10 @@
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Use a three-step Book → Chapter → Verse grid menu, ideal for mobile screens.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
+            <q-toggle v-model="store.settings.compare_chapter_in_bible_area" :label="store.t('Bible Compare')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Open Chapter Comparison in the Bible Area instead of the Tool Area.') }}</q-tooltip>
+          </div>
+          <div class="bm-span-4">
             <q-toggle v-model="store.settings.hover_tooltip" :label="store.t('Hover Tooltip')" />
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show a short note when the pointer rests on a word.') }}</q-tooltip>
           </div>

@@ -139,6 +139,7 @@
                   </div>
                 </template>
                 <template v-if="otherBooks.length">
+                  <div class="text-caption text-secondary q-mb-xs">{{ store.t('Apocrypha') }}</div>
                   <div class="bm-step-grid bm-book-grid">
                     <q-btn
                       v-for="b in otherBooks"
@@ -200,39 +201,17 @@
           <div class="col-12 col-sm-6 column no-wrap" style="min-height: 0">
             <q-input v-model="bookQuery" dense outlined clearable class="q-mb-xs" :placeholder="store.t('Book')" />
             <div class="col row q-col-gutter-xs" style="min-height: 0">
-              <div class="col-6 column no-wrap" style="min-height: 0">
-                <div class="text-caption q-mb-xs">{{ store.t('Old Testament') }}</div>
+              <div
+                v-for="section in bookSections"
+                :key="section.label"
+                class="col column no-wrap"
+                style="min-height: 0"
+              >
+                <div class="text-caption q-mb-xs">{{ store.t(section.label) }}</div>
                 <q-scroll-area class="col bordered rounded-borders" style="min-height: 0">
                   <q-list dense>
                     <q-item
-                      v-for="i in otBooks"
-                      :key="i"
-                      clickable
-                      :active="selectedBook === i"
-                      active-class="bg-primary text-white"
-                      @click="selectBook(i)"
-                    >
-                      <q-item-section>{{ i }}. {{ store.bookName(i, true) }}</q-item-section>
-                    </q-item>
-                  </q-list>
-                </q-scroll-area>
-              </div>
-              <div class="col-6 column no-wrap" style="min-height: 0">
-                <div class="text-caption q-mb-xs">{{ store.t('New Testament') }}</div>
-                <q-scroll-area class="col bordered rounded-borders" style="min-height: 0">
-                  <q-list dense>
-                    <q-item
-                      v-for="i in ntBooks"
-                      :key="i"
-                      clickable
-                      :active="selectedBook === i"
-                      active-class="bg-primary text-white"
-                      @click="selectBook(i)"
-                    >
-                      <q-item-section>{{ i }}. {{ store.bookName(i, true) }}</q-item-section>
-                    </q-item>
-                    <q-item
-                      v-for="i in otherBooks"
+                      v-for="i in section.books"
                       :key="i"
                       clickable
                       :active="selectedBook === i"
@@ -321,6 +300,13 @@ const shownBooks = computed(() => bookIds.value.filter((id) => bookMatches(store
 const otBooks = computed(() => shownBooks.value.filter((b) => b >= 1 && b <= 39))
 const ntBooks = computed(() => shownBooks.value.filter((b) => b >= 40 && b <= 66))
 const otherBooks = computed(() => shownBooks.value.filter((b) => b < 1 || b > 66))
+const bookSections = computed(() =>
+  [
+    { label: 'Old Testament', books: otBooks.value },
+    { label: 'New Testament', books: ntBooks.value },
+    { label: 'Apocrypha', books: otherBooks.value },
+  ].filter((s) => s.books.length > 0)
+)
 
 const chapterIds = ref<number[]>([1])
 const verseIds = ref<number[]>([1])
@@ -373,10 +359,12 @@ watch(
     if (!open) return
     step.value = 'book'
     bookQuery.value = ''
-    selectedBible.value = store.currentBible
-    selectedBook.value = store.currentBCV.b
-    selectedChapter.value = store.currentBCV.c
-    selectedVerse.value = store.currentBCV.v
+    const area2Tab = store.bibleSelectTargetArea === 2 ? store.activeTab2 : undefined
+    const useArea2 = area2Tab && ['Bible', 'ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(area2Tab.title)
+    selectedBible.value = (useArea2 ? area2Tab.bible : undefined) || store.currentBible
+    selectedBook.value = (useArea2 ? area2Tab.b : undefined) || store.currentBCV.b
+    selectedChapter.value = (useArea2 ? area2Tab.c : undefined) || store.currentBCV.c
+    selectedVerse.value = (useArea2 ? area2Tab.v : undefined) || store.currentBCV.v
     void refreshOutline()
   }
 )

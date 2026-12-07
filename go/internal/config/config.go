@@ -197,6 +197,7 @@ type UserSettings struct {
 	VersesLimit                int               `json:"verses_limit"`
 	CacheBibleSearch           bool              `json:"cache_bible_search"`
 	SimpleBibleMenu            bool              `json:"simple_bible_menu"`
+	CompareChapterInBibleArea  bool              `json:"compare_chapter_in_bible_area"`
 	DefaultTool                string            `json:"default_tool"`
 	GoogleClientID             string            `json:"google_client_id"`
 	GoogleClientSecret         string            `json:"google_client_secret"`
@@ -620,6 +621,11 @@ func (m *Manager) GetBibleVersionList(custom bool) []string {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	set := map[string]bool{"ORB": true, "OIB": true, "OPB": true, "ODB": true, "OLB": true}
+	for _, orig := range []string{"LXX", "LXX-a", "LXX-int", "LXX-int-a"} {
+		if _, err := os.Stat(m.GetOriginalDBPath(orig)); err == nil {
+			set[orig] = true
+		}
+	}
 	for k := range m.Bibles {
 		set[k] = true
 	}
@@ -642,6 +648,11 @@ func (m *Manager) GetBiblePath(abb string, custom bool) string {
 		abb = "OHGB"
 	case "OIB":
 		abb = "OHGBi"
+	case "LXX", "LXX-a", "LXX-int", "LXX-int-a":
+		p := m.GetOriginalDBPath(abb)
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
 	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -670,6 +681,16 @@ func (m *Manager) GetBibleVersionName(abb string, custom bool) string {
 	}
 	if e, ok := m.Bibles[abb]; ok {
 		return e.Title
+	}
+	switch abb {
+	case "LXX":
+		return "Septuagint (LXX)"
+	case "LXX-a":
+		return "Septuagint Alternate (LXX-a)"
+	case "LXX-int":
+		return "Septuagint Interlinear (LXX-int)"
+	case "LXX-int-a":
+		return "Septuagint Interlinear Alternate (LXX-int-a)"
 	}
 	return abb
 }

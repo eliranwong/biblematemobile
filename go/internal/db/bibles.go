@@ -306,7 +306,7 @@ func InjectOriginalParallelClauses(content, clauseDB1, clauseDB2 string, b, c in
 }
 
 var (
-	morphQueryRe = regexp.MustCompile(`^([EGH][0-9]+)\|(.*)$`)
+	morphQueryRe = regexp.MustCompile(`^([EGHL][0-9]+)\|(.*)$`)
 	// Hebrew stem names use a curly quote (hif‘il, pi“el) and an infinitive
 	// construct uses parentheses. Those characters are data, not SQL.
 	morphLikeRe = regexp.MustCompile(`^[%_,a-zA-Z0-9 \-()‘’“”]+$`)

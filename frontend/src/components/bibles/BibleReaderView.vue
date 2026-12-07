@@ -3,6 +3,7 @@
     <BibleSelector
       ref="selector"
       class="bm-minimal-hide"
+      :area="area"
       :bible="tab.bible || 'NET'"
       :b="tab.b"
       :c="tab.c"
@@ -89,20 +90,6 @@
               <q-item clickable v-close-popup @click="addChapterToNotepad">
                 <q-item-section>{{ store.t('Add to Notepad') }}</q-item-section>
               </q-item>
-              <q-separator />
-              <q-item-label header>{{ store.t('Search selection') }}</q-item-label>
-              <q-item clickable v-close-popup @click="searchSelection('bible')">
-                <q-item-section>{{ store.t('This Bible') }}</q-item-section>
-              </q-item>
-              <q-item clickable v-close-popup @click="searchSelection('ot')">
-                <q-item-section>{{ store.t('Old Testament') }}</q-item-section>
-              </q-item>
-              <q-item clickable v-close-popup @click="searchSelection('nt')">
-                <q-item-section>{{ store.t('New Testament') }}</q-item-section>
-              </q-item>
-              <q-item clickable v-close-popup @click="searchSelection('book')">
-                <q-item-section>{{ store.t('This book') }}</q-item-section>
-              </q-item>
             </q-list>
           </q-menu>
         </q-btn>
@@ -132,8 +119,8 @@
       <div
         v-if="htmlContent"
         :class="[tab.id + '_chapter', 'bm-chapter']"
-        :data-bm-original="['ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(tab.bible || '') ? '1' : '0'"
-        :data-bm-heb="tab.b < 40 ? '1' : '0'"
+        :data-bm-original="['ORB', 'OIB', 'OPB', 'ODB', 'OLB', 'LXX', 'LXX-a', 'LXX-int', 'LXX-int-a'].includes(tab.bible || '') ? '1' : '0'"
+        :data-bm-heb="tab.b < 40 && !(tab.bible || '').startsWith('LXX') ? '1' : '0'"
         :data-bm-bible="tab.bible || store.settings.primary_bible || 'NET'"
         :data-bm-book="tab.b"
         :data-bm-chapter="tab.c"
@@ -156,7 +143,6 @@ import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
 import { requestVerseMenu, scrollToVerse, selectedText } from '../../composables/useBibleEvents'
-import { searchableBible } from '../../utils/bibleOptions'
 import { setupSyncScrollForActiveTabs } from '../../composables/useSyncScroll'
 import BibleSelector from '../common/BibleSelector.vue'
 import { readerTitle } from '../../utils/bibleOptions'
@@ -288,13 +274,16 @@ function openVerseTools() {
 }
 
 function openParallelInArea2() {
+  const pri = store.settings.primary_bible || 'NET'
   const sec = store.settings.secondary_bible || 'KJV'
-  store.openInArea2('Bible', {
-    bible: sec,
+  const active = props.tab.bible || store.currentBible
+  const target = active === pri ? sec : pri
+  store.openInArea2(readerTitle(target), {
+    bible: target,
     b: props.tab.b,
     c: props.tab.c,
     v: props.tab.v,
-    label: `${sec} ${store.bookName(props.tab.b)} ${props.tab.c}`,
+    label: `${target} ${store.bookName(props.tab.b)} ${props.tab.c}`,
   }, true)
 }
 
@@ -424,28 +413,6 @@ function openAnalysis(section: string) {
     v: props.tab.v,
     query: section,
     label: `${store.bookName(props.tab.b)} · ${store.t(section)}`,
-  }, true)
-}
-
-function searchSelection(scope: 'bible' | 'ot' | 'nt' | 'book') {
-  const text = selectedText()
-  if (!text) {
-    $q.notify({ message: store.t('Select words in the chapter first'), type: 'warning' })
-    return
-  }
-  const installed = (store.resources.bibles || []).filter((name) => !['ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(name))
-  const bible = searchableBible(props.tab.bible || store.currentBible, installed, store.settings.primary_bible || 'NET')
-  let query = `${bible}:::${text}`
-  if (scope === 'ot') query = `${bible},OT:::${text}`
-  else if (scope === 'nt') query = `${bible},NT:::${text}`
-  else if (scope === 'book') query = `${bible},${store.bookName(props.tab.b)}:::${text}`
-  store.openInArea2('Verses', {
-    bible,
-    b: props.tab.b,
-    c: props.tab.c,
-    v: props.tab.v,
-    query,
-    label: `${store.t('Search')}: ${text.slice(0, 32)}`,
   }, true)
 }
 

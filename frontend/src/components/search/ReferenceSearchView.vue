@@ -275,6 +275,7 @@ function strongLexicon(q: string) {
   const id = q.trim()
   const upper = id.toUpperCase()
   if (/^E\d/.test(upper)) return installedLexicon('Morphology')
+  if (/^L\d/.test(upper)) return installedLexicon('MorphologyLXX')
   if (upper.startsWith('BDBE')) return installedLexicon('BDBE')
   if (upper.startsWith('BDB')) return installedLexicon('BDB')
   for (const prefix of ['BDAG', 'HALOT', 'CHALOT', 'LSJ']) {
@@ -305,10 +306,10 @@ function openingLexicon(q: string) {
 
 // Pressing Enter follows the same id rules, including a lower-case number.
 function enterLexicon(q: string, current: string) {
-  const morph = new Set(['Morphology', 'ConcordanceMorphology', 'ConcordanceBook'])
+  const morph = new Set(['Morphology', 'MorphologyLXX', 'ConcordanceMorphology', 'ConcordanceBook'])
   const next = strongLexicon(q)
   if (!next || next === current) return ''
-  if (next === 'Morphology' && morph.has(current)) return ''
+  if ((next === 'Morphology' || next === 'MorphologyLXX') && morph.has(current)) return ''
   return next
 }
 

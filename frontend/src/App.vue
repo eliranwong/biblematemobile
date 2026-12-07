@@ -148,6 +148,7 @@
                       </template>
                     </q-list>
                   </div>
+                  <CompareChapterTool v-else-if="t.title === 'CompareChapter'" :tab="t" />
                   <BibleReaderView v-else :tab="t" :area="1" />
                 </q-tab-panel>
               </q-tab-panels>

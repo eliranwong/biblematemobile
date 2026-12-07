@@ -106,7 +106,7 @@ func PresentVerseHTML(content, bible string) string {
 	}
 	content = OpenBibleSchemeLinks(RevealKetiv(ShowHiddenMarks(KeepWordSpaces(content))))
 	switch bible {
-	case "ORB", "OIB", "OPB", "ODB", "OLB":
+	case "ORB", "OIB", "OPB", "ODB", "OLB", "LXX", "LXX-a", "LXX-int", "LXX-int-a":
 	default:
 		content = NormalizeChapterBreaks(content)
 	}

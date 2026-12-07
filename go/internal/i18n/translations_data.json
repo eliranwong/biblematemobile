@@ -1,7 +1,12 @@
 {
   "eng": {
     "Search for words or refs": "Search for words or refs (e.g., Deut 6:4; John 3:16-18)",
-    "We couldn't find an exact match. Please select one of these topics:": "We couldn't find an exact match. Please select one of these topics:"
+    "We couldn't find an exact match. Please select one of these topics:": "We couldn't find an exact match. Please select one of these topics:",
+    "Apocrypha": "Apocrypha",
+    "Book Tools (note saved)": "Book Tools (note saved)",
+    "Chapter Tools (note saved)": "Chapter Tools (note saved)",
+    "Bible Compare": "Bible Compare",
+    "Open Chapter Comparison in the Bible Area instead of the Tool Area.": "Open Chapter Comparison in the Bible Area instead of the Tool Area."
   },
   "tc": {
     "Add Bible Tab": "新聖經標籤頁",
@@ -756,7 +761,12 @@
     "Full View": "完整檢視",
     "Minimal View": "專注檢視",
     "Show the floating Focus Mode button.": "顯示浮動的專注模式按鈕。",
-    "Enter or exit fullscreen mode.": "進入或退出全螢幕模式。"
+    "Enter or exit fullscreen mode.": "進入或退出全螢幕模式。",
+    "Apocrypha": "次經",
+    "Book Tools (note saved)": "書卷工具（已有筆記）",
+    "Chapter Tools (note saved)": "整章工具（已有筆記）",
+    "Bible Compare": "主區對比",
+    "Open Chapter Comparison in the Bible Area instead of the Tool Area.": "在聖經區域而非工具區域開啟篇章對比。"
   },
   "sc": {
     "Add Bible Tab": "新圣经标签页",
@@ -1511,6 +1521,11 @@
     "Full View": "完整视图",
     "Minimal View": "专注视图",
     "Show the floating Focus Mode button.": "显示浮动的专注模式按钮。",
-    "Enter or exit fullscreen mode.": "进入或退出全屏模式。"
+    "Enter or exit fullscreen mode.": "进入或退出全屏模式。",
+    "Apocrypha": "次经",
+    "Book Tools (note saved)": "书卷工具（已有笔记）",
+    "Chapter Tools (note saved)": "整章工具（已有笔记）",
+    "Bible Compare": "主区对比",
+    "Open Chapter Comparison in the Bible Area instead of the Tool Area.": "在圣经区域而非工具区域开启篇章对比。"
   }
 }

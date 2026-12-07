@@ -1,4 +1,6 @@
 export const originalBibleOrder = ['ORB', 'OIB', 'OPB', 'ODB', 'OLB']
+export const lxxBibleOrder = ['LXX', 'LXX-a', 'LXX-int', 'LXX-int-a']
+const originalGroupOrder = [...originalBibleOrder, ...lxxBibleOrder]
 
 const originalBibleLabels: Record<string, string> = {
   ORB: 'Original Reader Bible',
@@ -6,6 +8,10 @@ const originalBibleLabels: Record<string, string> = {
   OPB: 'Original Parallel Bible',
   ODB: 'Original Discourse Bible',
   OLB: 'Original Linguistic Bible',
+  LXX: 'Septuagint (LXX)',
+  'LXX-a': 'Septuagint Alternate (LXX-a)',
+  'LXX-int': 'Septuagint Interlinear (LXX-int)',
+  'LXX-int-a': 'Septuagint Interlinear Alternate (LXX-int-a)',
 }
 
 export function chapterComparisonBibles(opts: {
@@ -80,7 +86,7 @@ export function readerTitle(bible: string) {
   return originalBibleOrder.includes(bible) ? bible : 'Bible'
 }
 
-const readerCodes = new Set([...originalBibleOrder, 'BHS5', 'OGNT'])
+const readerCodes = new Set([...originalBibleOrder, ...lxxBibleOrder, 'BHS5', 'OGNT'])
 
 // activeTranslation is the Bible a study link should open. An original-language
 // reader is not a searchable translation, so those links use the primary Bible.
@@ -147,8 +153,8 @@ export function groupedBibleOptions(bibles: string[], names: Record<string, stri
     if (!n) return true
     return code.toLowerCase().includes(n) || bibleOptionLabel(code, names).toLowerCase().includes(n)
   }
-  const originals = originalBibleOrder.filter((c) => bibles.includes(c) && match(c))
-  const translations = bibles.filter((c) => !originalBibleOrder.includes(c) && match(c)).sort()
+  const originals = originalGroupOrder.filter((c) => bibles.includes(c) && match(c))
+  const translations = bibles.filter((c) => !originalGroupOrder.includes(c) && match(c)).sort()
   const out: BibleSelectOption[] = []
   if (originals.length) {
     out.push({ label: 'Original languages', header: true, disable: true })

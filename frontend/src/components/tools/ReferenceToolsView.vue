@@ -91,7 +91,7 @@
         options-dense
         :display-value="selectedAudio"
         class="bm-tight-field"
-        style="width: 76px; min-width: 68px"
+        style="width: auto; min-width: 72px"
         @filter="filterAudio"
       />
       <template v-if="tab.title === 'Audio' || tab.title === 'Podcast'">
@@ -108,8 +108,9 @@
           dense
           outlined
           options-dense
+          :display-value="store.bookName(tab.b) || store.bookName(tab.b, true)"
           class="bm-tight-field"
-          style="width: 82px; min-width: 72px"
+          style="width: auto; min-width: 78px"
           @filter="filterMediaBooks"
           @update:model-value="goMediaBook"
         >
@@ -130,8 +131,9 @@
           dense
           outlined
           options-dense
+          :display-value="String(podcastChapter)"
           class="bm-tight-field"
-          style="width: 68px; min-width: 60px"
+          style="width: auto; min-width: 60px"
           @filter="filterPodcastChapters"
           @update:model-value="goPodcastChapter"
         />
@@ -148,8 +150,9 @@
           dense
           outlined
           options-dense
+          :display-value="String(tab.c)"
           class="bm-tight-field"
-          style="width: 58px; min-width: 52px"
+          style="width: auto; min-width: 54px"
           @filter="filterAudioChapters"
           @update:model-value="goAudioChapter"
         />
@@ -166,8 +169,9 @@
           dense
           outlined
           options-dense
+          :display-value="String(tab.v)"
           class="bm-tight-field"
-          style="width: 58px; min-width: 52px"
+          style="width: auto; min-width: 54px"
           @filter="filterAudioVerses"
           @update:model-value="goAudioVerse"
         />
@@ -230,7 +234,6 @@
 
     <!-- Audio / Podcast Player Bar -->
     <div v-if="tab.title === 'Audio' || tab.title === 'Podcast'" class="column q-px-md q-pt-sm q-pb-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
-      <div class="text-h6 text-center q-mb-xs">{{ nowPlayingTitle }}</div>
       <div class="row items-center q-gutter-sm">
         <audio ref="audioPlayerEl" controls class="col" :src="resolvedTrackURL" @loadedmetadata="applyRate()" @ended="onTrackEnded" @play="isPlaying = true" @pause="isPlaying = false" @error="onAudioError" />
         <span v-if="clipLabel" class="text-caption text-secondary">{{ clipLabel }}</span>
@@ -1591,7 +1594,7 @@ onUnmounted(() => {
 .bm-tight-field :deep(.q-field__input) {
   min-width: 1px !important;
   width: 1px !important;
-  flex: 1 1 1px;
+  flex: 0 1 1px;
   align-self: center;
 }
 .bm-tight-field :deep(.q-select__selected-value) {

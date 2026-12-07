@@ -127,6 +127,8 @@ func (a *App) rewriteMediaURLs(html string) string {
 		"/bookmedia/",
 		"/bhs5_audio/",
 		"/ognt_audio/",
+		"/lxx_audio/",
+		"/lxx_a_audio/",
 		"/timelines/",
 		"/audio/",
 		"/podcast/",
