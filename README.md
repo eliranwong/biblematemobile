@@ -37,7 +37,13 @@ BibleMate AI Mobile brings the complete **BibleMate AI Desktop** study engine to
 
 ## Get Started on Your Device
 
-Install and set up BibleMate AI Mobile using our step-by-step sideloading and troubleshooting guides:
+Download pre-built binaries from [**GitHub Releases (v1.0.0)**](https://github.com/eliranwong/biblematemobile/releases/latest):
+
+- **Android (`BibleMateAI-Android-debug.apk.zip`)**: Extract `app-debug.apk` and sideload it directly onto your Android device (allow **Install unknown apps** when prompted), or install from a computer with `adb install -r app-debug.apk`.
+- **iOS / iPadOS (`BibleMateAI-iOS.ipa.zip`)**: Extract the unsigned `BibleMateAI.ipa` and sideload it onto your iPhone or iPad using **Sideloadly** (Mac/Windows), **AltStore**, or **SideStore** with your own Apple ID—or build directly from source with Xcode.
+  - *Note*: On iOS/iPadOS, trust your certificate in **Settings → General → VPN & Device Management → Developer App** after first install. Apps signed with a free Apple ID expire after **7 days** and must be re-signed/refreshed.
+
+Step-by-step sideloading and troubleshooting guides:
 
 - **Android Sideloading & Troubleshooting**: [English](docs/english/SIDELOAD_ANDROID.md) | [繁體中文](docs/traditional_chinese/SIDELOAD_ANDROID.md) | [简体中文](docs/simplified_chinese/SIDELOAD_ANDROID.md)
 - **iOS / iPadOS Sideloading & Troubleshooting**: [English](docs/english/SIDELOAD_IOS.md) | [繁體中文](docs/traditional_chinese/SIDELOAD_IOS.md) | [简体中文](docs/simplified_chinese/SIDELOAD_IOS.md)

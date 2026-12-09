@@ -211,7 +211,7 @@ func DefaultUserSettings() UserSettings {
 	return UserSettings{
 		FontSize:                100,
 		PrimaryColor:            "#827e67",
-		SecondaryColor:          "#c7c279",
+		SecondaryColor:          "#b8b158",
 		NegativeColor:           "#ff384f",
 		PrimaryBible:            "NET",
 		SecondaryBible:          "KJV",

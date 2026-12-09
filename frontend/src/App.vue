@@ -6,7 +6,7 @@
           <q-tooltip>{{ shortcutHint('Left Menu Drawer', 'drawer') }}</q-tooltip>
         </q-btn>
         <q-toolbar-title v-if="!isPhone" class="bm-brand text-subtitle1 text-weight-bold cursor-pointer" :title="store.t('Share')" @click="openShare">
-          BibleMate AI
+          BibleMate
         </q-toolbar-title>
         <q-btn flat dense round icon="arrow_back" :disable="!store.navBack.length" @click="store.goBack()">
           <q-tooltip>{{ `${store.t('Back')} (Alt+Left)` }}</q-tooltip>
@@ -282,8 +282,8 @@
     <q-footer v-if="isPhone && !store.minimalMode" elevated class="bg-primary text-white bm-mobile-footer">
       <q-tabs dense no-caps align="justify" active-color="secondary" indicator-color="secondary" :model-value="mobileNavTab">
         <q-tab name="bible" icon="menu_book" :label="store.t('Bible')" @click="store.setLayout(1)" />
-        <q-tab name="tools" icon="handyman" :label="store.t('Tools')" @click="store.setLayout(3)" />
         <q-tab name="split" icon="vertical_split" :label="store.t('Split')" @click="store.setLayout(2)" />
+        <q-tab name="tools" icon="handyman" :label="store.t('Tools')" @click="store.setLayout(3)" />
         <q-tab name="ai" icon="smart_toy" label="AI" @click="openMobileAI" />
         <q-tab name="more" icon="apps" :label="store.t('More')" @click="store.leftDrawerOpen = !store.leftDrawerOpen" />
       </q-tabs>

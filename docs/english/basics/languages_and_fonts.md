@@ -34,5 +34,5 @@ In **Settings → Appearance**:
 - **Dark Mode**: Toggle between Dark Mode (default, optimized for low-eye-strain study) and Light Mode in **Settings → Appearance → Dark Mode**. Legacy commentary HTML colors (brown, navy, maroon, green ink, and pastel table cells) are automatically adapted for legibility in Dark Mode.
 - **Custom Theme Colors**: Customize:
   - **Primary Color** (default `#827e67`)
-  - **Secondary Color** (default `#c7c279`)
+  - **Secondary Color** (default `#b8b158`)
   - **Negative / Accent Color** (default `#ff384f`)

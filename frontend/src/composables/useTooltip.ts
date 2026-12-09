@@ -2,13 +2,22 @@ import { nextTick, ref } from 'vue'
 import { callGo } from '../bridge/wails'
 import { useAppStore } from '../stores/appStore'
 
+export type TooltipKind = 'note' | 'morph' | 'lex'
+
 export const tooltipState = ref({
   visible: false,
   html: '',
+  kind: 'lex' as TooltipKind,
   top: 0,
   left: 0,
   placed: false,
 })
+
+function tooltipKindFor(word: string): TooltipKind {
+  if (word.startsWith('bn,')) return 'note'
+  if (/^(wh|wl|w)\d+$/.test(word)) return 'morph'
+  return 'lex'
+}
 
 type TooltipBox = { left: number; top: number; right: number; bottom: number; width: number; height: number }
 
@@ -43,14 +52,19 @@ let pinned = false
 let tooltipBible = ''
 let anchorEl: HTMLElement | null = null
 
+function tooltipViewport() {
+  const isPhone = window.innerWidth < 768
+  return {
+    width: window.innerWidth,
+    height: isPhone ? window.innerHeight - 64 : window.innerHeight,
+  }
+}
+
 function fitOpenTooltip() {
   if (!tooltipState.value.visible || !anchorEl?.isConnected) return
   const card = document.querySelector('.bm-word-tooltip') as HTMLElement | null
   if (!card) return
-  const placed = placeTooltip(anchorEl.getBoundingClientRect(), card.getBoundingClientRect(), {
-    width: window.innerWidth,
-    height: window.innerHeight,
-  })
+  const placed = placeTooltip(anchorEl.getBoundingClientRect(), card.getBoundingClientRect(), tooltipViewport())
   tooltipState.value = { ...tooltipState.value, ...placed, placed: true }
 }
 
@@ -80,13 +94,11 @@ export function initTooltipListeners() {
     }
 
     anchorEl = el
-    const guess = placeTooltip(el.getBoundingClientRect(), { width: 340, height: 260 }, {
-      width: window.innerWidth,
-      height: window.innerHeight,
-    })
+    const guess = placeTooltip(el.getBoundingClientRect(), { width: 340, height: 260 }, tooltipViewport())
     tooltipState.value = {
       visible: true,
       html,
+      kind: tooltipKindFor(word),
       top: guess.top,
       left: guess.left,
       placed: false,

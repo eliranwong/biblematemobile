@@ -1,5 +1,5 @@
 ---
-description: Apply shared BibleMate fixes to both the mobile and desktop repos
+description: Apply shared BibleMate fixes to both the mobile and desktop repos without overwriting platform-specific code
 alwaysApply: true
 ---
 
@@ -7,8 +7,27 @@ alwaysApply: true
 
 BibleMate mobile is `/Users/admin/dev/biblematemobile`. BibleMate desktop is `/Users/admin/dev/biblematedesktop`. They share most of the code and the same databases under `~/biblemate`.
 
-When a fix or improvement applies to both (commentary HTML, lexicon links, parser, search, shared study data, or the same screen behavior), change both repositories.
+## Core workflow
 
-When a change belongs to only one app, change only that repository. Mobile-only examples: the iOS project, mobile navigation, and screens that exist only on mobile. Desktop-only examples: Wails bindings, `keepWailsMethods`, the Mac app bundle, Linux binaries, and window or tray behavior.
+1. **Apply targeted edits — never overwrite whole files across repos.**
+   When porting a fix or feature from `biblematedesktop` to `biblematemobile` (or vice versa), edit only the relevant lines. Never copy a whole file over from the other repo without diffing first.
+2. **Always check `git diff` after porting.**
+   Verify that no `-` deletions accidentally removed mobile-only (or desktop-only) logic, styles, URLs, or Capacitor/iOS/Android hooks.
+3. **Keep each repo's own module path and build artifacts.**
+   Mobile Go lives under `go/` and imports `BibleMateMobile/...`. Desktop imports `BibleMateDesktop/...`. Do not copy a built desktop binary into the mobile project.
+4. **Sync Capacitor assets after mobile frontend edits.**
+   Run `npm run cap:sync` in `/Users/admin/dev/biblematemobile/frontend` (`vue-tsc --noEmit && vite build && npx cap sync`) so `dist/`, `ios/`, and `android/` stay up to date.
 
-Keep each repo's own module path. Mobile Go lives under `go/` and imports `BibleMateMobile/...`. Desktop imports `BibleMateDesktop/...`. Do not copy a built desktop binary into the mobile project.
+## Essential mobile-only parts in `biblematemobile` (do NOT overwrite with desktop code)
+
+- **`frontend/src/assets/css/bible.css`**: Keep mobile tooltip `@media (max-width: 767px)` rules (`max-height: 55vh`).
+- **`frontend/src/components/common/TooltipPopup.vue` & `frontend/src/composables/useTooltip.ts`**: Keep `isPhone`, dynamic `tooltipTitle` (`Bible Note` / `Morphology` / `Lexicon`), `tooltipViewport()`, `hideTooltip()`, and iOS Capacitor `<audio>` `resolveAudioSrc` handling.
+- **`frontend/src/components/tools/ReferenceToolsView.vue` & `frontend/src/composables/audioPlayback.ts`**: Keep `resolveAudioSrc`, `resolvedTrackURL` (used in `<audio :src="resolvedTrackURL">`, `playTrack`, and `onTrackEnded`), and `@error="onAudioError"`. Required for iOS/Android Capacitor audio playback.
+- **`frontend/src/components/common/SettingsDialog.vue`**: Keep direct **Remote Agent Server URL / Token** inputs (no desktop `Local CLI` toggle) and `https://github.com/eliranwong/biblematemobile` links (`sourceURL`, `docsURL`, `agentsDocsURL`, `notesDocsURL`, `ollamaDocsURL`).
+- **`frontend/src/components/layout/LeftDrawer.vue`**: Keep mobile `shareActiveArea` actions (instead of desktop `printActiveArea`) and `biblematemobile` repo/docs URLs.
+- **`frontend/src/App.vue`, `main.ts`, `bridge/wails.ts`, `stores/appStore.ts`, `utils/print.ts`, `utils/shortcuts.ts`**: Keep Capacitor / iOS / Android safe-area handling, `isPhone` responsive layout, mobile footer tabs, and HTTP/Capacitor bridge code intact.
+- **`frontend/src/components/ai/AiChatView.vue`, `QuickSearch.vue`, `MultiTool.vue`, `NotesTool.vue`**: Keep mobile-adapted UI and remote agent behavior intact.
+
+## Desktop-only parts in `biblematedesktop` (do NOT overwrite with mobile code)
+
+- Wails bindings, `keepWailsMethods`, macOS `.app` bundle, Windows/Linux binaries, desktop `Local CLI` agent mode, desktop `printActiveArea` drawer actions, and `eliranwong/biblematedesktop` repo/docs URLs.

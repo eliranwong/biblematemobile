@@ -56,10 +56,18 @@
             <q-btn flat dense no-caps color="primary" label="OHGB" @click="searchIn(w, 'OHGB')" />
             <q-btn flat dense no-caps color="primary" label="OHGBi" @click="searchIn(w, 'OHGBi')" />
             <q-btn v-for="bible in searchBibles" :key="bible" flat dense no-caps color="primary" :label="bible" @click="searchIn(w, bible)" />
-            <q-btn flat dense no-caps color="secondary" :label="store.t('Forms')" @click="openLex('Morphology', formId(w))" />
-            <q-btn v-if="hasLex('ConcordanceMorphology')" flat dense no-caps color="secondary" :label="store.t('Concordance')" @click="openLex('ConcordanceMorphology', formId(w))" />
-            <q-btn v-if="hasLex('ConcordanceBook')" flat dense no-caps color="secondary" :label="store.t('By book')" @click="openLex('ConcordanceBook', formId(w))" />
-            <q-btn flat dense no-caps color="secondary" :label="store.t('Lexicon')" @click="openLex(strongLex(w), strongId(w))" />
+            <q-btn flat dense no-caps color="secondary" :label="store.t('Forms')" @click="openLex('Morphology', formId(w))">
+              <q-tooltip>{{ store.t('Word forms & morphology') }}</q-tooltip>
+            </q-btn>
+            <q-btn v-if="hasLex('ConcordanceMorphology')" flat dense no-caps color="secondary" :label="store.t('By Form')" @click="openLex('ConcordanceMorphology', formId(w))">
+              <q-tooltip>{{ store.t('Concordance grouped by form') }}</q-tooltip>
+            </q-btn>
+            <q-btn v-if="hasLex('ConcordanceBook')" flat dense no-caps color="secondary" :label="store.t('By Book')" @click="openLex('ConcordanceBook', formId(w))">
+              <q-tooltip>{{ store.t('Concordance grouped by book') }}</q-tooltip>
+            </q-btn>
+            <q-btn flat dense no-caps color="secondary" :label="store.t('Lexicon')" @click="openLex(strongLex(w), strongId(w))">
+              <q-tooltip>{{ store.t('Open lexicon entry') }}</q-tooltip>
+            </q-btn>
           </div>
         </q-card-section>
       </q-card>

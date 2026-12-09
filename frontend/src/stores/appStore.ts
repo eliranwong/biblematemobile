@@ -437,7 +437,7 @@ export const useAppStore = defineStore('app', {
     applyTheme() {
       Dark.set(!!this.settings.dark_mode)
       setCssVar('primary', this.settings.primary_color || '#827e67')
-      setCssVar('secondary', this.settings.secondary_color || '#c7c279')
+      setCssVar('secondary', this.settings.secondary_color || '#b8b158')
       setCssVar('negative', this.settings.negative_color || '#ff384f')
       const size = Math.min(200, Math.max(50, Number(this.settings.font_size) || 100))
       document.documentElement.style.fontSize = `${size}%`
@@ -566,10 +566,10 @@ export const useAppStore = defineStore('app', {
       if (!this.syncScrollEnabled || this.navSilent) return
       const bibleTab = this.activeTab1
       if (!bibleTab || (bibleTab.b === b && bibleTab.c === c)) return
-      this.openInArea1(bibleTab.bible || this.currentBible, b, c, v || 1, false, false)
+      this.openInArea1(bibleTab.bible || this.currentBible, b, c, v || 1, false, false, false)
     },
 
-    openInArea1(bible: string, b: number, c: number, v = 1, newTab = false, syncTools = true) {
+    openInArea1(bible: string, b: number, c: number, v = 1, newTab = false, syncTools = true, reveal = true) {
       bible = bibleCode(bible) || this.settings.primary_bible || 'NET'
       this.rememberArea1(bible, b, c, v, newTab)
       const titleMap: Record<string, string> = {
@@ -591,7 +591,7 @@ export const useAppStore = defineStore('app', {
           this.area1Tabs[idx] = { ...this.area1Tabs[idx], label, title, bible, b, c, v }
         }
       }
-      if (this.settings.layout === 3) this.settings.layout = 2
+      if (reveal && this.settings.layout === 3) this.settings.layout = 2
       if (syncTools && this.syncScrollEnabled) {
         const t2Idx = this.area2Tabs.findIndex((t) => t.id === this.activeArea2Tab)
         if (t2Idx >= 0) {

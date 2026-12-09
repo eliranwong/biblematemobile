@@ -3,13 +3,12 @@
     v-if="tooltipState.visible"
     ref="rootEl"
     class="tooltip-content bm-word-tooltip"
-    :class="{ 'bm-tooltip-sheet': isPhone }"
-    :style="isPhone ? undefined : { top: tooltipState.top + 'px', left: tooltipState.left + 'px', visibility: tooltipState.placed ? 'visible' : 'hidden' }"
+    :style="{ top: tooltipState.top + 'px', left: tooltipState.left + 'px', visibility: tooltipState.placed ? 'visible' : 'hidden' }"
     @mouseenter="keepTooltipOpen"
     @mouseleave="scheduleTooltipHide"
   >
     <div v-if="isPhone" class="row items-center justify-between q-mb-xs">
-      <div class="text-caption text-grey">Lexicon / Morphology</div>
+      <div class="text-caption text-grey">{{ store.t(tooltipTitle) }}</div>
       <q-btn flat dense round size="sm" icon="close" @click="hideTooltip" />
     </div>
     <div v-html="tooltipState.html" />
@@ -22,9 +21,16 @@ import { useQuasar } from 'quasar'
 import { Capacitor } from '@capacitor/core'
 import { resolveAudioSrc } from '../../composables/audioPlayback'
 import { tooltipState, keepTooltipOpen, scheduleTooltipHide, hideTooltip } from '../../composables/useTooltip'
+import { useAppStore } from '../../stores/appStore'
 
 const $q = useQuasar()
+const store = useAppStore()
 const isPhone = computed(() => $q.screen.width < 768)
+const tooltipTitle = computed(() => {
+  if (tooltipState.value.kind === 'note') return 'Bible Note'
+  if (tooltipState.value.kind === 'morph') return 'Morphology'
+  return 'Lexicon'
+})
 const rootEl = ref<HTMLElement | null>(null)
 
 watch(

@@ -41,6 +41,8 @@ Click any **verse number** (or right-click a verse) to open the **Verse Context 
 
 From the Bible pane header and tool menus:
 - **Open Parallel Bible in Tool Area**: Opens your **Primary Bible** in the Tool Area (or your **Secondary Bible** if the Primary Bible is already active in the Bible Area).
+- **Swap Bible Versions** (`swap_horiz` icon in Tool Area Bible tabs): Swaps the Bible versions currently displayed in the Bible Area and Tool Area without changing the active layout.
+- **Left Drawer → Bible Translation**: Opens your **Primary Bible** in the selected target area (**Bible Area** or **Tool Area**), unless the **Primary Bible** is already open in the active Bible tab of the opposite area—in which case it opens your **Secondary Bible**.
 - **Book Tools** (`collections_bookmark` icon): Open *Bible Timelines*, *Introduction* (when available), *Book Analysis* sections, *Book Study*, *Book Indexes*, or *Book Note* for the current book.
 - **Chapter Tools** (`list_alt` icon): Open *Copy Chapter*, *Bookmark Chapter*, *Bible Audio*, *Bible Podcast*, *Chapter Comparison*, *Chapter Summary*, *Chapter Map*, *Chapter Journey*, *Chapter Study*, *Chapter Indexes*, *Chapter Note*, or *Add to Notepad*.
 - **Verse Tools** (`format_list_bulleted` icon) & **Native Exports**: Open the Verse Context Menu or export the current chapter as **`.txt`** or **`.docx`**.

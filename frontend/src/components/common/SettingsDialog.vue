@@ -54,14 +54,14 @@
             </q-input>
           </div>
           <div class="bm-span-4">
-            <q-input :model-value="colorValue('secondary_color', '#c7c279')" :label="store.t('Secondary')" dense outlined @update:model-value="store.settings.secondary_color = String($event || '')">
+            <q-input :model-value="colorValue('secondary_color', '#b8b158')" :label="store.t('Secondary')" dense outlined @update:model-value="store.settings.secondary_color = String($event || '')">
               <template #prepend>
-                <div class="bm-swatch" :style="{ background: colorValue('secondary_color', '#c7c279') }" />
+                <div class="bm-swatch" :style="{ background: colorValue('secondary_color', '#b8b158') }" />
               </template>
               <template #append>
                 <q-icon name="colorize" class="cursor-pointer">
                   <q-popup-proxy cover>
-                    <q-color :model-value="colorValue('secondary_color', '#c7c279')" @update:model-value="store.settings.secondary_color = $event" />
+                    <q-color :model-value="colorValue('secondary_color', '#b8b158')" @update:model-value="store.settings.secondary_color = $event" />
                   </q-popup-proxy>
                 </q-icon>
               </template>
@@ -342,43 +342,31 @@
           {{ store.t('Agents run through the signed-in Antigravity, Claude Code, Grok Build, or Codex CLI. Choose the CLI, a persona, and a skill in the Agents panel. No API key is used.') }}
         </div>
         <q-btn flat dense no-caps color="primary" icon="menu_book" class="q-mt-xs" :label="store.t('Agents instructions')" @click="openLink(agentsDocsURL)" />
-        <div class="q-mt-xs">
-          <q-option-group
-            :model-value="store.settings.agent_mode || 'local'"
-            :options="[
-              { label: store.t('Local CLI'), value: 'local' },
-              { label: store.t('Remote Agent Server'), value: 'remote' },
-            ]"
-            inline
-            dense
-            @update:model-value="store.settings.agent_mode = $event"
-          />
-          <div v-if="(store.settings.agent_mode || 'local') === 'remote'" class="row q-col-gutter-sm q-mt-xs">
-            <div class="col-12 col-sm-6">
-              <q-input
-                v-model="store.settings.remote_agent_url"
-                dense
-                outlined
-                clearable
-                autocomplete="off"
-                :label="store.t('Remote Agent Server URL')"
-                placeholder="http://192.168.1.x:33356 or https://..."
-              />
-            </div>
-            <div class="col-12 col-sm-6">
-              <q-input
-                v-model="store.settings.remote_agent_token"
-                dense
-                outlined
-                autocomplete="off"
-                :type="showRemoteToken ? 'text' : 'password'"
-                :label="store.t('Remote Agent Token (optional)')"
-              >
-                <template #append>
-                  <q-icon :name="showRemoteToken ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showRemoteToken = !showRemoteToken" />
-                </template>
-              </q-input>
-            </div>
+        <div class="row q-col-gutter-sm q-mt-xs">
+          <div class="col-12 col-sm-6">
+            <q-input
+              v-model="store.settings.remote_agent_url"
+              dense
+              outlined
+              clearable
+              autocomplete="off"
+              :label="store.t('Remote Agent Server URL')"
+              placeholder="http://192.168.1.x:33356 or https://..."
+            />
+          </div>
+          <div class="col-12 col-sm-6">
+            <q-input
+              v-model="store.settings.remote_agent_token"
+              dense
+              outlined
+              autocomplete="off"
+              :type="showRemoteToken ? 'text' : 'password'"
+              :label="store.t('Remote Agent Token (optional)')"
+            >
+              <template #append>
+                <q-icon :name="showRemoteToken ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showRemoteToken = !showRemoteToken" />
+              </template>
+            </q-input>
           </div>
         </div>
 
@@ -538,22 +526,22 @@ function resetShortcuts() {
 const showGoogleId = ref(false)
 const showGoogleSecret = ref(false)
 const showRemoteToken = ref(false)
-const sourceURL = 'https://github.com/eliranwong/biblematedesktop'
-const docsURL = 'https://github.com/eliranwong/biblematedesktop/tree/main/docs'
+const sourceURL = 'https://github.com/eliranwong/biblematemobile'
+const docsURL = 'https://github.com/eliranwong/biblematemobile/tree/main/docs'
 const agentsDocsURL = computed(() => {
-  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/traditional_chinese/agents/README.md'
-  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/simplified_chinese/agents/README.md'
-  return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/english/agents/README.md'
+  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/traditional_chinese/agents/README.md'
+  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/simplified_chinese/agents/README.md'
+  return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/english/agents/README.md'
 })
 const notesDocsURL = computed(() => {
-  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/traditional_chinese/tools/tool_notes_notepad.md'
-  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/simplified_chinese/tools/tool_notes_notepad.md'
-  return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/english/tools/tool_notes_notepad.md'
+  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/traditional_chinese/tools/tool_notes_notepad.md'
+  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/simplified_chinese/tools/tool_notes_notepad.md'
+  return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/english/tools/tool_notes_notepad.md'
 })
 const ollamaDocsURL = computed(() => {
-  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/traditional_chinese/basics/getting_started.md#選用啟用語義搜索'
-  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/simplified_chinese/basics/getting_started.md#可选启用语义搜索'
-  return 'https://github.com/eliranwong/biblematedesktop/blob/main/docs/english/basics/getting_started.md#optional-enable-semantic-search'
+  if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/traditional_chinese/basics/getting_started.md#選用啟用語義搜索'
+  if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/simplified_chinese/basics/getting_started.md#可选启用语义搜索'
+  return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/english/basics/getting_started.md#optional-enable-semantic-search'
 })
 const keptOnReset = ['bookmarks', 'reading_history', 'verse_highlights', 'reading_plan_completed', 'google_client_id', 'google_client_secret', 'google_redirect_uri', 'multitool_custom_presets']
 

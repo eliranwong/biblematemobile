@@ -23,6 +23,17 @@
         >
           <q-tooltip>{{ store.t('Open Parallel Bible in Tool Area') }}</q-tooltip>
         </q-btn>
+        <q-btn
+          v-else
+          flat
+          dense
+          round
+          icon="swap_horiz"
+          size="sm"
+          @click="swapBibleVersions"
+        >
+          <q-tooltip>{{ store.t('Swap Bible Versions') }}</q-tooltip>
+        </q-btn>
         <q-btn flat dense round icon="collections_bookmark" size="sm" :color="bookHasNote ? 'secondary' : undefined">
           <q-tooltip>{{ store.t(bookHasNote ? 'Book Tools (note saved)' : 'Book Tools') }}</q-tooltip>
           <q-menu>
@@ -285,6 +296,21 @@ function openParallelInArea2() {
     v: props.tab.v,
     label: `${target} ${store.bookName(props.tab.b)} ${props.tab.c}`,
   }, true)
+}
+
+function swapBibleVersions() {
+  const tab1 = store.activeTab1
+  const bible1 = tab1?.bible || store.currentBible
+  const bible2 = props.tab.bible || store.settings.secondary_bible || 'KJV'
+  if (bible1 === bible2) return
+  store.openInArea1(bible2, tab1?.b || props.tab.b, tab1?.c || props.tab.c, tab1?.v || props.tab.v, false, false, false)
+  store.openInArea2(readerTitle(bible1), {
+    bible: bible1,
+    b: props.tab.b,
+    c: props.tab.c,
+    v: props.tab.v,
+    label: `${bible1} ${store.bookName(props.tab.b)} ${props.tab.c}`,
+  }, false, false)
 }
 
 function chapterPlain() {

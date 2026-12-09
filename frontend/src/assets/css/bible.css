@@ -14,7 +14,7 @@
 
 :root {
   --bm-bg-hover: #f8fbff;
-  --bm-ref-color: navy;
+  --bm-ref-color: #9a6700;
   --bm-gloss-color: #d35400;
   --bm-sn-color: #8e44ad;
   --bm-tooltip-bg: #f7f5f5;
@@ -646,7 +646,6 @@ body.body--dark font[color="5"] { color: #9ca3af; }
 
 .tooltip-word {
   cursor: help;
-  display: inline-block;
 }
 .bm-tip-download-btn {
   display: inline-block;
@@ -672,13 +671,20 @@ body.body--dark font[color="5"] { color: #9ca3af; }
   border-radius: 8px;
   padding: 12px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  font-size: 1.05rem;
+  line-height: 1.55;
   min-width: 260px;
-  max-width: 380px;
+  max-width: min(380px, calc(100vw - 24px));
   max-height: 70vh;
   overflow-y: auto;
   overflow-wrap: anywhere;
   word-break: break-word;
   z-index: 10000;
+}
+@media (max-width: 767px) {
+  .tooltip-content {
+    max-height: 55vh;
+  }
 }
 
 .bm-clause-on {

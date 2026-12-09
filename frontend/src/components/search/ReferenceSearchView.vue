@@ -457,10 +457,7 @@ function noteSimilar(similar: boolean) {
 async function browseLexicon(name?: string) {
   if (name) selectedLex.value = name
   rememberLexicon(selectedLex.value)
-  query.value = ''
-  const had = (props.tab.query || '').trim()
-  props.tab.query = ''
-  if (!had) await searchLexicon('browse')
+  await searchLexicon('browse')
 }
 
 async function searchLexicon(mode: 'open' | 'enter' | 'browse') {
@@ -476,9 +473,6 @@ async function searchLexicon(mode: 'open' | 'enter' | 'browse') {
   } else if (mode === 'open' && q) {
     const module = openingLexicon(q)
     if (module) selectedLex.value = module
-  } else if (mode === 'enter' && q) {
-    const module = enterLexicon(q, selectedLex.value)
-    if (module) selectedLex.value = module
   }
   if (mode !== 'browse') rememberLexicon(selectedLex.value)
   if (!query.value.trim()) {
@@ -487,7 +481,15 @@ async function searchLexicon(mode: 'open' | 'enter' | 'browse') {
     browseMore.value = list.length === lexiconPage
     return
   }
-  const list = (await callGo<{ topic: string; label: string }[]>('SearchLexiconTopics', selectedLex.value, query.value, 0, lexiconPage)) || []
+  let list = (await callGo<{ topic: string; label: string }[]>('SearchLexiconTopics', selectedLex.value, query.value, 0, lexiconPage)) || []
+  if (mode === 'enter' && list.length === 0) {
+    const fallback = enterLexicon(q, selectedLex.value)
+    if (fallback) {
+      selectedLex.value = fallback
+      rememberLexicon(selectedLex.value)
+      list = (await callGo<{ topic: string; label: string }[]>('SearchLexiconTopics', selectedLex.value, query.value, 0, lexiconPage)) || []
+    }
+  }
   items.value = list.map((x) => ({ key: x.topic, label: x.label || x.topic }))
   browseMore.value = list.length === lexiconPage
   if (list.length > 0) await selectItem(items.value[0])

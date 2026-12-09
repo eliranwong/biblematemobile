@@ -15,7 +15,7 @@ Changes in the Settings dialog take effect after clicking **Save** (theme colors
 | **Language** | `ui_language` | `"eng"` | Interface language: **English** (`"eng"`), **繁體中文** (`"tc"`), or **简体中文** (`"sc"`). Updates menus, toolbars, tool labels, book names, dialogs, and localized default commentaries. |
 | **Font Size (%)** | `font_size` | `100` | Global text scale slider from `50%` to `200%` (step `5%`). |
 | **Primary** | `primary_color` | `"#827e67"` | Primary theme color (accepts hex input or interactive color picker). |
-| **Secondary** | `secondary_color` | `"#c7c279"` | Secondary highlight/accent theme color. |
+| **Secondary** | `secondary_color` | `"#b8b158"` | Secondary highlight/accent theme color. |
 | **Negative** | `negative_color` | `"#ff384f"` | Negative / alert accent color. |
 | **Dark Mode** | `dark_mode` | `true` | Use dark colors for the window and automatically adapt legacy commentary HTML colors for legibility. *(Note: The top toolbar now hosts the Fullscreen button; toggle Dark Mode here.)* |
 | **Bible Grid** | `simple_bible_menu` | `false` | Use a three-step Book → Chapter → Verse grid menu, ideal for mobile screens. |
