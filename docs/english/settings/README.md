@@ -86,10 +86,10 @@ Notes can sync two-way through Google Drive using your own Google Cloud OAuth de
 | **Verse display limit** | `verses_limit` | `2000` | Maximum verses shown at one time (`1`–`50000`, with increment/decrement stepper buttons). |
 | **Check for library updates at launch** | `check_library_on_launch` | `true` | Automatically check GitHub for Bible/reference library updates when the app launches. |
 | **Check for app updates at launch** | `check_app_on_launch` | `true` | Automatically check GitHub for newer BibleMate AI Desktop releases at launch. |
-| **Check for library updates** | *(action button)* | — | Immediately check and download available library updates. |
+| **Check for library updates** | *(action button)* | — | Immediately check and download available library updates (`data`, plus `data_custom` when a valid **Developer Data Token** is set). |
 | **Check for app updates** | *(action button)* | — | Immediately check for a newer published desktop release. |
-| **More Bible audio** | *(action button)* | — | Opens the **More Bible audio** dialog to download additional Bible audio recordings (`NET`, `OHGB`, `BHS5`, and `OGNT` are installed automatically; choosing another recording replaces any existing audio for that Bible). |
-| **Custom Data Folder** | `data_dir_override` | `""` | Custom directory path for the main `data/` library (`bibles/`, `commentaries/`, `lexicons/`, `audio/`, etc.); leave blank to use `~/biblemate/data`. Does **not** move `data_custom/`, `notes/`, or `biblematedesktop.json`. |
+| **More Audio** | *(action button)* | — | Opens the **More Audio** dialog to download additional Bible audio recordings (`NET`, `OHGB`, `BHS5`, and `OGNT` are installed automatically; choosing another recording replaces any existing audio for that Bible). Includes private audio sets when a valid **Developer Data Token** is configured. |
+| **Developer Data Token** | `developer_data_token` | `""` | Optional read-only GitHub Fine-grained PAT (`Contents: Read-only`) for downloading experimental developer datasets (`data_custom`) and private audio repositories. Verified automatically on blur; when valid, **Data updates at launch**, **Check for data updates**, and **More Audio** include custom resources. |
 | **Enable Local HTTP API (restart required)** | `enable_local_http_api` | `false` | Start the local `127.0.0.1` REST API server on launch (requires app restart to take effect). |
 | **Port** | `http_port` | `33355` | Port number for the Local HTTP API. |
 

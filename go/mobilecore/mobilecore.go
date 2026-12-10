@@ -1,6 +1,8 @@
 package mobilecore
 
 import (
+	"os"
+	"path/filepath"
 	"sync"
 
 	mobileapp "BibleMateMobile"
@@ -19,6 +21,14 @@ func StartServer(baseDir string) (string, error) {
 	defer mu.Unlock()
 	if server != nil {
 		return server.BaseURL, nil
+	}
+	// Android/iOS sandboxes do not set TMPDIR, causing os.TempDir() to fall back
+	// to /tmp or /data/local/tmp which are not writable by Play Store apps.
+	if baseDir != "" {
+		tmpDir := filepath.Join(baseDir, ".tmp")
+		if err := os.MkdirAll(tmpDir, 0o755); err == nil {
+			_ = os.Setenv("TMPDIR", tmpDir)
+		}
 	}
 	srv, err := mobileapp.StartServer(baseDir, "127.0.0.1:0")
 	if err != nil {

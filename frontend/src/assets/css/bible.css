@@ -679,7 +679,7 @@ body.body--dark font[color="5"] { color: #9ca3af; }
   overflow-y: auto;
   overflow-wrap: anywhere;
   word-break: break-word;
-  z-index: 10000;
+  z-index: 5500;
 }
 @media (max-width: 767px) {
   .tooltip-content {

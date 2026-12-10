@@ -16,13 +16,36 @@ import (
 )
 
 const (
-	dataRepo      = "eliranwong/biblematedata"
-	podcastRepo   = "eliranwong/biblematedata-podcast"
-	workspaceRepo = "eliranwong/antigravity-biblemate-workspace"
-	branchMain    = "main"
-	dataPrefix    = "biblemate/data/"
-	userAgent     = "BibleMateAI"
+	dataRepo         = "eliranwong/biblematedata"
+	customDataRepo   = "accordbible/data_custom"
+	podcastRepo      = "eliranwong/biblematedata-podcast"
+	workspaceRepo    = "eliranwong/biblemate-agentic-workspace"
+	branchMain       = "main"
+	dataPrefix       = "biblemate/data/"
+	customDataPrefix = "biblemate/data_custom/"
+	userAgent        = "BibleMateAI"
 )
+
+type tokenCtxKey struct{}
+
+// WithToken attaches a GitHub Fine-grained PAT to ctx for private repository requests.
+func WithToken(ctx context.Context, token string) context.Context {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, tokenCtxKey{}, token)
+}
+
+func tokenFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	if v, ok := ctx.Value(tokenCtxKey{}).(string); ok {
+		return v
+	}
+	return ""
+}
 
 var partName = regexp.MustCompile(`^(.*\.zip)(?:\.part(\d+))?$`)
 
@@ -43,6 +66,15 @@ var ghClient = &http.Client{
 		ResponseHeaderTimeout: 30 * time.Second,
 		IdleConnTimeout:       30 * time.Second,
 	},
+	CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return fmt.Errorf("stopped after 10 redirects")
+		}
+		if len(via) > 0 && req.URL.Host != via[0].URL.Host {
+			req.Header.Del("Authorization")
+		}
+		return nil
+	},
 }
 
 func ghRequest(ctx context.Context, method, rawURL string) (*http.Request, error) {
@@ -52,7 +84,9 @@ func ghRequest(ctx context.Context, method, rawURL string) (*http.Request, error
 	}
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", "application/vnd.github+json")
-	if token := os.Getenv("GITHUB_TOKEN"); token != "" {
+	if token := tokenFromContext(ctx); token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	} else if token := os.Getenv("GITHUB_TOKEN"); token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	} else if token := os.Getenv("GH_TOKEN"); token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -215,6 +249,19 @@ func downloadOnce(ctx context.Context, repo, branch, blobPath, dest string, onBy
 	if err != nil {
 		return err
 	}
+	if resp.StatusCode != http.StatusOK && tokenFromContext(ctx) != "" {
+		resp.Body.Close()
+		apiURL := fmt.Sprintf("https://api.github.com/repos/%s/contents/%s?ref=%s", repo, strings.Join(parts, "/"), url.QueryEscape(branch))
+		req, err = ghRequest(ctx, http.MethodGet, apiURL)
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Accept", "application/vnd.github.raw+json")
+		resp, err = ghClient.Do(req)
+		if err != nil {
+			return err
+		}
+	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("download %s: %s", blobPath, resp.Status)
@@ -281,6 +328,44 @@ func getJSON(ctx context.Context, rawURL string) ([]byte, error) {
 
 func decodeJSON(body []byte, dest any) error {
 	return json.Unmarshal(body, dest)
+}
+
+func fetchRepoFile(ctx context.Context, repo, branch, filePath string) ([]byte, error) {
+	parts := strings.Split(filePath, "/")
+	for i, part := range parts {
+		parts[i] = url.PathEscape(part)
+	}
+	raw := fmt.Sprintf("https://raw.githubusercontent.com/%s/%s/%s", repo, branch, strings.Join(parts, "/"))
+	req, err := ghRequest(ctx, http.MethodGet, raw)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := ghClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK && tokenFromContext(ctx) != "" {
+		resp.Body.Close()
+		apiURL := fmt.Sprintf("https://api.github.com/repos/%s/contents/%s?ref=%s", repo, strings.Join(parts, "/"), url.QueryEscape(branch))
+		req, err = ghRequest(ctx, http.MethodGet, apiURL)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Accept", "application/vnd.github.raw+json")
+		resp, err = ghClient.Do(req)
+		if err != nil {
+			return nil, err
+		}
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("fetch %s/%s: %s", repo, filePath, resp.Status)
+	}
+	return body, nil
 }
 
 func filepathDir(path string) string {

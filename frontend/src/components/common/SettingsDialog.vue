@@ -405,7 +405,42 @@
             <div class="bm-inline">
               <q-btn outline no-caps color="primary" :label="store.t('More Audio')" @click="openAudio" />
             </div>
-            <q-input v-model="store.settings.data_dir_override" outlined dense :label="store.t('Custom Data Folder (leave blank for ~/biblemate/data)')" />
+            <q-input
+              v-model="store.settings.developer_data_token"
+              outlined
+              dense
+              clearable
+              autocomplete="off"
+              :type="showDevToken ? 'text' : 'password'"
+              :label="store.t('Developer Data Token')"
+              @blur="checkDevToken"
+              @clear="devTokenState = 'idle'"
+            >
+              <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="280px">
+                {{ store.t('Optional read-only GitHub token for experimental developer datasets and audio.') }}
+              </q-tooltip>
+              <template #append>
+                <q-icon
+                  v-if="devTokenState === 'ok'"
+                  name="check_circle"
+                  color="positive"
+                  size="xs"
+                  class="q-mr-xs"
+                >
+                  <q-tooltip>{{ store.t('Developer data access verified') }}</q-tooltip>
+                </q-icon>
+                <q-icon
+                  v-else-if="devTokenState === 'err'"
+                  name="error_outline"
+                  color="warning"
+                  size="xs"
+                  class="q-mr-xs"
+                >
+                  <q-tooltip>{{ devTokenError || store.t('Invalid or unauthorized token') }}</q-tooltip>
+                </q-icon>
+                <q-icon :name="showDevToken ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showDevToken = !showDevToken" />
+              </template>
+            </q-input>
           </div>
           <div class="bm-settings-col">
             <div class="text-subtitle2">{{ store.t('Updates') }}</div>
@@ -420,7 +455,7 @@
               </div>
             </div>
             <div class="bm-inline">
-              <q-btn outline no-caps color="secondary" :label="store.t('Check for data updates')" @click="store.askLibrary()" />
+              <q-btn outline no-caps color="secondary" :label="store.t('Check for data updates')" @click="checkDataUpdates" />
               <q-btn outline no-caps color="secondary" :label="store.t('Check for app updates')" @click="store.askAppUpdate()" />
             </div>
           </div>
@@ -526,6 +561,45 @@ function resetShortcuts() {
 const showGoogleId = ref(false)
 const showGoogleSecret = ref(false)
 const showRemoteToken = ref(false)
+const showDevToken = ref(false)
+const devTokenState = ref<'idle' | 'ok' | 'err'>('idle')
+const devTokenError = ref('')
+
+async function checkDevToken() {
+  const token = String(store.settings.developer_data_token || '').trim()
+  if (!token) {
+    devTokenState.value = 'idle'
+    devTokenError.value = ''
+    return
+  }
+  try {
+    const res = await callGo<{ ok: boolean; error?: string }>('VerifyDeveloperDataToken', token)
+    if (res?.ok) {
+      devTokenState.value = 'ok'
+      devTokenError.value = ''
+    } else {
+      devTokenState.value = 'err'
+      devTokenError.value = res?.error || ''
+    }
+  } catch (err) {
+    devTokenState.value = 'err'
+    devTokenError.value = String(err)
+  }
+}
+
+async function syncDevTokenIfChanged() {
+  const next = String(store.settings.developer_data_token || '').trim()
+  store.settings.developer_data_token = next
+  if (snapshot && String(snapshot.developer_data_token || '') !== next) {
+    await store.saveSettings()
+    snapshot.developer_data_token = next
+  }
+}
+
+async function checkDataUpdates() {
+  await syncDevTokenIfChanged()
+  store.askLibrary()
+}
 const sourceURL = 'https://github.com/eliranwong/biblematemobile'
 const docsURL = 'https://github.com/eliranwong/biblematemobile/tree/main/docs'
 const agentsDocsURL = computed(() => {
@@ -582,6 +656,7 @@ const audioLabel = ref('')
 const audioOptions = ref<{ label: string; value: string }[]>([])
 
 async function openAudio() {
+  await syncDevTokenIfChanged()
   const rows = (await callGo<{ label: string; installed: boolean }[]>('ListBibleAudio')) || []
   audioOptions.value = rows.map((row) => ({
     label: row.installed ? `${row.label} ✓` : row.label,
@@ -692,6 +767,7 @@ async function saveAndClose() {
     store.settings.verses_limit = clampVerseLimit(store.settings.verses_limit)
     store.settings.http_port = clampPort(store.settings.http_port)
     store.settings.ollama_server = String(store.settings.ollama_server || '').trim()
+    store.settings.developer_data_token = String(store.settings.developer_data_token || '').trim()
     store.settings.remote_agent_url = String(store.settings.remote_agent_url || '').trim()
     store.settings.remote_agent_token = String(store.settings.remote_agent_token || '').trim()
     store.settings.google_client_id = String(store.settings.google_client_id || '').trim()

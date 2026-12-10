@@ -25,27 +25,46 @@ export function formatBytes(bytes: number): string {
   return `${val.toFixed(i === 0 ? 0 : 1)} ${units[i]}`
 }
 
+function isOfflineError(msg: string): boolean {
+  return /dial tcp|no such host|network is unreachable|connection refused|timeout|deadline exceeded|eof|tls|failed to fetch|offline/i.test(msg)
+}
+
 export function useAudioDownload() {
   const $q = useQuasar()
   const store = useAppStore()
 
   async function promptAudioDownload(target: string, resolveFromBible = true) {
     if (!target) return
-    const label = resolveFromBible ? await callGo<string>('ResolveBibleAudioLabel', target) : target
+    let label = ''
+    try {
+      label = resolveFromBible ? await callGo<string>('ResolveBibleAudioLabel', target) : target
+    } catch (err) {
+      const msg = String(err)
+      $q.notify({ message: isOfflineError(msg) ? store.t('Internet connection is required to download.') : msg, type: 'warning' })
+      return
+    }
     if (!label) return
 
-    $q.loading.show({ message: store.t('Checking audio size…') })
+    $q.loading?.show({ message: store.t('Checking audio size…') })
     let est: AudioEstimate | null = null
     try {
       est = await callGo<AudioEstimate>('EstimateBibleAudio', label)
+    } catch (err) {
+      const msg = String(err)
+      $q.dialog({
+        title: store.t('More Audio'),
+        message: isOfflineError(msg) ? store.t('Internet connection is required to download.') : msg,
+        ok: store.t('OK'),
+      })
+      return
     } finally {
-      $q.loading.hide()
+      $q.loading?.hide()
     }
     if (!est) return
     if (est.error) {
       $q.dialog({
         title: store.t('More Audio'),
-        message: est.error,
+        message: isOfflineError(est.error) ? store.t('Internet connection is required to download.') : est.error,
         ok: store.t('OK'),
       })
       return

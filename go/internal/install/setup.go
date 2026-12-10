@@ -42,46 +42,49 @@ type Request struct {
 	Progress      func(Progress)
 	// AudioLabel, when set, installs only that Bible audio and replaces it.
 	AudioLabel string
+	// CustomToken, when set and valid, enables accordbible/data_custom and private audio sync.
+	CustomToken string
 }
 
 type audioModule struct {
-	Label  string
-	Module string
-	Repo   string
-	Folder string
+	Label  string `json:"label"`
+	Module string `json:"module"`
+	Repo   string `json:"repo"`
+	Folder string `json:"folder"`
+	Custom bool   `json:"custom,omitempty"`
 }
 
 // DefaultAudio is empty; Bible audio and podcasts are downloaded on demand.
 var DefaultAudio []string
 
 var audioCatalog = []audioModule{
-	{"Bible Podcast (English)", "Podcast", podcastRepo, ""},
-	{"ASV (American accent; verse-by-verse)", "ASV", "eliranwong/MP3_AmericanStandardVersion_american", "default"},
-	{"BBE (British accent; verse-by-verse)", "BBE", "eliranwong/MP3_BibleInBasicEnglish_british", "default"},
-	{"BHS5 (Hebrew; word-by-word)", "BHS5", "eliranwong/MP3_BHS5_word-by-word", "default"},
-	{"BSB (American accent; verse-by-verse)", "BSB", "eliranwong/MP3_BereanStudyBible_american", "default"},
-	{"BSB (British accent; verse-by-verse)", "BSB", "eliranwong/MP3_BereanStudyBible_british", "default"},
-	{"CUV (Cantonese; verse-by-verse)", "CUV", "eliranwong/MP3_ChineseUnionVersion_cantonese", "default"},
-	{"CUVs (Mandarin; verse-by-verse)", "CUVs", "eliranwong/MP3_ChineseUnionVersion_mandarin", "default"},
-	{"ERV (British accent; verse-by-verse)", "ERV", "eliranwong/MP3_EnglishRevisedVersion_british", "default"},
-	{"ISV (American accent; verse-by-verse)", "ISV", "eliranwong/MP3_InternationalStandardVersion_american", "default"},
-	{"ISV (British accent; verse-by-verse)", "ISV", "eliranwong/MP3_InternationalStandardVersion_british", "default"},
-	{"KJV (American accent; verse-by-verse)", "KJV", "eliranwong/MP3_KingJamesVersion_american", "default"},
-	{"KJV (British accent; verse-by-verse)", "KJV", "eliranwong/MP3_KingJamesVersion_british", "default"},
-	{"LEB (American accent; verse-by-verse)", "LEB", "eliranwong/MP3_LexhamEnglishBible_american", "default"},
-	{"LEB (British accent; verse-by-verse)", "LEB", "eliranwong/MP3_LexhamEnglishBible_british", "default"},
-	{"LXX (Greek Septuagint; verse + word)", "LXX", "eliranwong/MP3_LXX-main", "default"},
-	{"LXX-a (Greek Septuagint Alternate; verse + word)", "LXX-a", "eliranwong/MP3_LXX-alternate", "default"},
-	{"NET (American accent; verse-by-verse)", "NET", "eliranwong/MP3_NewEnglishTranslation_american", "default"},
-	{"NET (British accent; verse-by-verse)", "NET", "eliranwong/MP3_NewEnglishTranslation_british", "default"},
-	{"OGNT (Greek; word-by-word)", "OGNT", "eliranwong/MP3_OpenGNT_word-by-word", "default"},
-	{"OHGB (Hebrew & Greek; fast; verse-by-verse)", "OHGB", "eliranwong/MP3_OpenHebrewGreekBible_fast", "default"},
-	{"OHGB (Hebrew & Greek; slow; verse-by-verse)", "OHGB", "eliranwong/MP3_OpenHebrewGreekBible_slow", "default"},
-	{"SBLGNT (Greek; fast; verse-by-verse)", "SBLGNT", "eliranwong/MP3_SBLGNT_fast", "default"},
-	{"SBLGNT (Greek; slow; verse-by-verse)", "SBLGNT", "eliranwong/MP3_SBLGNT_slow", "default"},
-	{"WEB (British accent; verse-by-verse)", "WEB", "eliranwong/MP3_WebEnglishBible_british", "default"},
-	{"WLC (Hebrew; fast; verse-by-verse)", "WLC", "eliranwong/MP3_WLC_fast", "default"},
-	{"WLC (Hebrew; slow; verse-by-verse)", "WLC", "eliranwong/MP3_WLC_slow", "default"},
+	{Label: "Bible Podcast (English)", Module: "Podcast", Repo: podcastRepo, Folder: ""},
+	{Label: "ASV (American accent; verse-by-verse)", Module: "ASV", Repo: "eliranwong/MP3_AmericanStandardVersion_american", Folder: "default"},
+	{Label: "BBE (British accent; verse-by-verse)", Module: "BBE", Repo: "eliranwong/MP3_BibleInBasicEnglish_british", Folder: "default"},
+	{Label: "BHS5 (Hebrew; word-by-word)", Module: "BHS5", Repo: "eliranwong/MP3_BHS5_word-by-word", Folder: "default"},
+	{Label: "BSB (American accent; verse-by-verse)", Module: "BSB", Repo: "eliranwong/MP3_BereanStudyBible_american", Folder: "default"},
+	{Label: "BSB (British accent; verse-by-verse)", Module: "BSB", Repo: "eliranwong/MP3_BereanStudyBible_british", Folder: "default"},
+	{Label: "CUV (Cantonese; verse-by-verse)", Module: "CUV", Repo: "eliranwong/MP3_ChineseUnionVersion_cantonese", Folder: "default"},
+	{Label: "CUVs (Mandarin; verse-by-verse)", Module: "CUVs", Repo: "eliranwong/MP3_ChineseUnionVersion_mandarin", Folder: "default"},
+	{Label: "ERV (British accent; verse-by-verse)", Module: "ERV", Repo: "eliranwong/MP3_EnglishRevisedVersion_british", Folder: "default"},
+	{Label: "ISV (American accent; verse-by-verse)", Module: "ISV", Repo: "eliranwong/MP3_InternationalStandardVersion_american", Folder: "default"},
+	{Label: "ISV (British accent; verse-by-verse)", Module: "ISV", Repo: "eliranwong/MP3_InternationalStandardVersion_british", Folder: "default"},
+	{Label: "KJV (American accent; verse-by-verse)", Module: "KJV", Repo: "eliranwong/MP3_KingJamesVersion_american", Folder: "default"},
+	{Label: "KJV (British accent; verse-by-verse)", Module: "KJV", Repo: "eliranwong/MP3_KingJamesVersion_british", Folder: "default"},
+	{Label: "LEB (American accent; verse-by-verse)", Module: "LEB", Repo: "eliranwong/MP3_LexhamEnglishBible_american", Folder: "default"},
+	{Label: "LEB (British accent; verse-by-verse)", Module: "LEB", Repo: "eliranwong/MP3_LexhamEnglishBible_british", Folder: "default"},
+	{Label: "LXX (Greek Septuagint; verse + word)", Module: "LXX", Repo: "eliranwong/MP3_LXX-main", Folder: "default"},
+	{Label: "LXX-a (Greek Septuagint Alternate; verse + word)", Module: "LXX-a", Repo: "eliranwong/MP3_LXX-alternate", Folder: "default"},
+	{Label: "NET (American accent; verse-by-verse)", Module: "NET", Repo: "eliranwong/MP3_NewEnglishTranslation_american", Folder: "default"},
+	{Label: "NET (British accent; verse-by-verse)", Module: "NET", Repo: "eliranwong/MP3_NewEnglishTranslation_british", Folder: "default"},
+	{Label: "OGNT (Greek; word-by-word)", Module: "OGNT", Repo: "eliranwong/MP3_OpenGNT_word-by-word", Folder: "default"},
+	{Label: "OHGB (Hebrew & Greek; fast; verse-by-verse)", Module: "OHGB", Repo: "eliranwong/MP3_OpenHebrewGreekBible_fast", Folder: "default"},
+	{Label: "OHGB (Hebrew & Greek; slow; verse-by-verse)", Module: "OHGB", Repo: "eliranwong/MP3_OpenHebrewGreekBible_slow", Folder: "default"},
+	{Label: "SBLGNT (Greek; fast; verse-by-verse)", Module: "SBLGNT", Repo: "eliranwong/MP3_SBLGNT_fast", Folder: "default"},
+	{Label: "SBLGNT (Greek; slow; verse-by-verse)", Module: "SBLGNT", Repo: "eliranwong/MP3_SBLGNT_slow", Folder: "default"},
+	{Label: "WEB (British accent; verse-by-verse)", Module: "WEB", Repo: "eliranwong/MP3_WebEnglishBible_british", Folder: "default"},
+	{Label: "WLC (Hebrew; fast; verse-by-verse)", Module: "WLC", Repo: "eliranwong/MP3_WLC_fast", Folder: "default"},
+	{Label: "WLC (Hebrew; slow; verse-by-verse)", Module: "WLC", Repo: "eliranwong/MP3_WLC_slow", Folder: "default"},
 }
 
 func AudioByLabel(label string) (audioModule, bool) {
@@ -221,14 +224,14 @@ func Prepare(ctx context.Context, req Request) Report {
 		}
 	}
 	if req.AudioLabel != "" {
-		item, ok := AudioByLabel(req.AudioLabel)
+		item, ok := AudioByLabelWithCustom(ctx, req.DataDir, req.CustomDir, req.CustomToken, req.AudioLabel)
 		if !ok {
 			report.Errors = []string{"unknown audio " + req.AudioLabel}
 			report.Message = report.Errors[0]
 			return report
 		}
 		emit(Progress{Phase: "audio", Action: "check", Name: item.Module, Message: "Checking " + item.Module + " storage…"})
-		est := EstimateAudio(ctx, req.DataDir, req.AudioLabel)
+		est := EstimateAudioWithCustom(ctx, req.DataDir, req.CustomDir, req.CustomToken, req.AudioLabel)
 		if est.FreeBytes > 0 && !est.EnoughSpace {
 			msg := fmt.Sprintf("Not enough storage space for %s: need %s, available %s.", item.Module, formatBytes(est.RequiredBytes), formatBytes(est.FreeBytes))
 			report.Errors = []string{msg}
@@ -260,9 +263,16 @@ func Prepare(ctx context.Context, req Request) Report {
 		report.Errors = append(report.Errors, err.Error())
 	}
 	if !report.Offline {
+		RefreshPublicAudioCatalog(ctx, req.DataDir)
 		emit(Progress{Phase: "workspace", Action: "check", Message: "Checking the agent workspace…"})
 		if err := syncWorkspace(ctx, req, &report, emit); err != nil && ctx.Err() == nil {
 			report.Errors = append(report.Errors, "workspace: "+err.Error())
+		}
+		if strings.TrimSpace(req.CustomToken) != "" && ctx.Err() == nil {
+			emit(Progress{Phase: "custom_data", Action: "check", Message: "Checking custom data…"})
+			if err := syncCustomData(ctx, req, &report, emit); err != nil && ctx.Err() == nil {
+				report.Errors = append(report.Errors, "custom_data: "+err.Error())
+			}
 		}
 	}
 	finish(&report, req.DataDir)
@@ -638,7 +648,10 @@ func walkCopy(stage, root, rel string) error {
 }
 
 func syncAudio(ctx context.Context, req Request, item audioModule, force bool, report *Report, emit func(Progress)) error {
-	dir := filepath.Join(req.DataDir, "audio", "bibles", item.Module, item.Folder)
+	if item.Custom {
+		ctx = WithToken(ctx, req.CustomToken)
+	}
+	dir := audioTargetDirFor(req.DataDir, req.CustomDir, item)
 	if force {
 		_ = os.RemoveAll(dir)
 	}

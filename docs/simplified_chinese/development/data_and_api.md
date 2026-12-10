@@ -37,3 +37,31 @@
 2. **前端组件**：在 `frontend/src/components/tools/` 创建 Vue 组件（接收当前标签页属性，并在同步开启时响应 `store.currentBook/Chapter/Verse`）。
 3. **注册工具**：将工具 ID 与标签加入 `frontend/src/utils/toolMenu.ts`（`toolOptions`、`toolLabel`），并在 `App.vue` / `MultiTool.vue` 中接线。
 4. **多语言翻译**：在 `internal/i18n/translations_data.json` 添加英文、繁体中文（`tc`）与简体中文（`sc`）字符串。
+
+---
+
+## 动态语音目录与自定义数据（`internal/install/`）
+
+- **公开语音目录（`audio_catalog.json`）**：托管于 `eliranwong/biblematedata` 根目录（`audio` 数组包含 `{ label, module, repo, folder }`）。`RefreshPublicAudioCatalog` 会在运行时拉取并缓存至 `data/.audio_catalog.json`（离线时回退到内置 `audioCatalog`），无需重新发布应用即可增改公开语音仓库。
+- **私有 `data_custom` 与自定义语音（`custom_catalog.json`）**：托管于 `accordbible/data_custom`，通过可选的只读 GitHub Fine-grained PAT（`developer_data_token`，权限 `Contents: Read-only`）并经由 `install.WithToken(ctx, token)` 作用域传递访问权限。
+  - `VerifyDeveloperDataToken`（`VerifyCustomAccess`）负责校验仓库读取权限并做 5 分钟内存缓存；跨域重定向时自动剥离 `Authorization` 请求头。
+  - `syncCustomData` 基于 `data_custom/.manifest.json` 执行带可用空间检查的 SHA 增量同步，并将 `custom_catalog.json` 缓存至 `data_custom/.custom_catalog.json`。
+  - 下载的私有语音存放于 `data_custom/audio/bibles/<module>/<folder>`，仅在令牌验证通过时合并进 `ListBibleAudio`、`ResolveBibleAudioLabel`、`EstimateBibleAudio` 与 `InstallBibleAudio`。
+
+### 逐步创建 `data_custom` 专用 Fine-grained PAT（开发者指南）
+
+只需创建**一个 Fine-grained Personal Access Token（PAT）**（优于 Classic PAT），即可同时只读访问 `accordbible/data_custom` 以及组织下所有独立的私有语音仓库：
+
+1. 使用已加入 `accordbible` 组织（且具备私有仓库只读权限）的 GitHub 账号登录。
+2. 前往 **Settings → Developer settings → Personal access tokens → Fine-grained tokens**（`https://github.com/settings/personal-access-tokens/new`），点击 **Generate new token**。
+3. 填写 **Token name**（例如 `BibleMate data_custom read-only`）并选择 **Expiration**（有效期）。
+4. 在 **Resource owner** 中选择组织 **`accordbible`**。
+5. 在 **Repository access** 中选择 **All repositories**（推荐，以便同一令牌涵盖 `data_custom` 与所有私有语音仓库），或选择 **Only select repositories** 并勾选 `data_custom` 及所需语音仓库。
+6. 展开 **Permissions → Repository permissions**，设置：
+   - **Contents**：**Read-only**
+   - **Metadata**：**Read-only** *（自动勾选）*
+7. 点击 **Generate token** 并复制生成的令牌（以 `github_pat_` 开头）。
+8. 在 BibleMate 中打开 **设置 → 数据 → 开发者数据令牌**，粘贴该令牌并移出输入框（或保存设置）。应用会自动校验权限；通过后，**检查数据更新**与**更多语音**将自动包含 `data_custom` 及私有语音仓库。
+
+> [!NOTE]
+> 组织管理员需在 **Organization Settings → Personal access tokens → Settings** 中允许使用 Fine-grained PAT。将成员移出组织后，其令牌将立即失去后续下载权限。

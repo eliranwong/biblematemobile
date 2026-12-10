@@ -26,7 +26,7 @@ public class BibleMateCorePlugin extends Plugin {
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
             "biblemate"
         );
-        if (docsBibleMate.exists() && docsBibleMate.isDirectory() && docsBibleMate.canRead()) {
+        if (docsBibleMate.exists() && docsBibleMate.isDirectory() && docsBibleMate.canRead() && docsBibleMate.canWrite()) {
             return docsBibleMate.getAbsolutePath();
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && docsBibleMate.exists() && !Environment.isExternalStorageManager()) {

@@ -50,6 +50,7 @@ const detail = computed(() => {
     if (props.progress.phase === 'podcast') return store.t('Checking the podcast…')
     if (props.progress.phase === 'audio') return store.t('Checking Bible audio…')
     if (props.progress.phase === 'workspace') return store.t('Checking the agent workspace…')
+    if (props.progress.phase === 'custom_data') return store.t('Checking custom data…')
     return store.t('Checking Bible data…')
   }
   const report = props.report
@@ -57,7 +58,13 @@ const detail = computed(() => {
   if (report.offline && report.missing) return store.t('Bible data is not installed and GitHub could not be reached.')
   if (report.offline) return store.t('Could not check for updates. The data already on this computer will be used.')
   if (report.missing) return store.t('Bible data is still missing.')
-  if (report.errors && report.errors.length) return store.t('Some files could not be downloaded.')
+  if (report.errors && report.errors.length) {
+    const joined = report.errors.join(' ')
+    if (/dial tcp|no such host|network is unreachable|connection refused|timeout|deadline exceeded|eof|tls|offline/i.test(joined)) {
+      return store.t('Internet connection is required to download.')
+    }
+    return store.t('Some files could not be downloaded.')
+  }
   if ((report.changed || 0) > 0) return store.t('Updated {n} files.').replace('{n}', String(report.changed))
   return store.t('Library is up to date.')
 })

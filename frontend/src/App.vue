@@ -687,7 +687,7 @@ async function runLibrary(show: boolean) {
     library.report = audio
       ? await callGo('InstallBibleAudio', audio)
       : await callGo('PrepareLibrary')
-    if (audio) {
+    if (audio || (library.report?.changed || 0) > 0) {
       clearTooltipCache()
       store.resources = await callGo('GetResources')
     }

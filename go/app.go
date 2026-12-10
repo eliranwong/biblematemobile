@@ -180,19 +180,36 @@ func (a *App) PrepareLibrary() install.Report {
 
 // ListBibleAudio lists the recordings that can be installed.
 func (a *App) ListBibleAudio() []map[string]any {
-	return install.AudioChoices(a.cfg.DataDir)
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer cancel()
+	s := a.cfg.GetSettings()
+	return install.AudioChoicesWithCustom(ctx, a.cfg.DataDir, a.cfg.CustomDir, s.DeveloperDataToken)
+}
+
+// VerifyDeveloperDataToken checks whether the provided (or saved) Fine-grained PAT can read accordbible/data_custom.
+func (a *App) VerifyDeveloperDataToken(token string) install.CustomAccessResult {
+	if token == "" {
+		token = a.cfg.GetSettings().DeveloperDataToken
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer cancel()
+	return install.VerifyCustomAccess(ctx, token)
 }
 
 // ResolveBibleAudioLabel returns the default audio catalog label for a Bible or Podcast.
 func (a *App) ResolveBibleAudioLabel(bible string) string {
-	return install.ResolveBibleAudioLabel(bible)
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer cancel()
+	s := a.cfg.GetSettings()
+	return install.ResolveBibleAudioLabelWithCustom(ctx, a.cfg.DataDir, a.cfg.CustomDir, s.DeveloperDataToken, bible)
 }
 
 // EstimateBibleAudio returns download size, required space, and free disk space for an audio package.
 func (a *App) EstimateBibleAudio(label string) install.AudioEstimate {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	return install.EstimateAudio(ctx, a.cfg.DataDir, label)
+	s := a.cfg.GetSettings()
+	return install.EstimateAudioWithCustom(ctx, a.cfg.DataDir, a.cfg.CustomDir, s.DeveloperDataToken, label)
 }
 
 // InstallBibleAudio downloads one recording, replacing that Bible's audio.
@@ -217,6 +234,7 @@ func (a *App) runLibrary(req install.Request) install.Report {
 	req.UserDir = a.cfg.UserDir
 	req.DataDir = a.cfg.DataDir
 	req.CustomDir = a.cfg.CustomDir
+	req.CustomToken = a.cfg.GetSettings().DeveloperDataToken
 	req.BeforeReplace = func() { db.CloseAll() }
 	req.Progress = func(p install.Progress) {
 		a.emit("library-progress", p)

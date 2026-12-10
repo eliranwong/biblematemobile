@@ -1,6 +1,6 @@
 import { callGo } from '../bridge/wails'
 import { useAppStore } from '../stores/appStore'
-import { clearTooltipCache, tooltipBibleNow } from './useTooltip'
+import { clearTooltipCache, hideTooltip, tooltipBibleNow } from './useTooltip'
 import { useAudioDownload } from './useAudioDownload'
 
 export interface VerseClickContext {
@@ -349,6 +349,7 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
       case 'downloadAudio': {
         const mod = String(args[0] || '')
         if (mod) {
+          hideTooltip()
           clearTooltipCache()
           void promptAudioDownload(mod, true)
         }
