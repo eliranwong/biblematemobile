@@ -37,7 +37,7 @@ BibleMate AI Mobile brings the complete **BibleMate AI Desktop** study engine to
 
 ## Get Started on Your Device
 
-Install **BibleMate AI** on Android from [**Google Play Store**](https://play.google.com/store/apps/details?id=ai.biblemate.mobile), or download pre-built binaries from [**GitHub Releases (v1.0.2)**](https://github.com/eliranwong/biblematemobile/releases/latest):
+Install **BibleMate AI** on Android from [**Google Play Store**](https://play.google.com/store/apps/details?id=ai.biblemate.mobile), or download pre-built binaries from [**GitHub Releases (v1.0.3)**](https://github.com/eliranwong/biblematemobile/releases/latest):
 
 - **Android (`BibleMateAI-Android-debug.apk.zip`)**: Extract `app-debug.apk` and sideload it directly onto your Android device (allow **Install unknown apps** when prompted), or install from a computer with `adb install -r app-debug.apk`.
 - **iOS / iPadOS (`BibleMateAI-iOS.ipa.zip`)**: Extract the unsigned `BibleMateAI.ipa` and sideload it onto your iPhone or iPad using **Sideloadly** (Mac/Windows), **AltStore**, or **SideStore** with your own Apple ID—or build directly from source with Xcode.
