@@ -712,54 +712,57 @@ const audioOpen = ref(false)
 const audioLabel = ref('')
 const audioOptions = ref<{ label: string; value: string }[]>([])
 const deleteAudioMode = ref(false)
-const audioSizeMap = ref<Record<string, number>>({})
 
 async function onToggleDeleteAudio(val: boolean) {
   if (!val) {
     deleteAudioMode.value = false
     return
   }
-  await syncDevTokenIfChanged()
-  const rows = (await callGo<{ label: string; installed: boolean; sizeBytes?: number }[]>('ListBibleAudio')) || []
-  const installed = rows.filter((row) => row.installed)
-  if (!installed.length) {
-    deleteAudioMode.value = false
-    $q.notify({ message: store.t('No installed audio found.'), type: 'info', timeout: 2000 })
-    return
-  }
-  deleteAudioMode.value = true
-}
-
-async function openAudio() {
-  await syncDevTokenIfChanged()
-  const rows = (await callGo<{ label: string; installed: boolean; sizeBytes?: number }[]>('ListBibleAudio')) || []
-  const sizes: Record<string, number> = {}
-  for (const row of rows) {
-    if (row.sizeBytes) sizes[row.label] = row.sizeBytes
-  }
-  audioSizeMap.value = sizes
-
-  if (deleteAudioMode.value) {
+  $q.loading?.show({ message: store.t('Installed Audio') })
+  try {
+    await syncDevTokenIfChanged()
+    const rows = (await callGo<{ label: string; installed: boolean }[]>('ListBibleAudio')) || []
     const installed = rows.filter((row) => row.installed)
     if (!installed.length) {
       deleteAudioMode.value = false
       $q.notify({ message: store.t('No installed audio found.'), type: 'info', timeout: 2000 })
       return
     }
-    audioOptions.value = installed.map((row) => ({
-      label: row.sizeBytes ? `${row.label} (${formatBytes(row.sizeBytes)})` : row.label,
-      value: row.label,
-    }))
-    if (!installed.some((r) => r.label === audioLabel.value)) {
-      audioLabel.value = installed[0].label
-    }
-  } else {
-    audioOptions.value = rows.map((row) => ({
-      label: row.installed ? `${row.label} ✓` : row.label,
-      value: row.label,
-    }))
+    deleteAudioMode.value = true
+  } finally {
+    $q.loading?.hide()
   }
-  audioOpen.value = true
+}
+
+async function openAudio() {
+  $q.loading?.show({ message: store.t(deleteAudioMode.value ? 'Installed Audio' : 'More Audio') })
+  try {
+    await syncDevTokenIfChanged()
+    const rows = (await callGo<{ label: string; installed: boolean }[]>('ListBibleAudio')) || []
+    if (deleteAudioMode.value) {
+      const installed = rows.filter((row) => row.installed)
+      if (!installed.length) {
+        deleteAudioMode.value = false
+        $q.notify({ message: store.t('No installed audio found.'), type: 'info', timeout: 2000 })
+        return
+      }
+      audioOptions.value = installed.map((row) => ({
+        label: row.label,
+        value: row.label,
+      }))
+      if (!installed.some((r) => r.label === audioLabel.value)) {
+        audioLabel.value = installed[0].label
+      }
+    } else {
+      audioOptions.value = rows.map((row) => ({
+        label: row.installed ? `${row.label} ✓` : row.label,
+        value: row.label,
+      }))
+    }
+    audioOpen.value = true
+  } finally {
+    $q.loading?.hide()
+  }
 }
 
 function downloadAudio() {
@@ -768,11 +771,17 @@ function downloadAudio() {
   if (label) void promptAudioDownload(label, false)
 }
 
-function confirmDeleteAudio() {
+async function confirmDeleteAudio() {
   const label = audioLabel.value
   if (!label) return
   audioOpen.value = false
-  const bytes = audioSizeMap.value[label] || 0
+  let bytes = 0
+  $q.loading?.show({ message: store.t('Delete Audio') })
+  try {
+    bytes = (await callGo<number>('GetBibleAudioSize', label)) || 0
+  } finally {
+    $q.loading?.hide()
+  }
   const msg = bytes > 0
     ? `${label}\n\n${store.t('Space to be freed')}: ${formatBytes(bytes)}`
     : label

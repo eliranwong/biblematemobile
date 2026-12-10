@@ -210,34 +210,44 @@ func AudioChoicesWithCustom(ctx context.Context, dataDir, customDir, token strin
 	out := make([]map[string]any, 0, len(catalog))
 	for _, item := range catalog {
 		dir := audioTargetDirFor(dataDir, customDir, item)
-		installed := dirHasFiles(dir)
-		var sizeBytes int64
-		if installed {
-			sizeBytes = dirSizeBytes(dir)
-		}
 		out = append(out, map[string]any{
 			"label":     item.Label,
 			"module":    item.Module,
-			"installed": installed,
-			"sizeBytes": sizeBytes,
+			"installed": dirHasFiles(dir),
 			"custom":    item.Custom,
 		})
 	}
 	return out
 }
 
-// DeleteAudioWithCustom removes an installed audio package and returns the freed bytes.
-func DeleteAudioWithCustom(ctx context.Context, dataDir, customDir, token, label string) (int64, error) {
+func resolveAudioByLabelForDisk(ctx context.Context, dataDir, customDir, token, label string) (audioModule, bool) {
 	item, ok := AudioByLabelWithCustom(ctx, dataDir, customDir, token, label)
 	if !ok && customDir != "" {
 		for _, c := range loadCachedCatalog(filepath.Join(customDir, ".custom_catalog.json"), true) {
 			if c.Label == label {
-				item = c
-				ok = true
-				break
+				return c, true
 			}
 		}
 	}
+	return item, ok
+}
+
+// AudioSizeWithCustom returns the total disk size in bytes for a single installed audio package.
+func AudioSizeWithCustom(ctx context.Context, dataDir, customDir, token, label string) int64 {
+	item, ok := resolveAudioByLabelForDisk(ctx, dataDir, customDir, token, label)
+	if !ok {
+		return 0
+	}
+	dir := audioTargetDirFor(dataDir, customDir, item)
+	if !dirHasFiles(dir) {
+		return 0
+	}
+	return dirSizeBytes(dir)
+}
+
+// DeleteAudioWithCustom removes an installed audio package and returns the freed bytes.
+func DeleteAudioWithCustom(ctx context.Context, dataDir, customDir, token, label string) (int64, error) {
+	item, ok := resolveAudioByLabelForDisk(ctx, dataDir, customDir, token, label)
 	if !ok {
 		return 0, fmt.Errorf("unknown audio %s", label)
 	}

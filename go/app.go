@@ -220,6 +220,14 @@ func (a *App) InstallBibleAudio(label string) install.Report {
 	return report
 }
 
+// GetBibleAudioSize returns the installed size in bytes for one audio package.
+func (a *App) GetBibleAudioSize(label string) int64 {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	s := a.cfg.GetSettings()
+	return install.AudioSizeWithCustom(ctx, a.cfg.DataDir, a.cfg.CustomDir, s.DeveloperDataToken, label)
+}
+
 // DeleteBibleAudio removes an installed audio package and rescans local resources.
 func (a *App) DeleteBibleAudio(label string) map[string]any {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
