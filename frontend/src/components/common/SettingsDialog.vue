@@ -403,7 +403,33 @@
           <div class="bm-settings-col">
             <div class="text-subtitle2">{{ store.t('Data') }}</div>
             <div class="bm-inline">
-              <q-btn outline no-caps color="primary" :label="store.t('More Audio')" @click="openAudio" />
+              <q-btn
+                outline
+                no-caps
+                :color="deleteAudioMode ? 'negative' : 'primary'"
+                :label="store.t(deleteAudioMode ? 'Installed Audio' : 'More Audio')"
+                @click="openAudio"
+              />
+              <q-toggle
+                v-if="!deleteAudioMode"
+                :model-value="store.settings.replace_audio === true"
+                :label="store.t('Replace')"
+                @update:model-value="val => { store.settings.replace_audio = val; void callGo('SaveSettings', store.settings) }"
+              >
+                <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">
+                  {{ store.t('Overwrite existing audio files when downloading. When off, only missing or updated files are downloaded.') }}
+                </q-tooltip>
+              </q-toggle>
+              <q-toggle
+                :model-value="deleteAudioMode"
+                color="negative"
+                :label="store.t('Delete')"
+                @update:model-value="onToggleDeleteAudio"
+              >
+                <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">
+                  {{ store.t('Switch to delete mode to remove installed audio sets and free storage space.') }}
+                </q-tooltip>
+              </q-toggle>
             </div>
             <q-input
               v-model="store.settings.developer_data_token"
@@ -500,16 +526,26 @@
 
   <q-dialog v-model="audioOpen">
     <q-card style="width: min(94vw, 520px); max-width: 94vw">
-      <q-card-section class="text-h6">{{ store.t('More Audio') }}</q-card-section>
+      <q-card-section class="text-h6">{{ store.t(deleteAudioMode ? 'Installed Audio' : 'More Audio') }}</q-card-section>
       <q-card-section class="q-pt-none text-body2">
-        {{ store.t('Download Bible audio, word-level pronunciation, or Bible Podcast on demand. Choosing another edition replaces the audio already installed for that module.') }}
+        {{ store.t(deleteAudioMode
+          ? 'Select an installed audio set to delete and free storage space.'
+          : 'Download Bible audio, word-level pronunciation, or Bible Podcast on demand. Choosing another edition replaces the audio already installed for that module.') }}
       </q-card-section>
       <q-card-section>
         <q-select v-model="audioLabel" :options="audioOptions" emit-value map-options outlined dense :label="store.t('Audio')" />
       </q-card-section>
       <q-card-actions align="right">
         <q-btn flat no-caps :label="store.t('Cancel')" v-close-popup />
-        <q-btn color="primary" no-caps :label="store.t('Download')" :disable="!audioLabel" @click="downloadAudio" />
+        <q-btn
+          v-if="deleteAudioMode"
+          color="negative"
+          no-caps
+          :label="store.t('Delete')"
+          :disable="!audioLabel"
+          @click="confirmDeleteAudio"
+        />
+        <q-btn v-else color="primary" no-caps :label="store.t('Download')" :disable="!audioLabel" @click="downloadAudio" />
       </q-card-actions>
     </q-card>
   </q-dialog>
@@ -519,7 +555,8 @@
 import { computed, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
-import { useAudioDownload } from '../../composables/useAudioDownload'
+import { formatBytes, useAudioDownload } from '../../composables/useAudioDownload'
+import { clearTooltipCache } from '../../composables/useTooltip'
 import { useAppStore } from '../../stores/appStore'
 import {
   SHORTCUT_ITEMS,
@@ -654,14 +691,54 @@ async function resetSettings() {
 const audioOpen = ref(false)
 const audioLabel = ref('')
 const audioOptions = ref<{ label: string; value: string }[]>([])
+const deleteAudioMode = ref(false)
+const audioSizeMap = ref<Record<string, number>>({})
+
+async function onToggleDeleteAudio(val: boolean) {
+  if (!val) {
+    deleteAudioMode.value = false
+    return
+  }
+  await syncDevTokenIfChanged()
+  const rows = (await callGo<{ label: string; installed: boolean; sizeBytes?: number }[]>('ListBibleAudio')) || []
+  const installed = rows.filter((row) => row.installed)
+  if (!installed.length) {
+    deleteAudioMode.value = false
+    $q.notify({ message: store.t('No installed audio found.'), type: 'info', timeout: 2000 })
+    return
+  }
+  deleteAudioMode.value = true
+}
 
 async function openAudio() {
   await syncDevTokenIfChanged()
-  const rows = (await callGo<{ label: string; installed: boolean }[]>('ListBibleAudio')) || []
-  audioOptions.value = rows.map((row) => ({
-    label: row.installed ? `${row.label} ✓` : row.label,
-    value: row.label,
-  }))
+  const rows = (await callGo<{ label: string; installed: boolean; sizeBytes?: number }[]>('ListBibleAudio')) || []
+  const sizes: Record<string, number> = {}
+  for (const row of rows) {
+    if (row.sizeBytes) sizes[row.label] = row.sizeBytes
+  }
+  audioSizeMap.value = sizes
+
+  if (deleteAudioMode.value) {
+    const installed = rows.filter((row) => row.installed)
+    if (!installed.length) {
+      deleteAudioMode.value = false
+      $q.notify({ message: store.t('No installed audio found.'), type: 'info', timeout: 2000 })
+      return
+    }
+    audioOptions.value = installed.map((row) => ({
+      label: row.sizeBytes ? `${row.label} (${formatBytes(row.sizeBytes)})` : row.label,
+      value: row.label,
+    }))
+    if (!installed.some((r) => r.label === audioLabel.value)) {
+      audioLabel.value = installed[0].label
+    }
+  } else {
+    audioOptions.value = rows.map((row) => ({
+      label: row.installed ? `${row.label} ✓` : row.label,
+      value: row.label,
+    }))
+  }
   audioOpen.value = true
 }
 
@@ -669,6 +746,42 @@ function downloadAudio() {
   const label = audioLabel.value
   audioOpen.value = false
   if (label) void promptAudioDownload(label, false)
+}
+
+function confirmDeleteAudio() {
+  const label = audioLabel.value
+  if (!label) return
+  audioOpen.value = false
+  const bytes = audioSizeMap.value[label] || 0
+  const msg = bytes > 0
+    ? `${label}\n\n${store.t('Space to be freed')}: ${formatBytes(bytes)}`
+    : label
+  $q.dialog({
+    title: store.t('Delete Audio'),
+    message: msg,
+    style: 'white-space: pre-line',
+    cancel: { label: store.t('Cancel'), flat: true, noCaps: true },
+    ok: { label: store.t('Delete'), color: 'negative', noCaps: true },
+  }).onOk(async () => {
+    const res = await callGo<{ freedBytes?: number; error?: string }>('DeleteBibleAudio', label)
+    if (res?.error) {
+      $q.notify({ message: res.error, type: 'negative' })
+      return
+    }
+    clearTooltipCache()
+    store.resources = await callGo('GetResources')
+    const freed = res?.freedBytes || bytes
+    $q.notify({
+      message: freed > 0 ? `${store.t('Audio deleted')} (${formatBytes(freed)} ${store.t('freed')})` : store.t('Audio deleted'),
+      type: 'positive',
+      timeout: 2200,
+    })
+    const remaining = (await callGo<{ installed: boolean }[]>('ListBibleAudio')) || []
+    if (!remaining.some((r) => r.installed)) {
+      deleteAudioMode.value = false
+    }
+    audioLabel.value = ''
+  })
 }
 let snapshot: Record<string, any> | null = null
 let saving = false

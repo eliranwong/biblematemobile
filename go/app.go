@@ -212,11 +212,26 @@ func (a *App) EstimateBibleAudio(label string) install.AudioEstimate {
 	return install.EstimateAudioWithCustom(ctx, a.cfg.DataDir, a.cfg.CustomDir, s.DeveloperDataToken, label)
 }
 
-// InstallBibleAudio downloads one recording, replacing that Bible's audio.
+// InstallBibleAudio downloads one recording, optionally overwriting existing audio files.
 func (a *App) InstallBibleAudio(label string) install.Report {
-	report := a.runLibrary(install.Request{AudioLabel: label})
+	s := a.cfg.GetSettings()
+	report := a.runLibrary(install.Request{AudioLabel: label, ReplaceAudio: s.ReplaceAudio})
 	a.cfg.ScanResources()
 	return report
+}
+
+// DeleteBibleAudio removes an installed audio package and rescans local resources.
+func (a *App) DeleteBibleAudio(label string) map[string]any {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	s := a.cfg.GetSettings()
+	freed, err := install.DeleteAudioWithCustom(ctx, a.cfg.DataDir, a.cfg.CustomDir, s.DeveloperDataToken, label)
+	a.cfg.ScanResources()
+	out := map[string]any{"freedBytes": freed}
+	if err != nil {
+		out["error"] = err.Error()
+	}
+	return out
 }
 
 func (a *App) runLibrary(req install.Request) install.Report {

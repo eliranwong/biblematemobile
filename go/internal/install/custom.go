@@ -190,20 +190,72 @@ func AudioByLabelWithCustom(ctx context.Context, dataDir, customDir, token, labe
 	return audioModule{}, false
 }
 
+func dirSizeBytes(dir string) int64 {
+	var total int64
+	_ = filepath.WalkDir(dir, func(_ string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		if info, err := d.Info(); err == nil {
+			total += info.Size()
+		}
+		return nil
+	})
+	return total
+}
+
 // AudioChoicesWithCustom lists public audio choices and (when token is valid) custom audio choices.
 func AudioChoicesWithCustom(ctx context.Context, dataDir, customDir, token string) []map[string]any {
 	catalog := LoadAudioCatalog(ctx, dataDir, customDir, token)
 	out := make([]map[string]any, 0, len(catalog))
 	for _, item := range catalog {
 		dir := audioTargetDirFor(dataDir, customDir, item)
+		installed := dirHasFiles(dir)
+		var sizeBytes int64
+		if installed {
+			sizeBytes = dirSizeBytes(dir)
+		}
 		out = append(out, map[string]any{
 			"label":     item.Label,
 			"module":    item.Module,
-			"installed": dirHasFiles(dir),
+			"installed": installed,
+			"sizeBytes": sizeBytes,
 			"custom":    item.Custom,
 		})
 	}
 	return out
+}
+
+// DeleteAudioWithCustom removes an installed audio package and returns the freed bytes.
+func DeleteAudioWithCustom(ctx context.Context, dataDir, customDir, token, label string) (int64, error) {
+	item, ok := AudioByLabelWithCustom(ctx, dataDir, customDir, token, label)
+	if !ok && customDir != "" {
+		for _, c := range loadCachedCatalog(filepath.Join(customDir, ".custom_catalog.json"), true) {
+			if c.Label == label {
+				item = c
+				ok = true
+				break
+			}
+		}
+	}
+	if !ok {
+		return 0, fmt.Errorf("unknown audio %s", label)
+	}
+	dir := audioTargetDirFor(dataDir, customDir, item)
+	if !dirHasFiles(dir) {
+		return 0, nil
+	}
+	freed := dirSizeBytes(dir)
+	if err := os.RemoveAll(dir); err != nil {
+		return 0, err
+	}
+	if item.Module != "Podcast" {
+		parent := filepath.Dir(dir)
+		if entries, err := os.ReadDir(parent); err == nil && len(entries) == 0 {
+			_ = os.Remove(parent)
+		}
+	}
+	return freed, nil
 }
 
 // ResolveBibleAudioLabelWithCustom picks the default audio catalog label for a Bible module across public and custom catalogs.

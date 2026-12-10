@@ -193,6 +193,7 @@ type UserSettings struct {
 	Layout                     int               `json:"layout"` // 1=Bible, 2=Both, 3=Tools
 	DataDirOverride            string            `json:"data_dir_override"`
 	DeveloperDataToken         string            `json:"developer_data_token"`
+	ReplaceAudio               bool              `json:"replace_audio"`
 	EnableLocalHTTPAPI         bool              `json:"enable_local_http_api"`
 	HTTPPort                   int               `json:"http_port"`
 	VersesLimit                int               `json:"verses_limit"`

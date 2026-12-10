@@ -40,8 +40,10 @@ type Request struct {
 	CustomDir     string
 	BeforeReplace func()
 	Progress      func(Progress)
-	// AudioLabel, when set, installs only that Bible audio and replaces it.
+	// AudioLabel, when set, installs only that Bible audio.
 	AudioLabel string
+	// ReplaceAudio, when true, overwrites existing audio files during download.
+	ReplaceAudio bool
 	// CustomToken, when set and valid, enables accordbible/data_custom and private audio sync.
 	CustomToken string
 }
@@ -244,7 +246,7 @@ func Prepare(ctx context.Context, req Request) Report {
 			if err := syncPodcast(ctx, req, &report, emit); err != nil && ctx.Err() == nil {
 				report.Errors = append(report.Errors, err.Error())
 			}
-		} else if err := syncAudio(ctx, req, item, true, &report, emit); err != nil && ctx.Err() == nil {
+		} else if err := syncAudio(ctx, req, item, req.ReplaceAudio, &report, emit); err != nil && ctx.Err() == nil {
 			report.Errors = append(report.Errors, err.Error())
 		}
 		finish(&report, req.DataDir)
@@ -652,9 +654,6 @@ func syncAudio(ctx context.Context, req Request, item audioModule, force bool, r
 		ctx = WithToken(ctx, req.CustomToken)
 	}
 	dir := audioTargetDirFor(req.DataDir, req.CustomDir, item)
-	if force {
-		_ = os.RemoveAll(dir)
-	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
