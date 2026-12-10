@@ -76,7 +76,7 @@
             <q-input v-if="verses.length" v-model="filter" dense outlined class="col-4" :placeholder="store.t('Filter verses')" />
           </div>
           <div v-if="verses.length" class="row items-center q-px-sm q-gutter-xs">
-            <q-btn flat dense no-caps icon="bar_chart" :label="showChart ? store.t('Hide distribution') : store.t('Distribution Analysis')" @click="showChart = !showChart" />
+            <q-btn flat dense no-caps icon="bar_chart" :label="showChart ? store.t('Hide') : store.t('Distribution')" @click="showChart = !showChart" />
             <q-btn v-if="showChart && chartBars.length" flat dense round icon="image" @click="exportChart">
               <q-tooltip>{{ store.t('Export image') }}</q-tooltip>
             </q-btn>
@@ -371,13 +371,14 @@ async function copyVisible() {
   $q.notify({ message: store.t('Copied'), type: 'positive', timeout: 1200 })
 }
 
-function exportChart() {
-  downloadBarChart({
+async function exportChart() {
+  const saved = await downloadBarChart({
     title: `${topicTitle.value} (${chartBars.value.reduce((sum, bar) => sum + bar.count, 0)})`,
     bars: chartBars.value.map((bar) => ({ label: bar.label, count: bar.count })),
     filename: `${props.tab.title}_${(activeKey.value || 'topic').replace(/[^\w\-]+/g, '_')}`,
     dark: !!store.settings.dark_mode,
   })
+  if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
 }
 
 function clearChartFilter() {

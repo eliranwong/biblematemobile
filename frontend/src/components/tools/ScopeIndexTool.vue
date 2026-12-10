@@ -4,7 +4,7 @@
       <q-btn flat dense round icon="chevron_left" @click="step(-1)">
         <q-tooltip>{{ store.t('Previous') }}</q-tooltip>
       </q-btn>
-      <q-input v-model="passage" dense outlined style="min-width: 100px; flex: 1 1 110px; max-width: 240px" :placeholder="store.bookName(43, true) + (isChapter ? ' 3' : '')" enterkeyhint="go" @keydown.enter.prevent="jump" />
+      <q-input v-model="passage" dense outlined style="min-width: 68px; flex: 1 1 90px; max-width: 240px" :placeholder="store.bookName(43, true) + (isChapter ? ' 3' : '')" enterkeyhint="go" @keydown.enter.prevent="jump" />
       <q-btn dense color="primary" icon="search" @click="jump">
         <q-tooltip>{{ store.t('Search') }}</q-tooltip>
       </q-btn>

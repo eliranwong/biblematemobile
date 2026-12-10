@@ -131,6 +131,7 @@ type UserSettings struct {
 	SecondaryBible             string            `json:"secondary_bible"`
 	FavoriteCommentary         string            `json:"favorite_commentary"`
 	FavoriteCommentaries       []string          `json:"favorite_commentaries"`
+	FavoriteTool               string            `json:"favorite_tool"`
 	FavoriteEncyclopedia       string            `json:"favorite_encyclopedia"`
 	FavoriteBook               string            `json:"favorite_book"`
 	FavoriteLexicon            string            `json:"favorite_lexicon"`
@@ -219,6 +220,7 @@ func DefaultUserSettings() UserSettings {
 		SecondaryBible:          "KJV",
 		FavoriteCommentary:      "AIC",
 		FavoriteCommentaries:    []string{},
+		FavoriteTool:            "Xrefs",
 		FavoriteEncyclopedia:    "ISB",
 		FavoriteLexicon:         "Morphology",
 		HebrewLexicon:           "TBESH",

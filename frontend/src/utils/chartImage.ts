@@ -1,10 +1,12 @@
-export function downloadBarChart(opts: {
+import { callGo } from '../bridge/wails'
+
+export async function downloadBarChart(opts: {
   title: string
   bars: { label: string; count: number }[]
   filename: string
   color?: string
   dark?: boolean
-}) {
+}): Promise<string> {
   const rowH = 28
   const width = 960
   const height = Math.max(160, opts.bars.length * rowH + 72)
@@ -13,7 +15,7 @@ export function downloadBarChart(opts: {
   canvas.width = width * scale
   canvas.height = height * scale
   const ctx = canvas.getContext('2d')
-  if (!ctx) return
+  if (!ctx) return ''
   ctx.scale(scale, scale)
   const bg = opts.dark ? '#1f2937' : '#ffffff'
   const ink = opts.dark ? '#e5e7eb' : '#1f2937'
@@ -43,8 +45,6 @@ export function downloadBarChart(opts: {
     ctx.textAlign = 'left'
     ctx.fillText(String(bar.count), barLeft + w + 8, y + 16)
   })
-  const link = document.createElement('a')
-  link.href = canvas.toDataURL('image/png')
-  link.download = opts.filename.endsWith('.png') ? opts.filename : `${opts.filename}.png`
-  link.click()
+  const name = opts.filename.endsWith('.png') ? opts.filename : `${opts.filename}.png`
+  return (await callGo<string>('SavePNG', name, canvas.toDataURL('image/png'))) || ''
 }

@@ -60,8 +60,8 @@
       <div v-if="!panes.length" class="text-grey text-center q-pa-lg">{{ store.t('Choose a tool to open a pane.') }}</div>
       <div v-else class="row q-col-gutter-sm">
         <div v-for="(pane, idx) in panes" :key="pane.id" :class="pane.maximized ? 'col-12' : ''" :style="pane.maximized ? undefined : paneStyle">
-          <q-card flat bordered class="column" :class="{ 'bm-multi-panel': !pane.collapsed }" :style="{ '--bm-multi-scale': String(scale) }">
-            <div class="row items-center no-wrap q-px-xs bm-minimal-hide" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
+          <q-card flat bordered class="column overflow-hidden full-width" :class="{ 'bm-multi-panel': !pane.collapsed }" :style="{ '--bm-multi-scale': String(scale), minWidth: 0 }">
+            <div class="row items-center no-wrap q-px-xs bm-minimal-hide bm-multi-header" style="border-bottom: 1px solid rgba(128,128,128,0.2); overflow-x: auto; min-width: 0">
               <q-select
                 :model-value="pane.tool"
                 :options="toolChoices"
@@ -71,9 +71,10 @@
                 borderless
                 options-dense
                 class="col"
+                style="min-width: 72px"
                 @update:model-value="setTool(idx, String($event || ''))"
               />
-              <div class="text-caption text-grey q-mr-xs">{{ store.bookName(pane.view.b) }} {{ pane.view.c }}:{{ pane.view.v }}</div>
+              <div class="text-caption text-grey q-mr-xs no-wrap">{{ store.bookName(pane.view.b) }} {{ pane.view.c }}:{{ pane.view.v }}</div>
               <q-btn flat dense round size="sm" icon="sync" :color="pane.sync ? 'primary' : 'grey'" @click="toggleSync(idx)">
                 <q-tooltip>{{ store.t(pane.sync ? 'Sync with Bible (On)' : 'Sync with Bible (Off)') }}</q-tooltip>
               </q-btn>
@@ -96,7 +97,7 @@
                 <q-tooltip>{{ store.t('Close Pane') }}</q-tooltip>
               </q-btn>
             </div>
-            <div v-show="!pane.collapsed" class="col overflow-hidden">
+            <div v-show="!pane.collapsed" class="col overflow-hidden" style="min-width: 0; width: 100%">
               <CommentaryTool v-if="pane.tool === 'Commentary'" :tab="pane.view" />
               <MorphologyTool v-else-if="pane.tool === 'Morphology'" :tab="pane.view" />
               <CrossReferencesTool v-else-if="pane.tool === 'Xrefs' || pane.tool === 'Treasury'" :tab="pane.view" />
@@ -421,5 +422,11 @@ function removePreset(name: string) {
 .bm-multi-panel {
   height: calc((100vh - 160px) * var(--bm-multi-scale, 1));
   min-height: calc(220px * var(--bm-multi-scale, 1));
+}
+.bm-multi-header > :not(.col) {
+  flex-shrink: 0;
+}
+.bm-multi-panel :deep(.column > .row.no-wrap) {
+  overflow-x: auto;
 }
 </style>

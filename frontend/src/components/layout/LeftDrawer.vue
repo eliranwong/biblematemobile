@@ -30,7 +30,7 @@
         </q-item>
 
         <q-separator class="q-my-sm" />
-        <q-item-label header class="text-weight-bold text-primary">{{ store.t('Search') }}</q-item-label>
+        <q-item-label header class="text-weight-bold text-primary">{{ store.t('Search Tools') }}</q-item-label>
         <q-item clickable class="bm-tool-launch" v-for="s in searchTools" :key="s.id" @click="openTool(s.id)">
           <q-item-section avatar><q-icon :name="s.icon" size="xs" /></q-item-section>
           <q-item-section>{{ store.t(s.label) }}</q-item-section>

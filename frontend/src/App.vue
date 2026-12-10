@@ -43,8 +43,8 @@
           >
             <q-tooltip>{{ store.t('Notes') }}</q-tooltip>
           </q-btn>
-          <q-btn flat dense round icon="smart_toy" class="q-mr-xs" @click.stop="store.focusAgents()">
-            <q-tooltip>{{ shortcutHint('BibleMate Agents', 'agents') }}</q-tooltip>
+          <q-btn flat dense round :icon="toolIcon[favoriteTool] || 'link'" class="q-mr-xs" @click.stop="openFavoriteTool()">
+            <q-tooltip>{{ favoriteTool === 'Agents' ? shortcutHint('BibleMate Agents', 'agents') : store.t(toolLabel[favoriteTool] || favoriteTool) }}</q-tooltip>
           </q-btn>
           <q-btn
             flat
@@ -281,11 +281,26 @@
 
     <q-footer v-if="isPhone && !store.minimalMode" elevated class="bg-primary text-white bm-mobile-footer">
       <q-tabs dense no-caps align="justify" active-color="secondary" indicator-color="secondary" :model-value="mobileNavTab">
-        <q-tab name="bible" icon="menu_book" :label="store.t('Bible')" @click="store.setLayout(1)" />
-        <q-tab name="split" icon="vertical_split" :label="store.t('Split')" @click="store.setLayout(2)" />
-        <q-tab name="tools" icon="handyman" :label="store.t('Tools')" @click="store.setLayout(3)" />
-        <q-tab name="ai" icon="smart_toy" label="AI" @click="openMobileAI" />
-        <q-tab name="more" icon="apps" :label="store.t('More')" @click="store.leftDrawerOpen = !store.leftDrawerOpen" />
+        <q-tab name="bible" icon="menu_book" :label="store.t('Bible')" @click="store.setLayout(1)">
+          <q-tooltip>{{ store.t('Bible Area Only') }}</q-tooltip>
+        </q-tab>
+        <q-tab name="split" icon="vertical_split" :label="store.t('Split')" @click="store.setLayout(2)">
+          <q-tooltip>{{ store.t('Bible + Tool Areas') }}</q-tooltip>
+        </q-tab>
+        <q-tab name="tools" icon="handyman" :label="store.t('Tools')" @click="store.setLayout(3)">
+          <q-tooltip>{{ store.t('Tool Area Only') }}</q-tooltip>
+        </q-tab>
+        <q-tab
+          name="ai"
+          :icon="toolIcon[favoriteTool] || 'link'"
+          :label="store.t(toolShortLabel[favoriteTool] || toolLabel[favoriteTool] || favoriteTool)"
+          @click="openFavoriteTool(true)"
+        >
+          <q-tooltip>{{ store.t(toolLabel[favoriteTool] || favoriteTool) }}</q-tooltip>
+        </q-tab>
+        <q-tab name="more" icon="apps" :label="store.t('More')" @click="store.leftDrawerOpen = !store.leftDrawerOpen">
+          <q-tooltip>{{ store.t('Left Menu Drawer') }}</q-tooltip>
+        </q-tab>
       </q-tabs>
     </q-footer>
 
@@ -380,7 +395,7 @@ import ParousiaView from './components/teachings/ParousiaView.vue'
 import CollectionTool from './components/tools/CollectionTool.vue'
 import NamesTool from './components/tools/NamesTool.vue'
 import AiChatView from './components/ai/AiChatView.vue'
-import { isNoteToolId, isSearchTool, noteTabPayload, searchToolIds, studyToolIds, toolLabel, toolOptions } from './utils/toolMenu'
+import { favoriteToolTabTitle, isNoteToolId, isSearchTool, noteTabPayload, openQuickTool, searchToolIds, studyToolIds, toolIcon, toolLabel, toolOptions, toolShortLabel } from './utils/toolMenu'
 import { groupedBibleOptions, verseComparisonBibles } from './utils/bibleOptions'
 import { type PrintScope, shareActiveArea } from './utils/print'
 import {
@@ -410,6 +425,7 @@ function chooseShare(scope: PrintScope) {
 }
 
 const store = useAppStore()
+const favoriteTool = computed(() => store.settings.favorite_tool || 'Xrefs')
 const keepMedia = computed(() => store.settings.keep_audio_playing === true)
 const keptMediaTabs = computed(() => store.area2Tabs.filter((t) => t.title === 'Audio' || t.title === 'Podcast' || t.title === 'MultiTool'))
 const $q = useQuasar()
@@ -417,12 +433,12 @@ const isPhone = computed(() => $q.screen.width < 768)
 const mobileNavTab = computed(() => {
   if (layout.value === 1) return 'bible'
   if (layout.value === 2) return 'split'
-  if (store.activeTab2?.title === 'Agents') return 'ai'
+  if (store.activeTab2?.title === favoriteToolTabTitle(favoriteTool.value)) return 'ai'
   return 'tools'
 })
-function openMobileAI() {
-  store.focusAgents()
-  if (layout.value === 1) {
+function openFavoriteTool(fromMobileFooter = false) {
+  openQuickTool(store, favoriteTool.value)
+  if (fromMobileFooter && layout.value === 1) {
     store.setLayout(3)
   }
 }
@@ -827,12 +843,40 @@ watch(() => store.appUpdateNonce, (n) => {
   if (n) void reviewAppUpdate(true)
 })
 
+function dismissOrphanQuasarTooltips() {
+  document.querySelectorAll<HTMLElement>('.q-tooltip[id]').forEach((tip) => {
+    const anchor = document.querySelector(`[aria-describedby~="${CSS.escape(tip.id)}"]`)
+    if (!anchor || anchor.getClientRects().length === 0) {
+      anchor?.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false }))
+    }
+  })
+}
+
+function onDocClickDismissTooltips(evt: MouseEvent) {
+  const target = evt.target as Element | null
+  if (target) {
+    target.closest('button, .q-btn, .q-item, [role="button"]')?.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false }))
+    document.querySelectorAll<HTMLElement>('.q-tooltip[id]').forEach((tip) => {
+      const anchor = document.querySelector(`[aria-describedby~="${CSS.escape(tip.id)}"]`)
+      if (anchor && (anchor === target || anchor.contains(target))) {
+        anchor.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false }))
+      }
+    })
+  }
+  window.setTimeout(dismissOrphanQuasarTooltips, 60)
+}
+
+watch(() => [store.activeArea1Tab, store.activeArea2Tab, layout.value], () => {
+  window.setTimeout(dismissOrphanQuasarTooltips, 60)
+})
+
 onMounted(async () => {
   window.addEventListener('resize', () => {
     isPortrait.value = window.innerWidth < window.innerHeight
   })
   window.addEventListener('keydown', onNavKey, true)
   window.addEventListener('bm-open-share', openShare)
+  document.addEventListener('click', onDocClickDismissTooltips, true)
   setupGlobalBibleEvents((b, c, v, bible, root) => {
     verseCtxMenu.value?.show(b, c, v, bible, root)
   })
@@ -885,6 +929,7 @@ onUnmounted(() => {
   offLibrary?.()
   window.removeEventListener('keydown', onNavKey, true)
   window.removeEventListener('bm-open-share', openShare)
+  document.removeEventListener('click', onDocClickDismissTooltips, true)
 })
 </script>
 
@@ -918,6 +963,10 @@ onUnmounted(() => {
 .bm-mobile-footer .q-tab__label {
   font-size: 11px;
   line-height: 1.15;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 @media (max-width: 767px) {
   .bm-tabs-bar .q-tab {

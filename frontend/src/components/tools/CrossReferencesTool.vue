@@ -49,7 +49,7 @@
     </div>
 
     <div v-if="!isTreasury && verses.length" class="row items-center q-px-sm q-py-xs q-gutter-xs">
-      <q-btn flat dense no-caps icon="bar_chart" :label="showChart ? store.t('Hide distribution') : store.t('Distribution Analysis')" @click="showChart = !showChart" />
+      <q-btn flat dense no-caps icon="bar_chart" :label="showChart ? store.t('Hide') : store.t('Distribution')" @click="showChart = !showChart" />
       <q-btn v-if="showChart && chartBars.length" flat dense round icon="image" @click="exportChart">
         <q-tooltip>{{ store.t('Export image') }}</q-tooltip>
       </q-btn>
@@ -193,7 +193,7 @@ function pickBook(name: string) {
 const lastQuery = ref('')
 const filterText = ref('')
 const loading = ref(false)
-const showChart = ref(!props.compact)
+const showChart = ref(!props.compact && $q.screen.width >= 768)
 const bookFilter = ref<number | null>(null)
 const chapterFilter = ref<number | null>(null)
 
@@ -412,14 +412,15 @@ function openBibleHere(v: XrefVerse, newTab: boolean) {
   }, newTab || props.tab.id.includes('__'))
 }
 
-function exportChart() {
+async function exportChart() {
   const title = query.value.trim() || referenceForTab()
-  downloadBarChart({
+  const saved = await downloadBarChart({
     title: `${title} (${chartBars.value.reduce((sum, bar) => sum + bar.count, 0)})`,
     bars: chartBars.value.map((bar) => ({ label: bar.label, count: bar.count })),
     filename: `xref_${title.replace(/[^\w\-]+/g, '_')}`,
     dark: !!store.settings.dark_mode,
   })
+  if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
 }
 
 async function copyVerse(v: XrefVerse) {

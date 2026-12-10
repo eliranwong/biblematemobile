@@ -146,7 +146,7 @@
         size="sm"
         icon="bar_chart"
         :color="showChart ? 'primary' : undefined"
-        :label="store.t(showChart ? 'Hide distribution' : 'Distribution Analysis')"
+        :label="store.t(showChart ? 'Hide' : 'Distribution')"
         @click="toggleDistribution"
       />
       <span class="text-caption text-secondary">{{ store.t('OT') }} {{ otCount }} · {{ store.t('NT') }} {{ ntCount }} · {{ matchTotal }}</span>
@@ -779,13 +779,14 @@ function applyMorph(morphology: string) {
   runSearch()
 }
 
-function exportChart() {
-  downloadBarChart({
+async function exportChart() {
+  const saved = await downloadBarChart({
     title: `${query.value.trim()} (${otCount.value + ntCount.value})`,
     bars: chartBars.value.map((bar) => ({ label: bar.label, count: bar.count })),
     filename: 'verse_distribution',
     dark: !!store.settings.dark_mode,
   })
+  if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
 }
 
 function exportMorphChart() {

@@ -221,6 +221,25 @@
           </div>
           <div class="bm-span-12">
             <q-select
+              :model-value="store.settings.favorite_tool || 'Xrefs'"
+              :options="favoriteToolOptions"
+              emit-value
+              map-options
+              outlined
+              dense
+              :label="store.t('Favorite Tool')"
+              @update:model-value="store.settings.favorite_tool = $event"
+            >
+              <template #option="scope">
+                <q-item v-bind="scope.itemProps">
+                  <q-item-section avatar><q-icon :name="scope.opt.icon" size="xs" /></q-item-section>
+                  <q-item-section>{{ scope.opt.label }}</q-item-section>
+                </q-item>
+              </template>
+            </q-select>
+          </div>
+          <div class="bm-span-12">
+            <q-select
               :model-value="store.settings.favorite_commentaries || []"
               :options="commentaryOptions"
               emit-value
@@ -557,6 +576,7 @@ import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { formatBytes, useAudioDownload } from '../../composables/useAudioDownload'
 import { clearTooltipCache } from '../../composables/useTooltip'
+import { paneToolOptions, toolIcon, toolLabel } from '../../utils/toolMenu'
 import { useAppStore } from '../../stores/appStore'
 import {
   SHORTCUT_ITEMS,
@@ -788,6 +808,11 @@ let saving = false
 
 const originalModes = new Set(['ORB', 'OIB', 'OPB', 'ODB', 'OLB'])
 const translationBibles = computed(() => (store.resources.bibles || []).filter((name) => !originalModes.has(name)))
+const favoriteToolOptions = computed(() => paneToolOptions.map((id) => ({
+  label: store.t(toolLabel[id] || id),
+  value: id,
+  icon: toolIcon[id] || 'build',
+})))
 const commentaryOptions = computed(() => (store.resources.commentaries || []).map((code) => {
   const name = store.resources.commentary_names?.[code]
   return { label: name && name !== code ? `${code} — ${name}` : code, value: code }
