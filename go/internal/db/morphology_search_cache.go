@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -15,6 +16,7 @@ type morphEntry struct {
 	Book    uint16
 	Chapter uint16
 	Verse   uint16
+	WordID  uint32
 	CodeID  uint32
 	MorphID uint32
 }
@@ -75,7 +77,7 @@ func loadMorphologyCache(morphDB string, info os.FileInfo) (*cachedMorphology, e
 		return nil, err
 	}
 
-	rows, err := conn.Query(`SELECT Book, Chapter, Verse, LexicalEntry, MorphologyCode, Morphology FROM morphology`)
+	rows, err := conn.Query(`SELECT Book, Chapter, Verse, WordID, LexicalEntry, MorphologyCode, Morphology FROM morphology`)
 	if err != nil {
 		return nil, err
 	}
@@ -88,9 +90,9 @@ func loadMorphologyCache(morphDB string, info os.FileInfo) (*cachedMorphology, e
 	byLex := make(map[string][]morphEntry, 16384)
 
 	for rows.Next() {
-		var b, c, v int
+		var b, c, v, wordID int
 		var lex, code, morph string
-		if err := rows.Scan(&b, &c, &v, &lex, &code, &morph); err != nil {
+		if err := rows.Scan(&b, &c, &v, &wordID, &lex, &code, &morph); err != nil {
 			continue
 		}
 		comma := strings.IndexByte(lex, ',')
@@ -117,6 +119,7 @@ func loadMorphologyCache(morphDB string, info os.FileInfo) (*cachedMorphology, e
 			Book:    uint16(b),
 			Chapter: uint16(c),
 			Verse:   uint16(v),
+			WordID:  uint32(wordID),
 			CodeID:  cid,
 			MorphID: mid,
 		})
@@ -487,6 +490,133 @@ func morphologyBreakdownConcurrentSQL(morphDB, clause string, args []any) []Morp
 	})
 	if len(out) > 25 {
 		out = out[:25]
+	}
+	return out
+}
+
+// AttachMorphologyHits records the tagged word ids that matched a morphology search.
+// A Hebrew word is whN, a New Testament word is wN, and a Septuagint word is wlN.
+func AttachMorphologyHits(resp *BibleSearchResponse, morphDB, query, source string) {
+	if resp == nil || len(resp.Results) == 0 {
+		return
+	}
+	verses := make([][3]int, 0, len(resp.Results))
+	for _, row := range resp.Results {
+		verses = append(verses, [3]int{row.Book, row.Chapter, row.Verse})
+	}
+	tags := morphologyHitTags(morphDB, query, source, verses)
+	for i := range resp.Results {
+		key := [3]int{resp.Results[i].Book, resp.Results[i].Chapter, resp.Results[i].Verse}
+		resp.Results[i].Hits = tags[key]
+	}
+}
+
+func morphologyHitTags(morphDB, query, source string, verses [][3]int) map[[3]int][]string {
+	want := make(map[[3]int]struct{}, len(verses))
+	for _, verse := range verses {
+		if verse[0] > 0 && verse[1] > 0 && verse[2] > 0 {
+			want[verse] = struct{}{}
+		}
+	}
+	if len(want) == 0 {
+		return nil
+	}
+	var ids map[[3]int][]int
+	var ok bool
+	if source == "" {
+		ids, ok = morphologyWordIDsCached(morphDB, query, want)
+	}
+	if !ok {
+		ids = morphologyWordIDsSQL(morphDB, query, source, want)
+	}
+	return tagsFromWordIDs(query, ids)
+}
+
+func morphologyWordIDsCached(morphDB, query string, want map[[3]int]struct{}) (map[[3]int][]int, bool) {
+	if !IsBibleSearchCacheEnabled() {
+		return nil, false
+	}
+	pq, ok := parseMorphQuery(query, nil, 0)
+	if !ok {
+		return map[[3]int][]int{}, true
+	}
+	cm, err := getCachedMorphology(morphDB)
+	if err != nil {
+		return nil, false
+	}
+	out := map[[3]int][]int{}
+	for _, e := range cm.byLex[pq.lexKey] {
+		if e.WordID == 0 || !pq.matches(e, cm) {
+			continue
+		}
+		ref := [3]int{int(e.Book), int(e.Chapter), int(e.Verse)}
+		if _, keep := want[ref]; !keep {
+			continue
+		}
+		out[ref] = append(out[ref], int(e.WordID))
+	}
+	return out, true
+}
+
+func morphologyWordIDsSQL(morphDB, query, source string, want map[[3]int]struct{}) map[[3]int][]int {
+	clause, args, ok := morphologyWhere(query, nil, 0)
+	if !ok {
+		return nil
+	}
+	if source != "" {
+		clause += ` AND Source=?`
+		args = append(args, source)
+	}
+	conn, err := OpenReadOnly(morphDB)
+	if err != nil {
+		return nil
+	}
+	rows, err := conn.Query(`SELECT Book, Chapter, Verse, WordID FROM morphology WHERE `+clause, args...)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	out := map[[3]int][]int{}
+	for rows.Next() {
+		var b, c, v, wordID int
+		if err := rows.Scan(&b, &c, &v, &wordID); err != nil || wordID <= 0 {
+			continue
+		}
+		ref := [3]int{b, c, v}
+		if _, keep := want[ref]; !keep {
+			continue
+		}
+		out[ref] = append(out[ref], wordID)
+	}
+	return out
+}
+
+func tagsFromWordIDs(query string, ids map[[3]int][]int) map[[3]int][]string {
+	lxx := strings.HasPrefix(strings.ToUpper(strings.TrimSpace(query)), "L")
+	out := make(map[[3]int][]string, len(ids))
+	for ref, list := range ids {
+		sort.Ints(list)
+		prefix := "wh"
+		if lxx {
+			prefix = "wl"
+		} else if ref[0] > 39 {
+			prefix = "w"
+		}
+		seen := map[int]struct{}{}
+		tags := make([]string, 0, len(list))
+		for _, id := range list {
+			if id <= 0 {
+				continue
+			}
+			if _, ok := seen[id]; ok {
+				continue
+			}
+			seen[id] = struct{}{}
+			tags = append(tags, prefix+strconv.Itoa(id))
+		}
+		if len(tags) > 0 {
+			out[ref] = tags
+		}
 	}
 	return out
 }

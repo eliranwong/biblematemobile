@@ -92,7 +92,7 @@
           <tbody>
             <tr v-for="vNum in verseNumbers" :key="vNum" class="verse-row">
               <td class="num" :data-verse="vNum" @click="openVerse(vNum)">{{ vNum }}</td>
-              <td v-for="(b, idx) in selectedBibles" :key="b" class="version bm-chapter" v-html="cellHtml(b, idx, vNum)" />
+              <td v-for="(b, idx) in selectedBibles" :key="b" class="version bm-chapter" :data-bm-bible="b" v-html="cellHtml(b, idx, vNum)" />
             </tr>
           </tbody>
         </table>
@@ -101,7 +101,7 @@
       <div v-else class="row no-wrap q-pa-sm q-gutter-sm">
         <div v-for="b in selectedBibles" :key="b" class="bm-compare-col">
           <div class="text-subtitle2 q-mb-sm">{{ b }}</div>
-          <div class="bm-study-html bm-chapter" v-html="chapterHtml[b] || ''" />
+          <div class="bm-study-html bm-chapter" :data-bm-bible="b" v-html="chapterHtml[b] || ''" />
         </div>
       </div>
 
@@ -119,14 +119,15 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { activeTranslation, bookListLabel, bookMatches, chapterComparisonBibles, labeledBibleOptions, optionCode, originalBibleOrder } from '../../utils/bibleOptions'
+import { activeTranslation, bookListLabel, bookMatches, chapterComparisonBibles, isOriginalTextBible, labeledBibleOptions, optionCode } from '../../utils/bibleOptions'
 import { wordDiff } from '../../utils/wordDiff'
+import { decorateLXXWords, decorateReverseInterlinear, lxxMinConf, setLXXPairs, type LXXPair, type RevGloss } from '../../composables/lxxHighlight'
 
 const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()
 const $q = useQuasar()
 
-const bibleOptions = computed(() => (store.resources.bibles || []).filter((b) => !originalBibleOrder.includes(b)))
+const bibleOptions = computed(() => store.resources.bibles || [])
 const filteredBibles = ref<{ label: string; value: string }[]>([])
 function filterBibles(val: string, update: (fn: () => void) => void) {
   update(() => {
@@ -211,6 +212,11 @@ async function load() {
     chapterHtml.value = {}
     return
   }
+  if (props.tab.b >= 1 && props.tab.b <= 39) {
+    const conf = lxxMinConf(store.settings.lxx_pair_min_conf)
+    const pairs = (await callGo<LXXPair[]>('GetLXXHebrewPairs', props.tab.b, props.tab.c, conf)) || []
+    setLXXPairs(props.tab.b, props.tab.c, conf, pairs)
+  }
   if (!verseByVerse.value) {
     const out: Record<string, string> = {}
     await Promise.all(
@@ -220,6 +226,7 @@ async function load() {
     )
     chapterHtml.value = out
     scrollToOpenVerse()
+    void nextTick(() => decorateCompareWords())
     return
   }
   const out: Record<string, Record<number, string>> = {}
@@ -233,6 +240,18 @@ async function load() {
   )
   verseMap.value = out
   scrollToOpenVerse()
+  void nextTick(() => decorateCompareWords())
+}
+
+async function decorateCompareWords() {
+  decorateLXXWords(compareRoot.value, store.settings.lxx_show_mapped_words === true)
+  const bible = selectedBibles.value.find((name) => !isOriginalTextBible(name)) || ''
+  if (!bible || store.settings.reverse_interlinear !== true) {
+    decorateReverseInterlinear(compareRoot.value, [], false)
+    return
+  }
+  const forms = (await callGo<RevGloss[]>('GetReverseInterlinear', bible, props.tab.b, props.tab.c)) || []
+  decorateReverseInterlinear(compareRoot.value, forms, true)
 }
 
 function scrollToOpenVerse() {
@@ -422,7 +441,7 @@ async function exportAs(fmt: 'txt' | 'docx' | 'xlsx') {
 }
 
 watch(
-  () => [props.tab.b, props.tab.c, store.settings.dark_mode, store.settings.verse_highlights],
+  () => [props.tab.b, props.tab.c, store.settings.dark_mode, store.settings.verse_highlights, store.settings.lxx_pair_min_conf, store.settings.lxx_show_mapped_words, store.settings.reverse_interlinear],
   load,
   { deep: true },
 )

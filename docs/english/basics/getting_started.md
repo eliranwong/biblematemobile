@@ -1,6 +1,6 @@
 # Getting Started on Android & iOS
 
-**BibleMate AI Mobile** brings the full BibleMate AI Desktop study engine to your phone and tablet with **no feature downgrade**: all 100+ translations, 6 reading modes (`ORB`, `OIB`, `OPB`, `ODB`, `OLB`, standard/tagged), morphology, Strong's tooltips, 30+ commentaries, TSKe, cross-references, maps, family graphs, audio/podcasts, and local Markdown notes work offline.
+**BibleMate AI Mobile** brings the full BibleMate AI Desktop study engine to your phone and tablet with **no feature downgrade**: all 100+ translations, 6 reading modes (`AHGB`, `AHGB-Int`, `AHGB-Par`, `AHGB-Dis`, `AHGB-Lin`, standard/tagged), morphology, Strong's tooltips, 30+ commentaries, TSKe, cross-references, maps, family graphs, audio/podcasts, and local Markdown notes work offline.
 
 ---
 

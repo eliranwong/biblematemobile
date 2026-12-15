@@ -1,6 +1,7 @@
 import { nextTick, ref } from 'vue'
 import { callGo } from '../bridge/wails'
 import { useAppStore } from '../stores/appStore'
+import { lxxMinConf } from './lxxHighlight'
 
 export type TooltipKind = 'note' | 'morph' | 'lex'
 
@@ -85,12 +86,13 @@ export function initTooltipListeners() {
     const root = el.closest('[data-bm-bible]') as HTMLElement | null
     tooltipBible = root?.dataset.bmBible || ''
 
-    let html = cache.get(word)
+    const key = `${word}@${lxxMinConf(store.settings.lxx_pair_min_conf)}`
+    let html = cache.get(key)
     if (!html) {
       const res = await callGo<{ description: string } | null>('GetTooltipData', word)
       if (!res || !res.description) return
       html = res.description
-      cache.set(word, html)
+      cache.set(key, html)
     }
 
     anchorEl = el

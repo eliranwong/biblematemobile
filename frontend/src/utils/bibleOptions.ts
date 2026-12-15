@@ -1,13 +1,47 @@
-export const originalBibleOrder = ['ORB', 'OIB', 'OPB', 'ODB', 'OLB']
+export const originalBibleOrder = ['AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin']
 export const lxxBibleOrder = ['LXX', 'LXX-a', 'LXX-int', 'LXX-int-a']
+
+const legacyOriginal = new Set(['ORB', 'OIB', 'OPB', 'ODB', 'OLB', 'OHGB', 'OHGBi'])
+
+const originalTextBibles = new Set([
+  ...originalBibleOrder,
+  ...lxxBibleOrder,
+  'BHS5',
+  'OGNT',
+  ...legacyOriginal,
+])
+
+// renameBible maps a saved original-language name onto the reader that holds its text.
+export function renameBible(name: string) {
+  switch (name) {
+    case 'ORB':
+    case 'OHGB':
+      return 'AHGB'
+    case 'OIB':
+    case 'OHGBi':
+      return 'AHGB-Int'
+    case 'OPB':
+      return 'AHGB-Par'
+    case 'ODB':
+      return 'AHGB-Dis'
+    case 'OLB':
+      return 'AHGB-Lin'
+    default:
+      return name
+  }
+}
+
+export function isOriginalTextBible(name: string) {
+  return originalTextBibles.has(name || '')
+}
 const originalGroupOrder = [...originalBibleOrder, ...lxxBibleOrder]
 
 const originalBibleLabels: Record<string, string> = {
-  ORB: 'Original Reader Bible',
-  OIB: 'Original Interlinear Bible',
-  OPB: 'Original Parallel Bible',
-  ODB: 'Original Discourse Bible',
-  OLB: 'Original Linguistic Bible',
+  AHGB: 'Accord Hebrew-Greek Bible (Reader Edition)',
+  'AHGB-Int': 'Accord Hebrew-Greek Bible (Interlinear Edition)',
+  'AHGB-Par': 'Accord Hebrew-Greek Bible (Parallel Edition)',
+  'AHGB-Dis': 'Accord Hebrew-Greek Bible (Discourse Edition)',
+  'AHGB-Lin': 'Accord Hebrew-Greek Bible (Linguistic Edition)',
   LXX: 'Septuagint (LXX)',
   'LXX-a': 'Septuagint Alternate (LXX-a)',
   'LXX-int': 'Septuagint Interlinear (LXX-int)',
@@ -22,10 +56,11 @@ export function chapterComparisonBibles(opts: {
   primary?: string
   secondary?: string
 }) {
-  const installed = new Set(opts.bibles.filter((name) => !originalBibleOrder.includes(name)))
+  const installed = new Set(opts.bibles.map((name) => renameBible(name)))
   const unique = (list: Array<string | undefined>) => {
     const out: string[] = []
-    for (const name of list) {
+    for (const raw of list) {
+      const name = raw ? renameBible(raw) : ''
       if (name && installed.has(name) && !out.includes(name)) out.push(name)
     }
     return out
@@ -36,7 +71,7 @@ export function chapterComparisonBibles(opts: {
       return opts.active && installed.has(opts.active) ? unique([opts.active, ...custom]) : custom
     }
   }
-  const picked = unique([opts.active, opts.primary || 'NET', opts.secondary || 'KJV', 'OHGBi'])
+  const picked = unique([opts.active, opts.primary || 'NET', opts.secondary || 'KJV', 'AHGB-Int'])
   if (picked.length) return picked
   const first = [...installed][0]
   return first ? [first] : []
@@ -49,10 +84,11 @@ export function verseComparisonBibles(opts: {
   active?: string
   primary?: string
 }) {
-  const installed = new Set(opts.bibles)
+  const installed = new Set(opts.bibles.map((name) => renameBible(name)))
   const unique = (list: Array<string | undefined>) => {
     const out: string[] = []
-    for (const name of list) {
+    for (const raw of list) {
+      const name = raw ? renameBible(raw) : ''
       if (name && installed.has(name) && !out.includes(name)) out.push(name)
     }
     return out
@@ -61,32 +97,28 @@ export function verseComparisonBibles(opts: {
     const custom = unique(opts.custom || [])
     if (custom.length) return custom
   }
-  return unique([opts.primary || 'NET', 'OHGBi', opts.active]).sort()
+  return unique([opts.primary || 'NET', 'AHGB-Int', opts.active]).sort()
 }
 
-// searchableBible is the translation a verse search can query. Original readers
-// display ORB, OIB, OPB, ODB, and OLB, whose words live in OHGB or OHGBi.
+// searchableBible is the text a verse search reads. Each original reader searches
+// its own file. BHS5 and OGNT are word recordings, so their text search uses AHGB.
 export function searchableBible(bible: string, installed: string[], fallback = 'NET') {
-  const mapped: Record<string, string> = {
-    OIB: 'OHGBi',
-    ORB: 'OHGB',
-    OPB: 'OHGB',
-    ODB: 'OHGB',
-    OLB: 'OHGB',
-    BHS5: 'OHGB',
-    OGNT: 'OHGB',
-  }
-  const target = mapped[bible] || bible
-  if (installed.includes(target) && !originalBibleOrder.includes(target)) return target
-  if (installed.includes(fallback) && !originalBibleOrder.includes(fallback)) return fallback
-  return installed.find((name) => !originalBibleOrder.includes(name)) || fallback
+  const named = renameBible(bible)
+  if (originalBibleOrder.includes(named)) return named
+  const target = bible === 'BHS5' || bible === 'OGNT' ? 'AHGB' : named
+  if (originalBibleOrder.includes(target)) return target
+  const pool = installed.filter((name) => !originalBibleOrder.includes(name) && !legacyOriginal.has(name))
+  if (pool.includes(target)) return target
+  if (pool.includes(fallback)) return fallback
+  return pool[0] || fallback
 }
 
 export function readerTitle(bible: string) {
-  return originalBibleOrder.includes(bible) ? bible : 'Bible'
+  const named = renameBible(bible)
+  return originalBibleOrder.includes(named) ? named : 'Bible'
 }
 
-const readerCodes = new Set([...originalBibleOrder, ...lxxBibleOrder, 'BHS5', 'OGNT'])
+const readerCodes = new Set([...originalBibleOrder, ...lxxBibleOrder, 'BHS5', 'OGNT', ...legacyOriginal])
 
 // activeTranslation is the Bible a study link should open. An original-language
 // reader is not a searchable translation, so those links use the primary Bible.
@@ -128,6 +160,15 @@ export function bibleOptionLabel(code: string, names: Record<string, string> = {
   if (originalBibleLabels[code]) return `${code} — ${originalBibleLabels[code]}`
   const name = names[code]
   return name && name !== code ? `${code} — ${name}` : code
+}
+
+// bibleFullName is the Details.Title stored for an abbreviation.
+// An empty result means that title is missing, so the caller shows the abbreviation.
+export function bibleFullName(code: string, names: Record<string, string> = {}) {
+  const named = renameBible(code)
+  const name = (names[named] || names[code] || '').trim()
+  if (!name || name === named || name === code) return ''
+  return name
 }
 
 export function labeledBibleOptions(codes: string[], names: Record<string, string> = {}, needle = '') {

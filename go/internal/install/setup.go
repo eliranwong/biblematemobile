@@ -80,8 +80,8 @@ var audioCatalog = []audioModule{
 	{Label: "NET (American accent; verse-by-verse)", Module: "NET", Repo: "eliranwong/MP3_NewEnglishTranslation_american", Folder: "default"},
 	{Label: "NET (British accent; verse-by-verse)", Module: "NET", Repo: "eliranwong/MP3_NewEnglishTranslation_british", Folder: "default"},
 	{Label: "OGNT (Greek; word-by-word)", Module: "OGNT", Repo: "eliranwong/MP3_OpenGNT_word-by-word", Folder: "default"},
-	{Label: "OHGB (Hebrew & Greek; fast; verse-by-verse)", Module: "OHGB", Repo: "eliranwong/MP3_OpenHebrewGreekBible_fast", Folder: "default"},
-	{Label: "OHGB (Hebrew & Greek; slow; verse-by-verse)", Module: "OHGB", Repo: "eliranwong/MP3_OpenHebrewGreekBible_slow", Folder: "default"},
+	{Label: "AHGB (Hebrew & Greek; fast; verse-by-verse)", Module: "AHGB", Repo: "eliranwong/MP3_OpenHebrewGreekBible_fast", Folder: "default"},
+	{Label: "AHGB (Hebrew & Greek; slow; verse-by-verse)", Module: "AHGB", Repo: "eliranwong/MP3_OpenHebrewGreekBible_slow", Folder: "default"},
 	{Label: "SBLGNT (Greek; fast; verse-by-verse)", Module: "SBLGNT", Repo: "eliranwong/MP3_SBLGNT_fast", Folder: "default"},
 	{Label: "SBLGNT (Greek; slow; verse-by-verse)", Module: "SBLGNT", Repo: "eliranwong/MP3_SBLGNT_slow", Folder: "default"},
 	{Label: "WEB (British accent; verse-by-verse)", Module: "WEB", Repo: "eliranwong/MP3_WebEnglishBible_british", Folder: "default"},
@@ -135,8 +135,8 @@ func ResolveBibleAudioLabel(bible string) string {
 	switch bible {
 	case "Podcast":
 		return "Bible Podcast (English)"
-	case "ORB", "OIB", "OPB", "ODB", "OLB", "OHGB", "OHGBi":
-		return "OHGB (Hebrew & Greek; slow; verse-by-verse)"
+	case "AHGB", "AHGB-Int", "AHGB-Par", "AHGB-Dis", "AHGB-Lin", "ORB", "OIB", "OPB", "ODB", "OLB", "OHGB", "OHGBi":
+		return "AHGB (Hebrew & Greek; slow; verse-by-verse)"
 	case "LXX-int":
 		bible = "LXX"
 	case "LXX-int-a":

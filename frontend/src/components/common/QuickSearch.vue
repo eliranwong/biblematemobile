@@ -8,7 +8,7 @@
     :placeholder="store.t('Quick search')"
     class="col q-mx-sm bm-quick-search"
     enterkeyhint="search"
-    @keydown.enter.prevent="run"
+    @keydown="onKey"
     @focus="menu = suggestions.length > 0"
     @blur="menu = false"
   >
@@ -18,8 +18,17 @@
       </q-btn>
     </template>
     <q-menu v-model="menu" no-focus no-refocus fit anchor="bottom left" self="top left">
-      <q-list dense style="min-width: 260px">
-        <q-item v-for="item in suggestions" :key="item" clickable @mousedown.prevent @click="pick(item)">
+      <q-list ref="listEl" dense style="min-width: 260px">
+        <q-item
+          v-for="(item, i) in suggestions"
+          :key="item"
+          clickable
+          :active="i === suggestIndex"
+          active-class="bg-primary text-white"
+          @mousedown.prevent
+          @mouseenter="suggestIndex = i"
+          @click="pick(item)"
+        >
           <q-item-section>{{ item }}</q-item-section>
         </q-item>
       </q-list>
@@ -28,7 +37,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { callGo } from '../../bridge/wails'
 import { selectionForSearch } from '../../composables/useBibleEvents'
 import { useAppStore } from '../../stores/appStore'
@@ -40,6 +49,8 @@ import { toolLabel, toolOptions } from '../../utils/toolMenu'
 const store = useAppStore()
 const text = ref('')
 const menu = ref(false)
+const suggestIndex = ref(-1)
+const listEl = ref<{ $el?: HTMLElement } | null>(null)
 const field = ref<{ $el?: HTMLElement; focus?: () => void } | null>(null)
 const searchTitle = computed(() =>
   tooltipWithShortcut(store.t('Quick search'), shortcutKeyFor(store.settings, 'quickSearch'), isMacPlatform()),
@@ -157,7 +168,7 @@ const catalog = computed(() => {
   return [
     ...(store.resources.bibles || []),
     ...books,
-    ...Object.keys(toolTitles).map((name) => `${name}:::`),
+    ...Object.keys(toolTitles).filter((name) => !name.startsWith('parousia') && !['chat', 'partner', 'agent', 'studio'].includes(name)).map((name) => `${name}:::`),
   ]
 })
 
@@ -179,9 +190,42 @@ const suggestions = computed(() => {
 let suppressMenu = false
 
 watch(suggestions, (items) => {
+  suggestIndex.value = -1
   if (suppressMenu) return
   menu.value = items.length > 0 && text.value.trim().length > 0
 })
+
+function scrollActive() {
+  const root = listEl.value?.$el
+  const row = root?.querySelectorAll('.q-item')[suggestIndex.value] as HTMLElement | undefined
+  row?.scrollIntoView({ block: 'nearest' })
+}
+
+function onKey(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    menu.value = false
+    suggestIndex.value = -1
+    return
+  }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const n = suggestions.value.length
+    if (!n) return
+    e.preventDefault()
+    menu.value = true
+    if (e.key === 'ArrowDown') {
+      suggestIndex.value = suggestIndex.value < 0 ? 0 : (suggestIndex.value + 1) % n
+    } else {
+      suggestIndex.value = suggestIndex.value <= 0 ? n - 1 : suggestIndex.value - 1
+    }
+    void nextTick(scrollActive)
+    return
+  }
+  if (e.key !== 'Enter') return
+  e.preventDefault()
+  const item = menu.value ? suggestions.value[suggestIndex.value] : ''
+  if (item) pick(item)
+  else void run()
+}
 
 function bookNumber(name: string) {
   const key = name.trim().toLowerCase()
@@ -292,7 +336,7 @@ async function run() {
         text.value = ''
         return
       }
-      const tool = key ? toolTitles[key] : ''
+      const tool = key && !key.startsWith('parousia') ? toolTitles[key] : ''
       if (tool) {
         await openTool(key, tool, rest)
         text.value = ''

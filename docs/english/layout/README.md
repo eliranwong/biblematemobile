@@ -51,7 +51,7 @@ Instead of switching tabs back and forth between Commentary, Cross-references, M
 - **Adjustable Pane Heights**: Scale pane heights from `0.5x` to `2.5x` (default `1.0x`) to give more vertical room to commentaries or notes.
 - **Built-In Presets**:
   - **Chapter Study**: Ideal for reading a chapter with big-picture context.
-  - **Verse Deep Dive**: Combines verse-level exegesis tools (Morphology, Cross-references, Commentary, etc.).
+  - **Verse Deep Dive**: Combines verse-level exegesis tools (cross-references, morphology, and verse indexes).
   - **Word & Topic Study**: Pairs lexical and thematic tools.
   - **Study & Notes**: Keeps your Markdown notes alongside reference tools.
 - **Custom Presets**: Arrange your favorite combination of tools, click **Save Preset**, and reload your custom dashboard anytime.

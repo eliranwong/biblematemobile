@@ -226,14 +226,12 @@ function createPane(tool: string, src?: Partial<Pane> & { b?: number; c?: number
 }
 const presets: Record<string, Layout> = {
   'Book Study': { cols: 2, panels: ['Analysis', 'BookIndex'] },
-  'Chapter Study': { cols: 3, panels: ['Summary', 'Commentary', 'ChapterIndex'] },
-  'Verse Deep Dive': { cols: 3, panels: ['Xrefs', 'Commentary', 'Indexes'] },
+  'Chapter Study': { cols: 2, panels: ['Commentary', 'Treasury', 'Summary', 'ChapterIndex'] },
+  'Verse Deep Dive': { cols: 3, panels: ['Xrefs', 'Morphology', 'Indexes'] },
+  'Word & Topic Study': { cols: 3, panels: ['Lexicons', 'Dictionaries', 'Verses'] },
+  'Study & Notes': { cols: 2, panels: ['Commentary', 'Notepad'] },
   'Word Study': { cols: 2, panels: ['Morphology', 'VerseNote'] },
   'Topic Study': { cols: 2, panels: ['Topics', 'Notepad'] },
-}
-const presetAliases: Record<string, string> = {
-  'Word & Topic Study': 'Word Study',
-  'Study & Notes': 'Topic Study',
 }
 
 function toPanes(raw: unknown): Pane[] {
@@ -256,7 +254,7 @@ function validLayout(raw: any): Layout | null {
   return panels.length ? { cols, panels } : null
 }
 
-const saved = validLayout(props.tab.workspace) || (props.tab.query && presets[presetAliases[props.tab.query] || props.tab.query]) || validLayout(store.settings.multitool_last) || presets['Chapter Study']
+const saved = validLayout(props.tab.workspace) || (props.tab.query && presets[props.tab.query]) || validLayout(store.settings.multitool_last) || presets['Chapter Study']
 const panes = ref<Pane[]>(toPanes(saved.panels))
 const cols = ref(saved.cols)
 const scale = ref(Number(store.settings.multitool_height_scale) || 1)
@@ -389,7 +387,7 @@ function savePreset() {
 watch(
   () => props.tab.query,
   (q, prev) => {
-    const preset = q ? presets[presetAliases[q] || q] : undefined
+    const preset = q ? presets[q] : undefined
     if (preset && q !== prev) applyPreset(preset)
   }
 )

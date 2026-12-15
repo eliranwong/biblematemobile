@@ -127,7 +127,18 @@ func getMorphologyTooltip(word, morphDBPath string, availableLexicons map[string
 		}
 	}
 
-	baseCols := "WordID, Book, Chapter, Verse, Word, LexicalEntry, MorphologyCode, Morphology, Lexeme, Transliteration, Pronunciation, Interlinear, Translation"
+	// Hebrew morphology stores the gloss in Translation. The Septuagint
+	// morphology database has no column by that name; its gloss is LiteralTranslation.
+	transExpr := "''"
+	switch {
+	case present["Translation"]:
+		transExpr = "COALESCE(Translation, '')"
+	case present["LiteralTranslation"]:
+		transExpr = "COALESCE(LiteralTranslation, '')"
+	case present["RefinedTranslation"]:
+		transExpr = "COALESCE(RefinedTranslation, '')"
+	}
+	baseCols := "WordID, Book, Chapter, Verse, Word, LexicalEntry, MorphologyCode, Morphology, Lexeme, Transliteration, Pronunciation, Interlinear, " + transExpr
 	cols := baseCols
 	if len(presentExtras) > 0 {
 		cols += ", " + strings.Join(presentExtras, ", ")
@@ -150,7 +161,7 @@ func getMorphologyTooltip(word, morphDBPath string, availableLexicons map[string
 	q := fmt.Sprintf("SELECT %s FROM morphology WHERE %s LIMIT 1", cols, cond)
 
 	var (
-		rWordID, book, chapter, verse                                              int
+		rWordID, book, chapter, verse                                                 int
 		wText, lexicalEntry, morphCode, morphology, lexeme, translit, pron, inter, tr string
 	)
 	extraVals := make([]string, len(presentExtras))
@@ -232,6 +243,15 @@ func getMorphologyTooltip(word, morphDBPath string, availableLexicons map[string
 		inter, tr,
 	)
 
+	if extraLines := lexiconLinkLines(lexicalEntry, extraMap, availableLexicons); len(extraLines) > 0 {
+		desc += "<hr>" + strings.Join(extraLines, ", ")
+	}
+	return &TooltipData{Description: desc}
+}
+
+// lexiconLinkLines is the gold lexicon row under a word: the lexical entry,
+// Strong's number, and any installed lexicon such as HALOT or BDAG.
+func lexiconLinkLines(lexicalEntry string, extraMap map[string]string, available map[string]bool) []string {
 	var extraLines []string
 	estrongRaw := extraMap["eStrongContextSpecific"]
 	estrongSet := map[string]bool{}
@@ -265,7 +285,7 @@ func getMorphologyTooltip(word, morphDBPath string, availableLexicons map[string
 		extraLines = append(extraLines, strings.Join(links, ", "))
 	}
 	for _, lexName := range []string{"BDAG", "LSJ", "HALOT", "CHALOT", "BDBE"} {
-		if !availableLexicons[lexName] {
+		if !available[lexName] {
 			continue
 		}
 		raw := extraMap[lexName+"ContextSpecific"]
@@ -283,10 +303,68 @@ func getMorphologyTooltip(word, morphDBPath string, availableLexicons map[string
 			extraLines = append(extraLines, strings.Join(links, ", "))
 		}
 	}
-	if len(extraLines) > 0 {
-		desc += "<hr>" + strings.Join(extraLines, ", ")
+	return extraLines
+}
+
+// morphLexiconLine looks up one original-language word and returns its lexicon links.
+// hebrew selects the Hebrew morphology row (Book < 40). A Septuagint word uses the Septuagint file as given.
+func morphLexiconLine(dbPath string, wordID int, hebrew bool, available map[string]bool) string {
+	if dbPath == "" || wordID < 1 {
+		return ""
 	}
-	return &TooltipData{Description: desc}
+	conn, err := OpenReadOnly(dbPath)
+	if err != nil {
+		return ""
+	}
+	extraCols := []string{"eStrongContextSpecific", "BDAGContextSpecific", "LSJContextSpecific", "HALOTContextSpecific", "CHALOTContextSpecific", "BDBEContextSpecific"}
+	present := map[string]bool{}
+	if rows, err := conn.Query("PRAGMA table_info(morphology)"); err == nil {
+		for rows.Next() {
+			var cid, notnull, pk int
+			var name, ctype string
+			var dflt any
+			if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err == nil {
+				present[name] = true
+			}
+		}
+		_ = rows.Close()
+	}
+	if !present["LexicalEntry"] {
+		return ""
+	}
+	var presentExtras []string
+	for _, col := range extraCols {
+		if present[col] {
+			presentExtras = append(presentExtras, col)
+		}
+	}
+	cols := "COALESCE(LexicalEntry, '')"
+	for _, col := range presentExtras {
+		cols += ", COALESCE(" + col + ", '')"
+	}
+	cond := "WordID=?"
+	if hebrew {
+		cond = "WordID=? AND Book < 40"
+	}
+	q := fmt.Sprintf("SELECT %s FROM morphology WHERE %s LIMIT 1", cols, cond)
+	var lexical string
+	extraVals := make([]string, len(presentExtras))
+	dest := []any{&lexical}
+	for i := range extraVals {
+		dest = append(dest, &extraVals[i])
+	}
+	if err := conn.QueryRow(q, wordID).Scan(dest...); err != nil {
+		return ""
+	}
+	extraMap := map[string]string{}
+	for i, col := range presentExtras {
+		extraMap[col] = extraVals[i]
+	}
+	lines := lexiconLinkLines(lexical, extraMap, available)
+	if len(lines) == 0 {
+		return ""
+	}
+	return strings.Join(lines, ", ")
 }
 
 func getBNData(word, dbPath string) *TooltipData {
@@ -589,12 +667,29 @@ func lxxInsideRef(s string, at int) bool {
 	if at > len(s) {
 		at = len(s)
 	}
+	// A citation inside an unclosed tag, such as a story-source address, is not a new link.
+	if lt := strings.LastIndex(s[:at], "<"); lt >= 0 && lt > strings.LastIndex(s[:at], ">") {
+		return true
+	}
 	lower := strings.ToLower(s[:at])
 	open := strings.LastIndex(lower, "<ref")
-	if open < 0 {
+	if open >= 0 && strings.LastIndex(lower, "</ref>") < open {
+		return true
+	}
+	anchor := strings.LastIndex(lower, "<a")
+	if anchor < 0 || strings.LastIndex(lower, "</a>") >= anchor {
 		return false
 	}
-	return strings.LastIndex(lower, "</ref>") < open
+	after := anchor + 2
+	if after < len(lower) && lower[after] != ' ' && lower[after] != '>' && lower[after] != '\t' && lower[after] != '\n' {
+		return false
+	}
+	tagEnd := strings.IndexByte(s[anchor:], '>')
+	if tagEnd < 0 {
+		return false
+	}
+	tag := strings.ToLower(s[anchor : anchor+tagEnd])
+	return strings.Contains(tag, "onclick") || strings.Contains(tag, "href='b") || strings.Contains(tag, `href="b`)
 }
 
 func linkLXXEsdras(s string) string {
@@ -713,9 +808,10 @@ var (
 	louwRefRe     = regexp.MustCompile(`(?s)<ref0\b[^>]*\sentry="(\d+\.\d+)"[^>]*>(.*?)</ref0>`)
 	hebrewRefRe   = regexp.MustCompile(`<reflink>([^<]*\p{Hebrew}[^<]*)</reflink>`)
 	// A transliteration may hold a superscript, as in Keil's (e)kad, so the
-	// closer is the next span and not the next tag. A span more than a short
-	// word away is a later sentence, and the italic stays where it was.
-	langSpanRe               = regexp.MustCompile(`(?is)<(lat|heb|grk)>(.{0,160}?)</span>`)
+	// closer is the next span and not the next tag. Robertson's blessing in
+	// 2 Corinthians 13 is a Greek sentence of that kind. A span farther off
+	// is a later sentence, and the italic stays where it was.
+	langSpanRe               = regexp.MustCompile(`(?is)<(lat|heb|grk)>(.{0,180}?)</span>`)
 	dictHrefRe               = regexp.MustCompile(`(?i)<a href="\.\./dictionary/([HG]\d+[a-z]?)\.html">([^<]*)</a>`)
 	locationMapRe            = regexp.MustCompile(`(?i)<a\b[^>]*href="\.\./maps/(BL\d+)\.html"[^>]*>([^<]*)</a>`)
 	searchDictionaryWordRe   = regexp.MustCompile(`(?i)<ref onclick="searchDictionary\('([A-Za-z0-9]+)'\)">([^<]*)`)
@@ -740,7 +836,7 @@ var (
 	ssbookHrefRe             = regexp.MustCompile(`(?i)<a\s+href=["']ssbook:s([gh])ebrew\|(\d+)[^"']*["']>(.*?)</p>`)
 	mismatchedFootnoteRe     = regexp.MustCompile(`(?i)<a href="#fn(\d+)" name="ft(\d+)">([^<]*)</a>`)
 	personMarkRe             = regexp.MustCompile(`(?is)<exlbp\s+class=["'](\d+)["']\s*>(.*?)</exlbp>`)
-	darkInkRe                = regexp.MustCompile(`(?i)(^|[^-\w])(color\s*[:=]\s*["']?)(#000080|#008000|#800000|#808080|#666666|#333333|#000000|#000|#990000|#9a0000|#cc3333|#da3737|#365f91|#2e78c2|#804db3|#238554|#003300|#006600|#333300|#666600|#330033|#330000|#993300|#008080|black|gray|grey|blue|green|purple|navy)\b`)
+	darkInkRe                = regexp.MustCompile(`(?i)(^|[^-\w])(color\s*[:=]\s*["']?)(#000080|#008000|#800000|#808080|#666666|#333333|#000000|#000|#990000|#9a0000|#cc3333|#da3737|#365f91|#2e78c2|#4d80b3|#804db3|#238554|#003300|#006600|#333300|#666600|#330033|#330000|#993300|#008080|black|gray|grey|blue|green|purple|navy)\b`)
 	chartFillRe              = regexp.MustCompile(`(?i)background:\s*(#ddddff|#b4ffff|#b4cab4|#ffffb4|#ffb4ff|#b4b4ca|#e2e2e2|#cacaca|#b4ffb4|#b4caca|fuchsia)\b`)
 	windowBorderRe           = regexp.MustCompile(`(?i)(border(?:-[a-z]+)?\s*:[^;"]{0,48}?)windowtext`)
 	boldThenItalicRe         = regexp.MustCompile(`<b>([^<]*)</i>(</b>)?`)
@@ -2577,6 +2673,11 @@ func repairBDBPointRun(rs []rune) string {
 	for i < len(rs) {
 		floating := isBDBNiqqud(rs[i]) && (i == 0 || (rs[i-1] < 0x05D0 || rs[i-1] > 0x05EA) && !unicode.Is(unicode.Mn, rs[i-1]))
 		if !floating {
+			// U+008B is a final aleph in McClintock. In Brown-Driver-Briggs it is a gap, as in הֹלָכֶתי.
+			if rs[i] >= 0x80 && rs[i] <= 0x9F {
+				i++
+				continue
+			}
 			out = append(out, rs[i])
 			i++
 			continue
@@ -2708,6 +2809,8 @@ func repairFirstKingdomReadAsKings(s string) string {
 }
 
 func PrepareStudyHTML(s string) string {
+	// An empty Hebrew or Greek tag was the space between words, and an empty tag collapses.
+	s = parser.KeepWordSpaces(s)
 	s = repairDoubleEntities(s)
 	s = repairThayerFootnotes(s)
 	s = repairImageMIME(s)
@@ -2718,6 +2821,12 @@ func PrepareStudyHTML(s string) string {
 	// Brown-Driver-Briggs stored a control in the middle of a word, so יָצְאוּ showed a gap.
 	if strings.Contains(s, "\u0098") {
 		s = strings.ReplaceAll(s, "\u0098", "")
+	}
+	// Three more controls in that lexicon were the same kind of gap.
+	for _, gap := range []string{"\u0088", "\u0089", "\u0099"} {
+		if strings.Contains(s, gap) {
+			s = strings.ReplaceAll(s, gap, "")
+		}
 	}
 	s = markSpokenRed(s)
 	s = repairBDBLeadingVowels(s)
@@ -2816,7 +2925,7 @@ func ApplyStudyDark(s string) string {
 		}
 		ink := "#d1d5db"
 		switch strings.ToLower(sub[3]) {
-		case "#000080", "#365f91", "#2e78c2", "blue", "navy":
+		case "#000080", "#365f91", "#2e78c2", "#4d80b3", "blue", "navy":
 			ink = "#93c5fd"
 		case "#008000", "#238554", "#003300", "#006600", "green":
 			ink = "#86efac"

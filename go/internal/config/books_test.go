@@ -33,3 +33,21 @@ func TestReferenceBooksFollowTheFolder(t *testing.T) {
 		t.Fatalf("removed book still listed: %v", names)
 	}
 }
+
+func TestEmptyCommentaryStaysOffTheList(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "cCambridge.commentary"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "cWesley.commentary"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := scanCommentaries(dir)
+	if _, ok := got["Cambridge"]; ok {
+		t.Fatal("empty commentary was listed")
+	}
+	wesley, ok := got["Wesley"]
+	if !ok || wesley.Title == "" || wesley.Title == "Wesley" {
+		t.Fatalf("Wesley = %#v", wesley)
+	}
+}

@@ -238,12 +238,12 @@ export function GetMediaBaseURL() {
   return window['go']['main']['App']['GetMediaBaseURL']();
 }
 
-export function GetMorphology(arg1, arg2, arg3) {
-  return window['go']['main']['App']['GetMorphology'](arg1, arg2, arg3);
+export function GetMorphology(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['GetMorphology'](arg1, arg2, arg3, arg4);
 }
 
-export function GetMorphologyBreakdown(arg1, arg2, arg3) {
-  return window['go']['main']['App']['GetMorphologyBreakdown'](arg1, arg2, arg3);
+export function GetMorphologyBreakdown(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['GetMorphologyBreakdown'](arg1, arg2, arg3, arg4);
 }
 
 export function GetNote(arg1, arg2, arg3) {

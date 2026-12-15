@@ -352,14 +352,74 @@ func (a *App) GetBooksData() parser.BooksData {
 
 // --- Bible Reading & Search ---
 
+func (a *App) GetLXXHebrewPairs(book, chapter, minConf int) []db.LXXPair {
+	return db.LXXHebrewPairs(a.cfg.DataDir, book, chapter, minConf)
+}
+
+// GetReverseInterlinear returns the original form for each tagged word in a translation chapter.
+// Bibles stored under data/original, and the original-language readers, return nothing.
+func (a *App) GetReverseInterlinear(bible string, book, chapter int) []db.RevGloss {
+	if !a.reverseInterlinearBible(bible) {
+		return []db.RevGloss{}
+	}
+	custom := a.cfg.IsCustomAuthorized()
+	words := db.ReverseInterlinearWords(
+		a.cfg.ResolveDB("morphology.sqlite", custom),
+		a.cfg.ResolveDB("morphologyLXX.sqlite", custom),
+		book, chapter,
+	)
+	if words == nil {
+		return []db.RevGloss{}
+	}
+	return words
+}
+
+func (a *App) reverseInterlinearBible(bible string) bool {
+	bible = config.RenameBible(bible)
+	switch bible {
+	case "AHGB", "AHGB-Int", "AHGB-Par", "AHGB-Dis", "AHGB-Lin", "BHS5", "OGNT",
+		"LXX", "LXX-a", "LXX-int", "LXX-int-a":
+		return false
+	}
+	path := a.cfg.GetBiblePath(bible, a.cfg.IsCustomAuthorized())
+	if path == "" {
+		return false
+	}
+	original := filepath.Clean(filepath.Join(a.cfg.DataDir, "original"))
+	rel, err := filepath.Rel(original, filepath.Clean(path))
+	if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return false
+	}
+	return true
+}
+
+func (a *App) GetLXXMappedVerse(book, chapter, verse int, fromLXX, alternate bool, minConf int) db.LXXMappedVerse {
+	return db.MapLXXVerse(a.cfg.DataDir, book, chapter, verse, fromLXX, alternate, minConf)
+}
+
+func (a *App) GetLXXVerseAlign(book, chapter, verse int, fromLXX, alternate bool) []db.LXXAlignRow {
+	s := a.cfg.GetSettings()
+	custom := a.cfg.IsCustomAuthorized()
+	rows := db.LXXVerseAlign(
+		a.cfg.DataDir,
+		a.cfg.ResolveDB("morphology.sqlite", custom),
+		a.cfg.ResolveDB("morphologyLXX.sqlite", custom),
+		book, chapter, verse, fromLXX, alternate, s.LxxPairMinConf,
+	)
+	if rows == nil {
+		return []db.LXXAlignRow{}
+	}
+	return rows
+}
+
 func (a *App) GetBibleChapterHTML(bible string, b, c int) string {
 	s := a.cfg.GetSettings()
 	custom := a.cfg.IsCustomAuthorized()
+	bible = config.RenameBible(bible)
 	var dbPath string
-	switch bible {
-	case "ORB", "OIB", "OPB", "ODB", "OLB", "LXX", "LXX-a", "LXX-int", "LXX-int-a":
+	if config.IsOriginalChapter(bible) {
 		dbPath = a.cfg.GetOriginalDBPath(bible)
-	default:
+	} else {
 		dbPath = a.cfg.GetBiblePath(bible, custom)
 	}
 	if dbPath == "" {
@@ -370,12 +430,10 @@ func (a *App) GetBibleChapterHTML(bible string, b, c int) string {
 		return fmt.Sprintf("Error: %v", err)
 	}
 	content = parser.OpenBibleSchemeLinks(parser.RevealKetiv(parser.ShowHiddenMarks(parser.KeepWordSpaces(content))))
-	switch bible {
-	case "ORB", "OIB", "OPB", "ODB", "OLB", "LXX", "LXX-a", "LXX-int", "LXX-int-a":
-	default:
+	if !config.IsOriginalChapter(bible) {
 		content = parser.NormalizeChapterBreaks(content)
 	}
-	if bible == "ODB" && strings.Contains(content, "<trans></trans>") {
+	if bible == "AHGB-Dis" && strings.Contains(content, "<trans></trans>") {
 		transMod := s.OdbOtTrans
 		if b >= 40 {
 			transMod = s.OdbNtTrans
@@ -386,7 +444,7 @@ func (a *App) GetBibleChapterHTML(bible string, b, c int) string {
 		}
 		content = db.WrapDiscourseTranslation(db.InjectOriginalDiscourseVerses(content, biblePath, b, c))
 	}
-	if bible == "OPB" && strings.Contains(content, "<trans1></trans1><trans2></trans2>") {
+	if bible == "AHGB-Par" && strings.Contains(content, "<trans1></trans1><trans2></trans2>") {
 		t1Mod, t2Mod := s.OpbOtTrans1, s.OpbOtTrans2
 		if b >= 40 {
 			t1Mod, t2Mod = s.OpbNtTrans1, s.OpbNtTrans2
@@ -460,9 +518,11 @@ func (a *App) GetBibleVerseList(bible string, b, c int) []int {
 // VerseCompareRow is one translation in a verse comparison. HTML is plain for the
 // first row and a word diff against that row for the rest.
 type VerseCompareRow struct {
-	Bible string `json:"bible"`
-	Text  string `json:"text"`
-	HTML  string `json:"html"`
+	Bible   string `json:"bible"`
+	Text    string `json:"text"`
+	HTML    string `json:"html"`
+	Chapter int    `json:"chapter"`
+	Verse   int    `json:"verse"`
 }
 
 func (a *App) CompareVerse(bibles []string, b, c, v int) []VerseCompareRow {
@@ -470,6 +530,8 @@ func (a *App) CompareVerse(bibles []string, b, c, v int) []VerseCompareRow {
 	var rows []VerseCompareRow
 	var base string
 	custom := a.cfg.IsCustomAuthorized()
+	s := a.cfg.GetSettings()
+	sourceLXX := len(bibles) > 0 && db.LXXBible(bibles[0])
 	for _, bible := range bibles {
 		if bible == "" || seen[bible] || len(rows) >= 6 {
 			continue
@@ -479,11 +541,22 @@ func (a *App) CompareVerse(bibles []string, b, c, v int) []VerseCompareRow {
 		if path == "" {
 			continue
 		}
-		text := db.GetBibleVersePlain(path, b, c, v)
+		cc, cv := c, v
+		if b >= 1 && b <= 39 && db.LXXBible(bible) != sourceLXX {
+			lxxName := bible
+			if sourceLXX {
+				lxxName = bibles[0]
+			}
+			mapped := db.MapLXXVerse(a.cfg.DataDir, b, c, v, sourceLXX, db.LXXAlternate(lxxName), s.LxxPairMinConf)
+			if mapped.Chapter > 0 {
+				cc, cv = mapped.Chapter, mapped.Verse
+			}
+		}
+		text := db.GetBibleVersePlain(path, b, cc, cv)
 		if text == "" {
 			continue
 		}
-		row := VerseCompareRow{Bible: bible, Text: text}
+		row := VerseCompareRow{Bible: bible, Text: text, Chapter: cc, Verse: cv}
 		if base == "" {
 			base = text
 			row.HTML = parser.WordDiffHTML(text, text)
@@ -498,13 +571,18 @@ func (a *App) CompareVerse(bibles []string, b, c, v int) []VerseCompareRow {
 	return rows
 }
 
-func (a *App) GetMorphologyBreakdown(query string, books []int, chapter int) []db.MorphCount {
+func (a *App) GetMorphologyBreakdown(query string, books []int, chapter int, bible string) []db.MorphCount {
 	morphFile := "morphology.sqlite"
+	source := ""
 	if strings.HasPrefix(strings.TrimSpace(query), "L") {
 		morphFile = "morphologyLXX.sqlite"
+		source = "main"
+		if db.LXXAlternate(bible) {
+			source = "alternate"
+		}
 	}
 	morphDB := a.cfg.ResolveDB(morphFile, a.cfg.IsCustomAuthorized())
-	return db.MorphologyBreakdown(morphDB, query, books, chapter)
+	return db.MorphologyBreakdownIn(morphDB, query, books, chapter, source)
 }
 
 func (a *App) SearchBible(query string, bibles []string, bookFilter []int, mode int, caseSensitive bool) db.BibleSearchResponse {
@@ -532,12 +610,16 @@ func (a *App) searchBible(query string, bibles []string, bookFilter []int, mode 
 	}
 	if db.IsMorphologyQuery(query) {
 		morphFile := "morphology.sqlite"
+		source := ""
 		if strings.HasPrefix(strings.TrimSpace(query), "L") {
 			morphFile = "morphologyLXX.sqlite"
+			source = db.LXXMorphSource(bibles)
 		}
 		morphDB := a.cfg.ResolveDB(morphFile, custom)
-		refs, _ := db.MorphologyRefs(morphDB, query, bookFilter, 0, 0)
-		return db.LoadIndexedVerses(paths, refs, s.UiLanguage, limit)
+		refs, _ := db.MorphologyRefsIn(morphDB, query, bookFilter, 0, 0, source)
+		resp := db.LoadIndexedVerses(paths, refs, s.UiLanguage, limit)
+		db.AttachMorphologyHits(&resp, morphDB, query, source)
+		return resp
 	}
 	if refs, ok, _ := db.IndexEntryRefs(filepath.Join(a.cfg.DataDir, "data", "biblePeople.data"), filepath.Join(a.cfg.DataDir, "indexes2.sqlite"), query, s.UiLanguage, 0); ok {
 		return db.LoadIndexedVerses(paths, refs, s.UiLanguage, limit)
@@ -578,6 +660,7 @@ func (a *App) GetTooltipData(word string) *db.TooltipData {
 	}
 	td := db.GetTooltipDataWithLXX(word, hebPath, grkPath, s.HebrewLexicon, s.GreekLexicon, morphDB, morphLXXDB, bnPath, avail)
 	if td != nil {
+		td.Description += db.LXXPartnerHTML(a.cfg.DataDir, word, i18n.Get(s.UiLanguage, "Hebrew"), i18n.Get(s.UiLanguage, "Septuagint"), s.LxxPairMinConf, morphDB, morphLXXDB, avail)
 		td.Description = a.rewriteMediaURLs(td.Description)
 	}
 	return td
@@ -615,8 +698,17 @@ func (a *App) commentaryHTML(module string, b, c int, verses []int) string {
 	return html
 }
 
-func (a *App) GetMorphology(b, c, v int) []db.MorphWord {
-	morphDB := a.cfg.ResolveDB("morphology.sqlite", a.cfg.IsCustomAuthorized())
+func (a *App) GetMorphology(b, c, v int, bible string) []db.MorphWord {
+	custom := a.cfg.IsCustomAuthorized()
+	if db.LXXBible(bible) {
+		morphDB := a.cfg.ResolveDB("morphologyLXX.sqlite", custom)
+		source := "main"
+		if db.LXXAlternate(bible) {
+			source = "alternate"
+		}
+		return db.FetchMorphologySource(morphDB, b, c, v, source)
+	}
+	morphDB := a.cfg.ResolveDB("morphology.sqlite", custom)
 	return db.FetchMorphology(morphDB, b, c, v)
 }
 
@@ -1426,8 +1518,8 @@ type AudioTrack struct {
 }
 
 func (a *App) GetAudioFiles(version string, b, c int) []AudioTrack {
-	if version == "ORB" || version == "OIB" || version == "OPB" || version == "ODB" || version == "OLB" || version == "OHGB" || version == "OHGBi" {
-		version = "OHGB"
+	if config.IsOriginalReader(version) {
+		version = "AHGB"
 	} else if version == "LXX-int" {
 		version = "LXX"
 	} else if version == "LXX-int-a" {
@@ -1718,6 +1810,7 @@ type ChapterExport struct {
 
 // GetChapterExport builds the same chapter files the web reader offers.
 func (a *App) GetChapterExport(bible string, b, c int) ChapterExport {
+	bible = config.RenameBible(bible)
 	lang := a.cfg.GetSettings().UiLanguage
 	if lang == "" {
 		lang = "eng"
@@ -1732,10 +1825,9 @@ func (a *App) GetChapterExport(bible string, b, c int) ChapterExport {
 	}
 	custom := a.cfg.IsCustomAuthorized()
 	var dbPath string
-	switch bible {
-	case "ORB", "OIB", "OPB", "ODB", "OLB":
+	if config.IsOriginalReader(bible) {
 		dbPath = a.cfg.GetOriginalDBPath(bible)
-	default:
+	} else {
 		dbPath = a.cfg.GetBiblePath(bible, custom)
 	}
 	raw := ""

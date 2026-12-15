@@ -38,7 +38,7 @@ func TestJohnDiscourseUsesTranslation(t *testing.T) {
 	if err != nil {
 		t.Skip(err)
 	}
-	odb := filepath.Join(home, "biblemate", "data", "original", "ODB.bible")
+	odb := filepath.Join(home, "biblemate", "data", "original", "AHGB-Dis.bible")
 	net := filepath.Join(home, "biblemate", "data", "bibles", "NET.bible")
 	if _, err := os.Stat(odb); err != nil {
 		t.Skip(err)

@@ -131,9 +131,9 @@ export function GetMCPTools():Promise<mcp_tools.Data>;
 
 export function GetMediaBaseURL():Promise<string>;
 
-export function GetMorphology(arg1:number,arg2:number,arg3:number):Promise<Array<db.MorphWord>>;
+export function GetMorphology(arg1:number,arg2:number,arg3:number,arg4:string):Promise<Array<db.MorphWord>>;
 
-export function GetMorphologyBreakdown(arg1:string,arg2:Array<number>,arg3:number):Promise<Array<db.MorphCount>>;
+export function GetMorphologyBreakdown(arg1:string,arg2:Array<number>,arg3:number,arg4:string):Promise<Array<db.MorphCount>>;
 
 export function GetNote(arg1:number,arg2:number,arg3:number):Promise<string>;
 

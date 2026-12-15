@@ -25,7 +25,7 @@
         style="min-width: 72px"
         :placeholder="store.t('Enter bible verse reference(s) here...')"
         enterkeyhint="search"
-        @keydown.enter.prevent="load"
+        @keydown.enter.prevent="load(true)"
         @keyup.up="restoreLast"
         @focus="passageFocused = true"
         @blur="passageFocused = false; suggestOpen = false"
@@ -43,7 +43,7 @@
           </q-list>
         </q-menu>
       </q-input>
-      <q-btn color="primary" dense icon="search" @click="load">
+      <q-btn color="primary" dense icon="search" @click="load(true)">
         <q-tooltip>{{ store.t('Search') }}</q-tooltip>
       </q-btn>
       <q-btn flat dense round icon="download" size="sm">
@@ -77,7 +77,7 @@
         {{ chipLabel(mod) }}
       </q-chip>
     </div>
-    <q-scroll-area class="col q-pa-md">
+    <q-scroll-area ref="readerScroll" class="col q-pa-md">
       <div v-if="html" class="bm-study-html" v-html="html" />
       <div v-else class="text-grey text-center q-pa-lg">{{ store.t('No entry found.') }}</div>
     </q-scroll-area>
@@ -85,7 +85,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { marked } from 'marked'
 import { callGo } from '../../bridge/wails'
@@ -144,6 +144,10 @@ function pickBook(name: string) {
 }
 const lastPassage = ref('')
 const html = ref('')
+const readerScroll = ref<{ setScrollPosition?: (axis: 'vertical' | 'horizontal', offset: number, duration?: number) => void } | null>(null)
+function scrollStudyTop() {
+  void nextTick(() => readerScroll.value?.setScrollPosition?.('vertical', 0, 0))
+}
 const aiModules = new Set(['AIC', 'AICTC', 'AICSC'])
 
 function commentaryName(code: string) {
@@ -225,14 +229,14 @@ function pickModule(mod: string) {
 function chooseModule() {
   store.settings.favorite_commentary = selectedComm.value
   store.saveSettings()
-  load()
+  load(true)
 }
 
 function restoreLast() {
   if (!passage.value.trim() && lastPassage.value) passage.value = lastPassage.value
 }
 
-async function load() {
+async function load(scroll = false) {
   const q = passage.value.trim() || defaultPassage()
   if (passage.value.trim()) lastPassage.value = passage.value.trim()
   const rows = (await callGo<{ b: number; c: number; v: number }[]>('CommentaryPassages', q)) || []
@@ -263,6 +267,7 @@ async function load() {
     pieces.push(groups.length > 1 ? `<h3>${label}</h3>${body}` : body)
   }
   html.value = pieces.join('<hr>')
+  if (scroll) scrollStudyTop()
 }
 
 function commentaryPlain() {
@@ -299,7 +304,7 @@ watch(
   () => [props.tab.b, props.tab.c, props.tab.v, props.tab.query],
   () => {
     passage.value = applyQuery(props.tab.query || '') || defaultPassage()
-    load()
+    load(true)
   }
 )
 watch(() => store.settings.dark_mode, () => load())

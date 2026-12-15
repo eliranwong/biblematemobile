@@ -19,6 +19,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { Capacitor } from '@capacitor/core'
+import { attachAudioRateMenus, savedAudioRate } from '../../composables/audioRate'
 import { resolveAudioSrc } from '../../composables/audioPlayback'
 import { tooltipState, keepTooltipOpen, scheduleTooltipHide, hideTooltip } from '../../composables/useTooltip'
 import { useAppStore } from '../../stores/appStore'
@@ -33,27 +34,35 @@ const tooltipTitle = computed(() => {
 })
 const rootEl = ref<HTMLElement | null>(null)
 
+function rememberRate(rate: number) {
+  store.settings.media_rate = rate
+  store.saveSettings()
+}
+
 watch(
   () => [tooltipState.value.visible, tooltipState.value.html] as const,
   async ([visible]) => {
-    if (!visible || Capacitor.getPlatform() !== 'ios') return
+    if (!visible) return
     await nextTick()
     const el = rootEl.value
     if (!el) return
-    const audios = Array.from(el.querySelectorAll('audio'))
-    for (const audio of audios) {
-      const source = audio.querySelector('source')
-      const rawSrc = source?.getAttribute('src') || audio.getAttribute('src') || ''
-      if (!rawSrc || rawSrc.startsWith('blob:')) continue
-      const resolved = await resolveAudioSrc(rawSrc)
-      if (resolved !== rawSrc) {
-        for (const s of Array.from(audio.querySelectorAll('source'))) {
-          s.remove()
+    if (Capacitor.getPlatform() === 'ios') {
+      const audios = Array.from(el.querySelectorAll('audio'))
+      for (const audio of audios) {
+        const source = audio.querySelector('source')
+        const rawSrc = source?.getAttribute('src') || audio.getAttribute('src') || ''
+        if (!rawSrc || rawSrc.startsWith('blob:')) continue
+        const resolved = await resolveAudioSrc(rawSrc)
+        if (resolved !== rawSrc) {
+          for (const s of Array.from(audio.querySelectorAll('source'))) {
+            s.remove()
+          }
+          audio.src = resolved
+          audio.load()
         }
-        audio.src = resolved
-        audio.load()
       }
     }
+    attachAudioRateMenus(el, savedAudioRate(store.settings.media_rate), rememberRate, store.t('Playback Speed'))
   },
 )
 </script>

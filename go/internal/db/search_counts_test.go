@@ -8,6 +8,29 @@ import (
 	"testing"
 )
 
+func TestLiteralSearchCountsRepeatedWords(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "HITS.bible")
+	conn, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`CREATE TABLE Verses (Book INT, Chapter INT, Verse INT, Scripture TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`INSERT INTO Verses VALUES (1,1,1,'God saw that God was good'), (1,1,2,'And God said'), (40,1,1,'no match here')`); err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.Close()
+
+	got := SearchBibleContent("God", []string{path}, nil, 1, 5, false, 20, "eng", false, "", nil)
+	if got.BookCounts[1] != 2 || got.HitCounts[1] != 3 || got.HitChapterCounts["1:1"] != 3 {
+		t.Fatalf("verses=%v hits=%v chapters=%v", got.BookCounts, got.HitCounts, got.HitChapterCounts)
+	}
+	if got.BookCounts[40] != 0 || got.HitCounts[40] != 0 {
+		t.Fatalf("a verse without the word was counted: %v %v", got.BookCounts, got.HitCounts)
+	}
+}
+
 func TestLiteralSearchRespectsCase(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "CASE.bible")
 	conn, err := sql.Open("sqlite", path)

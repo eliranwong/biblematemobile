@@ -1,6 +1,6 @@
 # Android 与 iOS 快速入门
 
-**BibleMate AI Mobile** 将完整的 BibleMate AI 桌面版研经引擎带到手机与平板，**功能零缩水**：支持 100+ 圣经译本、6 种阅读模式（`ORB`、`OIB`、`OPB`、`ODB`、`OLB` 与标准版）、原文词形分析、Strong's 提示、30+ 部注释书、TSKe、串珠、地图、人物关系图、有声圣经与本地 Markdown 笔记，全部可离线使用。
+**BibleMate AI Mobile** 将完整的 BibleMate AI 桌面版研经引擎带到手机与平板，**功能零缩水**：支持 100+ 圣经译本、6 种阅读模式（`AHGB`、`AHGB-Int`、`AHGB-Par`、`AHGB-Dis`、`AHGB-Lin` 与标准版）、原文词形分析、Strong's 提示、30+ 部注释书、TSKe、串珠、地图、人物关系图、有声圣经与本地 Markdown 笔记，全部可离线使用。
 
 ---
 

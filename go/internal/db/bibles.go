@@ -21,13 +21,14 @@ type VerseRow struct {
 }
 
 type SearchVerseResult struct {
-	Ref     string `json:"ref"`
-	Content string `json:"content"`
-	Bible   string `json:"bible"`
-	Book    int    `json:"b"`
-	Chapter int    `json:"c"`
-	Verse   int    `json:"v"`
-	Source  bool   `json:"source,omitempty"`
+	Ref     string   `json:"ref"`
+	Content string   `json:"content"`
+	Bible   string   `json:"bible"`
+	Book    int      `json:"b"`
+	Chapter int      `json:"c"`
+	Verse   int      `json:"v"`
+	Source  bool     `json:"source,omitempty"`
+	Hits    []string `json:"hits,omitempty"`
 }
 
 // MarkLeadingSources flags the first copy of each requested verse. Cross-reference
@@ -82,22 +83,30 @@ func XrefChartCounts(groups [][][3]int) (map[int]int, map[string]int) {
 }
 
 type BibleSearchResponse struct {
-	Results       []SearchVerseResult `json:"results"`
-	BookCounts    map[int]int         `json:"book_counts"`
-	ChapterCounts map[string]int      `json:"chapter_counts"`
-	LimitReached  bool                `json:"limit_reached"`
+	Results          []SearchVerseResult `json:"results"`
+	BookCounts       map[int]int         `json:"book_counts"`
+	ChapterCounts    map[string]int      `json:"chapter_counts"`
+	HitCounts        map[int]int         `json:"hit_counts"`
+	HitChapterCounts map[string]int      `json:"hit_chapter_counts"`
+	LimitReached     bool                `json:"limit_reached"`
 }
 
 // GetBibleChapter fetches chapter HTML from the Bible table, falling back to Verses table.
 func GetBibleChapter(dbPath string, b, c int) (string, error) {
-	conn, err := OpenReadOnly(dbPath)
-	if err != nil {
-		return "", err
-	}
-	var scripture string
-	err = conn.QueryRow("SELECT Scripture FROM Bible WHERE Book=? AND Chapter=?", b, c).Scan(&scripture)
-	if err == nil && scripture != "" {
+	if scripture := readBibleTableChapter(dbPath, b, c); scripture != "" {
 		return scripture, nil
+	}
+	if prayer, hymn, ok := azariahOdeChapters(dbPath, b, c); ok {
+		html := prayer
+		if hymn != "" {
+			html += "<br>" + hymn
+		}
+		return retargetChapterVerseIDs(html, b, c), nil
+	}
+	if fb, fc, ok := storedAlternateChapter(dbPath, b, c); ok {
+		if scripture := readBibleTableChapter(dbPath, fb, fc); scripture != "" {
+			return retargetChapterVerseIDs(scripture, b, c), nil
+		}
 	}
 	verses, err := GetBibleChapterVerses(dbPath, b, c)
 	if err != nil {
@@ -108,13 +117,179 @@ func GetBibleChapter(dbPath string, b, c int) (string, error) {
 		if i > 0 {
 			sb.WriteString("<br>")
 		}
-		sb.WriteString(fmt.Sprintf(`<verse><vid id="v%d.%d.%d" onclick="luV(%d)">%d</vid> %s</verse>`, v.Book, v.Chapter, v.Verse, v.Verse, v.Verse, v.Text))
+		sb.WriteString(fmt.Sprintf(`<verse><vid id="v%d.%d.%d" onclick="luV(%d)">%d</vid> %s</verse>`, b, c, v.Verse, v.Verse, v.Verse, v.Text))
 	}
 	return sb.String(), nil
 }
 
+// retargetChapterVerseIDs makes a stored chapter scroll in the book the reader opened.
+// Psalm 151 is stored as Psalms 151, so its markers say v19.151.1 until this rewrites them to v86.1.1.
+var chapterVerseIDRe = regexp.MustCompile(`id="v\d+\.\d+\.`)
+
+func retargetChapterVerseIDs(html string, b, c int) string {
+	if html == "" || b < 1 || c < 1 {
+		return html
+	}
+	return chapterVerseIDRe.ReplaceAllString(html, fmt.Sprintf(`id="v%d.%d.`, b, c))
+}
+
+func readBibleTableChapter(dbPath string, b, c int) string {
+	conn, err := OpenReadOnly(dbPath)
+	if err != nil {
+		return ""
+	}
+	var scripture string
+	if err := conn.QueryRow("SELECT Scripture FROM Bible WHERE Book=? AND Chapter=?", b, c).Scan(&scripture); err != nil {
+		return ""
+	}
+	return scripture
+}
+
+func chapterCount(dbPath string, b int) int {
+	chapters, err := GetBibleChapterList(dbPath, b)
+	if err != nil {
+		return 0
+	}
+	return len(chapters)
+}
+
+func chapterIsStored(dbPath string, b, c int) bool {
+	if readBibleTableChapter(dbPath, b, c) != "" {
+		return true
+	}
+	rows, err := readBibleChapterVerses(dbPath, b, c)
+	return err == nil && len(rows) > 0
+}
+
+// storedEsdrasA is where the Septuagint files keep 1 Esdras.
+// Those files have no book 76. Book 77 there has nine chapters, which is 1 Esdras.
+// A file whose book 77 has the sixteen chapters of 2 Esdras is left alone.
+func storedEsdrasA(dbPath string, b, c int) (int, int, bool) {
+	if b != 76 || c < 1 || c > 9 {
+		return 0, 0, false
+	}
+	chapters, err := GetBibleChapterList(dbPath, 77)
+	if err != nil || len(chapters) == 0 || len(chapters) > 9 {
+		return 0, 0, false
+	}
+	for _, ch := range chapters {
+		if ch == c {
+			return 77, c, true
+		}
+	}
+	return 0, 0, false
+}
+
+// alternateStoredChapters lists where a file keeps a book the book list numbers differently.
+// Psalm 151 is Psalms 151 in the Septuagint, and a one-chapter book 90 in the English files.
+// The eighteen-chapter Psalms of Solomon stays book 90. The Prayer of Manasseh is Odes 12.
+func alternateStoredChapters(dbPath string, b, c int) [][2]int {
+	var out [][2]int
+	if b == 86 && c == 1 {
+		out = append(out, [2]int{19, 151})
+		if chapterCount(dbPath, 90) == 1 {
+			out = append(out, [2]int{90, 1})
+		}
+	}
+	if fb, fc, ok := storedEsdrasA(dbPath, b, c); ok {
+		out = append(out, [2]int{fb, fc})
+	}
+	if b == 85 && c == 1 && chapterCount(dbPath, 91) >= 12 {
+		out = append(out, [2]int{91, 12})
+	}
+	if fb, fc, ok := storedGreekEsther(dbPath, b, c); ok {
+		out = append(out, [2]int{fb, fc})
+	}
+	return out
+}
+
+// storedGreekEsther is where the Septuagint keeps Esther with the Greek additions.
+// Those files have no book 192. Their Esther begins with Mordecai's dream.
+// A Hebrew Esther, which begins with Ahasuerus, is left alone.
+func storedGreekEsther(dbPath string, b, c int) (int, int, bool) {
+	if b != 192 || c < 1 || c > 10 {
+		return 0, 0, false
+	}
+	rows, err := readBibleChapterVerses(dbPath, 17, 1)
+	if err != nil || len(rows) == 0 {
+		return 0, 0, false
+	}
+	text := strings.ToLower(parser.HTMLToPlainText(rows[0].Text))
+	if !strings.Contains(text, "mordecai") || !strings.Contains(text, "dream") {
+		return 0, 0, false
+	}
+	chapters, err := GetBibleChapterList(dbPath, 17)
+	if err != nil {
+		return 0, 0, false
+	}
+	for _, ch := range chapters {
+		if ch == c {
+			return 17, c, true
+		}
+	}
+	return 0, 0, false
+}
+
+// azariahOdeChapters is the Septuagint Prayer of Azariah and the hymn that follows it.
+// Those files have no book 72. The prayer is Odes 7 and the hymn is Odes 8.
+// Their verse numbers are the Greek numbers, 26–45 and 52–88.
+func azariahOdeChapters(dbPath string, b, c int) (prayer, hymn string, ok bool) {
+	if b != 72 || c != 1 || chapterIsStored(dbPath, 72, 1) {
+		return "", "", false
+	}
+	rows, err := readBibleChapterVerses(dbPath, 91, 7)
+	if err != nil || len(rows) == 0 {
+		return "", "", false
+	}
+	var bld strings.Builder
+	for _, r := range rows {
+		bld.WriteByte(' ')
+		bld.WriteString(r.Text)
+	}
+	if !strings.Contains(strings.ToLower(parser.HTMLToPlainText(bld.String())), "azariah") {
+		return "", "", false
+	}
+	prayer = readBibleTableChapter(dbPath, 91, 7)
+	hymn = readBibleTableChapter(dbPath, 91, 8)
+	if prayer == "" {
+		return "", "", false
+	}
+	return prayer, hymn, true
+}
+
+func storedAlternateChapter(dbPath string, b, c int) (int, int, bool) {
+	for _, pair := range alternateStoredChapters(dbPath, b, c) {
+		if chapterIsStored(dbPath, pair[0], pair[1]) {
+			return pair[0], pair[1], true
+		}
+	}
+	return 0, 0, false
+}
+
 // GetBibleChapterVerses fetches all verses for a given Book and Chapter.
 func GetBibleChapterVerses(dbPath string, b, c int) ([]VerseRow, error) {
+	out, err := readBibleChapterVerses(dbPath, b, c)
+	if err != nil || len(out) > 0 {
+		return out, err
+	}
+	if _, _, ok := azariahOdeChapters(dbPath, b, c); ok {
+		prayer, err := readBibleChapterVerses(dbPath, 91, 7)
+		if err != nil {
+			return nil, err
+		}
+		hymn, err := readBibleChapterVerses(dbPath, 91, 8)
+		if err != nil || len(hymn) == 0 {
+			return prayer, nil
+		}
+		return append(prayer, hymn...), nil
+	}
+	if fb, fc, ok := storedAlternateChapter(dbPath, b, c); ok {
+		return readBibleChapterVerses(dbPath, fb, fc)
+	}
+	return out, nil
+}
+
+func readBibleChapterVerses(dbPath string, b, c int) ([]VerseRow, error) {
 	conn, err := OpenReadOnly(dbPath)
 	if err != nil {
 		return nil, err
@@ -141,7 +316,18 @@ func GetBibleVersePlain(dbPath string, b, c, v int) string {
 		return ""
 	}
 	var txt string
-	if err := conn.QueryRow("SELECT Scripture FROM Verses WHERE Book=? AND Chapter=? AND Verse=? LIMIT 1", b, c, v).Scan(&txt); err != nil {
+	if err := conn.QueryRow("SELECT Scripture FROM Verses WHERE Book=? AND Chapter=? AND Verse=? LIMIT 1", b, c, v).Scan(&txt); err != nil || strings.TrimSpace(txt) == "" {
+		if _, _, ok := azariahOdeChapters(dbPath, b, c); ok {
+			switch {
+			case v >= 26 && v <= 45:
+				return GetBibleVersePlain(dbPath, 91, 7, v)
+			case v >= 52 && v <= 88:
+				return GetBibleVersePlain(dbPath, 91, 8, v)
+			}
+		}
+		if fb, fc, ok := storedAlternateChapter(dbPath, b, c); ok {
+			return GetBibleVersePlain(dbPath, fb, fc, v)
+		}
 		return ""
 	}
 	return strings.Join(strings.Fields(parser.HTMLToPlainText(txt)), " ")
@@ -164,7 +350,119 @@ func GetBibleBookList(dbPath string) ([]int, error) {
 			out = append(out, b)
 		}
 	}
-	return out, nil
+	return withStoredFallbacks(dbPath, out), nil
+}
+
+// withStoredFallbacks keeps a book on the list when its text is stored under another number.
+// The chapter picker was leaving the Prayer of Azariah, because the Septuagint has no book 72.
+func withStoredFallbacks(dbPath string, books []int) []int {
+	have := map[int]bool{}
+	for _, b := range books {
+		have[b] = true
+	}
+	added := false
+	for _, b := range []int{72, 76, 85, 86, 192} {
+		if have[b] || !fallbackBookListed(dbPath, b) {
+			continue
+		}
+		books = append(books, b)
+		have[b] = true
+		added = true
+	}
+	if added {
+		sort.Ints(books)
+	}
+	return books
+}
+
+func fallbackBookListed(dbPath string, b int) bool {
+	switch b {
+	case 72:
+		_, _, ok := azariahOdeChapters(dbPath, 72, 1)
+		return ok
+	case 76:
+		_, _, ok := storedEsdrasA(dbPath, 76, 1)
+		return ok
+	case 85, 86, 192:
+		_, _, ok := storedAlternateChapter(dbPath, b, 1)
+		return ok
+	default:
+		return false
+	}
+}
+
+func fallbackChapterList(dbPath string, b int) []int {
+	switch b {
+	case 72, 85, 86:
+		if fallbackBookListed(dbPath, b) {
+			return []int{1}
+		}
+	case 76:
+		if _, _, ok := storedEsdrasA(dbPath, 76, 1); !ok {
+			return nil
+		}
+		chapters, err := GetBibleChapterList(dbPath, 77)
+		if err != nil {
+			return nil
+		}
+		var out []int
+		for _, ch := range chapters {
+			if ch >= 1 && ch <= 9 {
+				out = append(out, ch)
+			}
+		}
+		return out
+	case 192:
+		if _, _, ok := storedGreekEsther(dbPath, 192, 1); !ok {
+			return nil
+		}
+		chapters, err := GetBibleChapterList(dbPath, 17)
+		if err != nil {
+			return nil
+		}
+		var out []int
+		for _, ch := range chapters {
+			if ch >= 1 && ch <= 10 {
+				out = append(out, ch)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+func fallbackVerseList(dbPath string, b, c int) []int {
+	if _, _, ok := azariahOdeChapters(dbPath, b, c); ok {
+		prayer, err := readBibleChapterVerses(dbPath, 91, 7)
+		if err != nil {
+			return nil
+		}
+		hymn, _ := readBibleChapterVerses(dbPath, 91, 8)
+		return positiveVerses(append(prayer, hymn...))
+	}
+	fb, fc, ok := storedAlternateChapter(dbPath, b, c)
+	if !ok {
+		return nil
+	}
+	rows, err := readBibleChapterVerses(dbPath, fb, fc)
+	if err != nil {
+		return nil
+	}
+	return positiveVerses(rows)
+}
+
+func positiveVerses(rows []VerseRow) []int {
+	seen := map[int]bool{}
+	var out []int
+	for _, r := range rows {
+		if r.Verse < 1 || seen[r.Verse] {
+			continue
+		}
+		seen[r.Verse] = true
+		out = append(out, r.Verse)
+	}
+	sort.Ints(out)
+	return out
 }
 
 func GetBibleChapterList(dbPath string, b int) ([]int, error) {
@@ -182,6 +480,11 @@ func GetBibleChapterList(dbPath string, b int) ([]int, error) {
 		var c int
 		if err := rows.Scan(&c); err == nil {
 			out = append(out, c)
+		}
+	}
+	if len(out) == 0 {
+		if extra := fallbackChapterList(dbPath, b); len(extra) > 0 {
+			return extra, nil
 		}
 	}
 	return out, nil
@@ -202,6 +505,11 @@ func GetBibleVerseList(dbPath string, b, c int) ([]int, error) {
 		var v int
 		if err := rows.Scan(&v); err == nil {
 			out = append(out, v)
+		}
+	}
+	if len(out) == 0 {
+		if extra := fallbackVerseList(dbPath, b, c); len(extra) > 0 {
+			return extra, nil
 		}
 	}
 	return out, nil
@@ -347,8 +655,10 @@ func morphologyWhere(query string, books []int, chapter int) (string, []any, boo
 		if !morphLikeRe.MatchString(part) {
 			continue
 		}
-		clause += ` AND Morphology LIKE ?`
-		args = append(args, part)
+		// Septuagint rows omit the trailing comma that Hebrew and Greek rows keep.
+		// The same pattern is tried against the text with a comma added at the end.
+		clause += ` AND (Morphology LIKE ? OR (Morphology || ',') LIKE ?)`
+		args = append(args, part, part)
 	}
 	if len(books) > 0 {
 		clause += ` AND Book IN (` + strings.Repeat("?,", len(books)-1) + `?)`
@@ -366,24 +676,47 @@ func morphologyWhere(query string, books []int, chapter int) (string, []any, boo
 // MorphologyRefs finds verses whose lexical entry and morphology match the query.
 // The patterns after the first pipe are bound parameters, and only like-patterns are accepted.
 func MorphologyRefs(morphDB, query string, books []int, chapter, limit int) (refs [][3]int, limited bool) {
-	if cached, lim, ok := morphologyRefsCached(morphDB, query, books, chapter, limit); ok {
-		return cached, lim
+	return MorphologyRefsIn(morphDB, query, books, chapter, limit, "")
+}
+
+// MorphologyRefsIn is MorphologyRefs with an optional Septuagint edition.
+// source is "main" or "alternate". An empty source searches the whole file, which is the Hebrew and New Testament file.
+func MorphologyRefsIn(morphDB, query string, books []int, chapter, limit int, source string) (refs [][3]int, limited bool) {
+	if source == "" {
+		if cached, lim, ok := morphologyRefsCached(morphDB, query, books, chapter, limit); ok {
+			return cached, lim
+		}
 	}
 	clause, args, ok := morphologyWhere(query, books, chapter)
 	if !ok {
 		return nil, false
+	}
+	if source != "" {
+		clause += ` AND Source=?`
+		args = append(args, source)
 	}
 	return morphologyRefsConcurrentSQL(morphDB, clause, args, limit)
 }
 
 // MorphologyBreakdown counts the parsings for a lexical search, most common first.
 func MorphologyBreakdown(morphDB, query string, books []int, chapter int) []MorphCount {
-	if cached, ok := morphologyBreakdownCached(morphDB, query, books, chapter); ok {
-		return cached
+	return MorphologyBreakdownIn(morphDB, query, books, chapter, "")
+}
+
+// MorphologyBreakdownIn is MorphologyBreakdown with an optional Septuagint edition.
+func MorphologyBreakdownIn(morphDB, query string, books []int, chapter int, source string) []MorphCount {
+	if source == "" {
+		if cached, ok := morphologyBreakdownCached(morphDB, query, books, chapter); ok {
+			return cached
+		}
 	}
 	clause, args, ok := morphologyWhere(query, books, chapter)
 	if !ok {
 		return []MorphCount{}
+	}
+	if source != "" {
+		clause += ` AND Source=?`
+		args = append(args, source)
 	}
 	return morphologyBreakdownConcurrentSQL(morphDB, clause, args)
 }
@@ -433,9 +766,11 @@ func SearchBibleContent(
 	queryVector []float32,
 ) BibleSearchResponse {
 	resp := BibleSearchResponse{
-		Results:       []SearchVerseResult{},
-		BookCounts:    map[int]int{},
-		ChapterCounts: map[string]int{},
+		Results:          []SearchVerseResult{},
+		BookCounts:       map[int]int{},
+		ChapterCounts:    map[string]int{},
+		HitCounts:        map[int]int{},
+		HitChapterCounts: map[string]int{},
 	}
 	if len(dbPaths) == 0 {
 		return resp
@@ -519,6 +854,8 @@ func SearchBibleContent(
 					}
 					resp.BookCounts[r.Book]++
 					resp.ChapterCounts[ck]++
+					resp.HitCounts[r.Book]++
+					resp.HitChapterCounts[ck]++
 					if i >= shown {
 						continue
 					}
@@ -536,6 +873,8 @@ func SearchBibleContent(
 					}
 					resp.BookCounts[r.Book]++
 					resp.ChapterCounts[ck]++
+					resp.HitCounts[r.Book]++
+					resp.HitChapterCounts[ck]++
 					if i >= shown {
 						continue
 					}
@@ -563,6 +902,8 @@ func SearchBibleContent(
 		rows []SearchVerseResult
 		bc   map[int]int
 		cc   map[string]int
+		hc   map[int]int
+		hcc  map[string]int
 	}
 	resChan := make(chan dbRes, len(dbPaths))
 	var wg sync.WaitGroup
@@ -577,6 +918,8 @@ func SearchBibleContent(
 				rows: make([]SearchVerseResult, 0, len(out.Hits)),
 				bc:   out.BookCounts,
 				cc:   out.ChapterCounts,
+				hc:   out.HitCounts,
+				hcc:  out.HitChapterCounts,
 			}
 			for _, h := range out.Hits {
 				txt := present(h.Text, abb)
@@ -600,6 +943,12 @@ func SearchBibleContent(
 		}
 		for k, v := range lr.cc {
 			resp.ChapterCounts[k] += v
+		}
+		for k, v := range lr.hc {
+			resp.HitCounts[k] += v
+		}
+		for k, v := range lr.hcc {
+			resp.HitChapterCounts[k] += v
 		}
 		resp.Results = append(resp.Results, lr.rows...)
 	}
@@ -628,9 +977,11 @@ func SearchBibleContent(
 // contain the verse is left out of the chart.
 func LoadIndexedVerses(paths []string, refs [][3]int, lang string, limit int) BibleSearchResponse {
 	resp := BibleSearchResponse{
-		Results:       []SearchVerseResult{},
-		BookCounts:    map[int]int{},
-		ChapterCounts: map[string]int{},
+		Results:          []SearchVerseResult{},
+		BookCounts:       map[int]int{},
+		ChapterCounts:    map[string]int{},
+		HitCounts:        map[int]int{},
+		HitChapterCounts: map[string]int{},
 	}
 	unique := uniqueVerseRefs(refs)
 	if len(unique) == 0 || len(paths) == 0 {

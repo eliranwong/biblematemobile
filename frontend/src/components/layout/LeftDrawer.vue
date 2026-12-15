@@ -19,7 +19,8 @@
         </div>
         <q-item clickable v-for="mode in bibleModes" :key="mode.id" @click="openBibleMode(mode.id)">
           <q-item-section avatar><q-icon :name="mode.icon" size="xs" /></q-item-section>
-          <q-item-section>{{ store.t(mode.label) }}</q-item-section>
+          <q-item-section>{{ mode.literal ? mode.label : store.t(mode.label) }}</q-item-section>
+          <q-tooltip v-if="mode.tip" anchor="center right" self="center left" :offset="[8, 0]">{{ mode.tipLiteral ? mode.tip : store.t(mode.tip) }}</q-tooltip>
         </q-item>
 
         <q-separator class="q-my-sm" />
@@ -100,31 +101,52 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { callGo } from '../../bridge/wails'
 import { selectionForSearch } from '../../composables/useBibleEvents'
 import { type PrintScope, shareActiveArea } from '../../utils/print'
 import { useAppStore } from '../../stores/appStore'
-import { bibleCode, verseComparisonBibles } from '../../utils/bibleOptions'
+import { bibleCode, bibleFullName, renameBible, verseComparisonBibles } from '../../utils/bibleOptions'
 import { isNoteToolId, isSearchTool, noteTabPayload, toolLabel } from '../../utils/toolMenu'
 
 const store = useAppStore()
 const sourceURL = 'https://github.com/eliranwong/biblematemobile'
-const docsURL = 'https://github.com/eliranwong/biblematemobile/tree/main/docs'
+const docsURL = computed(() => {
+  const lang = store.settings.ui_language
+  const folder = lang === 'tc' ? 'traditional_chinese' : lang === 'sc' ? 'simplified_chinese' : 'english'
+  return `https://github.com/eliranwong/biblematemobile/tree/main/docs/${folder}`
+})
 
 function openLink(url: string) {
   void callGo('OpenExternalURL', url)
 }
 const bibleTargetArea = ref<1 | 2>(1)
 
-const bibleModes = [
-  { id: 'Bible', label: 'Bible Translation', icon: 'menu_book' },
-  { id: 'ORB', label: 'Original Reader (ORB)', icon: 'auto_stories' },
-  { id: 'OIB', label: 'Original Interlinear (OIB)', icon: 'view_agenda' },
-  { id: 'OPB', label: 'Original Parallel (OPB)', icon: 'view_column' },
-  { id: 'ODB', label: 'Original Discourse (ODB)', icon: 'account_tree' },
-  { id: 'OLB', label: 'Original Linguistic (OLB)', icon: 'translate' },
+type DrawerBibleMode = { id: string; label: string; icon: string; literal?: boolean; tip?: string; tipLiteral?: boolean }
+
+const originalModes = [
+  { id: 'AHGB', icon: 'auto_stories' },
+  { id: 'AHGB-Int', icon: 'view_agenda' },
+  { id: 'AHGB-Par', icon: 'view_column' },
+  { id: 'AHGB-Dis', icon: 'account_tree' },
+  { id: 'AHGB-Lin', icon: 'translate' },
 ]
+
+function versionMode(id: string, code: string, icon: string, names: Record<string, string>): DrawerBibleMode {
+  return { id, label: code, icon, literal: true, tip: bibleFullName(code, names) || code, tipLiteral: true }
+}
+
+const bibleModes = computed((): DrawerBibleMode[] => {
+  const names = store.resources.bible_names || {}
+  const primary = renameBible(bibleCode(store.settings.primary_bible) || 'NET')
+  const secondary = renameBible(bibleCode(store.settings.secondary_bible) || 'KJV')
+  return [
+    versionMode('primary', primary, 'menu_book', names),
+    versionMode('secondary', secondary, 'vertical_split', names),
+    ...originalModes.map((mode) => versionMode(mode.id, mode.id, mode.icon, names)),
+    { id: 'more', label: 'More Bibles', icon: 'view_module' },
+  ]
+})
 
 const studyTools = [
   { id: 'BookIndex', label: 'Book Indexes', icon: 'collections_bookmark' },
@@ -168,14 +190,17 @@ const searchTools = [
 ]
 
 function openBibleMode(mode: string) {
+  if (mode === 'more') {
+    store.bibleSelectTargetArea = bibleTargetArea.value
+    store.bibleSelectDialogOpen = true
+    return
+  }
   const bcv = store.currentBCV
-  const primary = store.settings.primary_bible || 'NET'
-  const secondary = store.settings.secondary_bible || 'KJV'
-  const oppositeTab = bibleTargetArea.value === 2 ? store.activeTab1 : store.activeTab2
-  const primaryInOpposite = oppositeTab?.title === 'Bible' && oppositeTab.bible === primary
-  const bible = mode === 'Bible' ? (primaryInOpposite ? secondary : primary) : mode
+  const primary = renameBible(bibleCode(store.settings.primary_bible) || 'NET')
+  const secondary = renameBible(bibleCode(store.settings.secondary_bible) || 'KJV')
+  const bible = mode === 'primary' || mode === 'Bible' ? primary : mode === 'secondary' ? secondary : mode
   if (bibleTargetArea.value === 2) {
-    const title = ['ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(bible) ? bible : 'Bible'
+    const title = ['AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin'].includes(bible) ? bible : 'Bible'
     store.openInArea2(title, {
       bible,
       b: bcv.b,

@@ -20,7 +20,7 @@ Changing the UI language updates menus, toolbars, tool labels, book names, dialo
 
 BibleMate AI Desktop bundles specialized fonts directly inside the application so biblical Hebrew and Koine Greek render crisply without installing system fonts:
 
-- **Hebrew**: `SILEOT` (`sileot.ttf` / `sileotsr.ttf`) — Full support for vowel points (niqqud), cantillation marks, and Right-to-Left (`RTL`) layout in `ORB`, `OIB`, `OPB`, `ODB`, `OLB`, and Lexicons.
+- **Hebrew**: `SILEOT` (`sileot.ttf` / `sileotsr.ttf`) — Full support for vowel points (niqqud), cantillation marks, and Right-to-Left (`RTL`) layout in `AHGB`, `AHGB-Int`, `AHGB-Par`, `AHGB-Dis`, `AHGB-Lin`, and Lexicons.
 - **Greek**: `KoineGreek` (`KoineGreek.ttf`) — Polytonic Greek accents, breathings, and iota subscripts.
 - **UI & Prose**: `Nunito` (`nunito-v16-latin-regular.woff2`) paired with clean system sans-serif and CJK fallbacks.
 

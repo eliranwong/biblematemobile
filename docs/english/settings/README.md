@@ -21,11 +21,20 @@ Changes in the Settings dialog take effect after clicking **Save** (theme colors
 | **Bible Grid** | `simple_bible_menu` | `false` | Use a three-step Book → Chapter → Verse grid menu, ideal for mobile screens. |
 | **Bible Compare** | `compare_chapter_in_bible_area` | `false` | Open **Chapter Comparison** in the Bible Area instead of the Tool Area. |
 | **Hover Tooltip** | `hover_tooltip` | `true` | Show a short original-language / Strong's note when the pointer rests on a word. |
+| **Reverse Interlinear** | `reverse_interlinear` | `false` | On a translation, show the original `FormattedWord` as a superscript after each tagged `wh`, `wl`, or `w` word, in the same style as an AHGB-Int gloss. Bibles in `~/biblemate/data/original/` stay unchanged. When **Mapped words** is also on, the order is the translation, this word, then the partner. |
+| **Larger Interlinear** | `bigger_interlinear` | `false` | Show the reverse interlinear word and the mapped partner at the same size as the translated word, each after a space. The reverse interlinear word is not a superscript. |
 | **Note marks** | `notes` | `true` | Place a mark beside a verse that has a saved note. |
 | **Show Tabs** | `show_tabs` | `true` | Show the Bible and tool tab bars. Disable for a minimal single-tab view. |
 | **Keep Audio** | `keep_audio_playing` | `false` | Keep **Bible Audio** and **Bible Podcast** (including inside **Multi-Tool Workspace**) playing when switching to other tabs in the Tool Area, until another recording starts. |
 | **Focus Button** | `show_focus_button` | `false` *(desktop)* / `true` *(mobile)* | Show or hide the draggable floating **Focus Mode** button (does not toggle Focus Mode itself). |
 | **Fullscreen** | *(window state)* | `false` | Expand the window to fill the screen; toggle again to exit fullscreen. Also available directly from the **Fullscreen** button in the top toolbar. |
+
+**Septuagint** is its own heading in Settings, after these toggles. It uses the Hebrew–Septuagint map.
+
+| Option | Key | Default | Description |
+|---|---|---|---|
+| **Septuagint pairing** | `lxx_pair_min_conf` | `50` | How close a Hebrew word and its Septuagint partner must be before they are treated as a pair. The range is `30`–`97`. A higher number keeps only the closer pairs. An empty box, or a number of `0` or less, is saved as `50`. Highlighting, the word tooltip, the word written beside a word, and verse comparison all use this number. |
+| **Mapped words** | `lxx_show_mapped_words` | `false` | When on, each Hebrew word shows the Septuagint word it translates, and each Septuagint word shows the Hebrew. A word with no partner, such as אֵת or the Greek ὁ in Genesis 1:1, is marked with a dotted underline. |
 
 ---
 
@@ -70,12 +79,12 @@ Notes can sync two-way through Google Drive using your own Google Cloud OAuth de
 | **Favorite commentaries** | `favorite_commentaries` | `[]` | Pin up to **3** commentaries to the Commentary favorites bar. Leave empty for **AI**, **Cambridge**, and **the Biblical Illustrator**. |
 | **Hebrew Lexicon** | `hebrew_lexicon` | `"TBESH"` | Default Hebrew lexicon module. |
 | **Greek Lexicon** | `greek_lexicon` | `"TBESG"` | Default Greek lexicon module. |
-| **OPB OT Translation 1** | `opb_ot_trans1` | `"KJV"` | First Old Testament clause-level translation for **OPB** (Original Parallel Bible). |
-| **OPB OT Translation 2** | `opb_ot_trans2` | `"NET"` | Second Old Testament clause-level translation for **OPB**. |
-| **OPB NT Translation 1** | `opb_nt_trans1` | `"KJV"` | First New Testament clause-level translation for **OPB**. |
-| **OPB NT Translation 2** | `opb_nt_trans2` | `"NET"` | Second New Testament clause-level translation for **OPB**. |
-| **ODB OT Translation** | `odb_ot_trans` | `"NET"` | Old Testament translation shown in **ODB** (Original Discourse Bible). |
-| **ODB NT Translation** | `odb_nt_trans` | `"NET"` | New Testament translation shown in **ODB**. |
+| **AHGB-Par OT Translation 1** | `opb_ot_trans1` | `"KJV"` | First Old Testament clause-level translation for **AHGB-Par** (Original Parallel Bible). |
+| **AHGB-Par OT Translation 2** | `opb_ot_trans2` | `"NET"` | Second Old Testament clause-level translation for **AHGB-Par**. |
+| **AHGB-Par NT Translation 1** | `opb_nt_trans1` | `"KJV"` | First New Testament clause-level translation for **AHGB-Par**. |
+| **AHGB-Par NT Translation 2** | `opb_nt_trans2` | `"NET"` | Second New Testament clause-level translation for **AHGB-Par**. |
+| **AHGB-Dis OT Translation** | `odb_ot_trans` | `"NET"` | Old Testament translation shown in **AHGB-Dis** (Original Discourse Bible). |
+| **AHGB-Dis NT Translation** | `odb_nt_trans` | `"NET"` | New Testament translation shown in **AHGB-Dis**. |
 
 ---
 
@@ -88,7 +97,7 @@ Notes can sync two-way through Google Drive using your own Google Cloud OAuth de
 | **Check for app updates at launch** | `check_app_on_launch` | `true` | Automatically check GitHub for newer BibleMate AI Desktop releases at launch. |
 | **Check for library updates** | *(action button)* | — | Immediately check and download available library updates (`data`, plus `data_custom` when a valid **Developer Data Token** is set). |
 | **Check for app updates** | *(action button)* | — | Immediately check for a newer published desktop release. |
-| **More Audio** | *(action button)* | — | Opens the **More Audio** dialog to download additional Bible audio recordings (`NET`, `OHGB`, `BHS5`, and `OGNT` are installed automatically). By default only missing or updated files are downloaded; turn on **Replace** to overwrite existing files. Includes private audio sets when a valid **Developer Data Token** is configured. |
+| **More Audio** | *(action button)* | — | Opens the **More Audio** dialog to download additional Bible audio recordings (`NET`, `AHGB`, `BHS5`, and `OGNT` are installed automatically). By default only missing or updated files are downloaded; turn on **Replace** to overwrite existing files. Includes private audio sets when a valid **Developer Data Token** is configured. |
 | **Replace** | `replace_audio` | `false` | Toggle next to **More Audio**. When on, audio downloads overwrite existing audio files in place; when off (default), only missing or updated files are downloaded. Hidden while **Delete** is on. |
 | **Delete** | *(session toggle)* | off | Toggle next to **Replace**. When on, **More Audio** becomes **Installed Audio** and lists only installed audio sets (with sizes); selecting one shows a confirmation with the space to be freed, then deletes it. If no audio is installed, a notice appears and the toggle returns to off; it also switches off automatically after the last audio set is deleted. Works offline and also covers private audio sets. |
 | **Developer Data Token** | `developer_data_token` | `""` | Optional read-only GitHub Fine-grained PAT (`Contents: Read-only`) for downloading experimental developer datasets (`data_custom`) and private audio repositories. Verified automatically on blur; when valid, **Data updates at launch**, **Check for data updates**, and **More Audio** include custom resources. |
@@ -129,6 +138,6 @@ Some workspace, tool, and state preferences are managed directly in their respec
 | `multitool_custom_presets` | `{}` | Saved custom Multi-Tool layouts |
 | `auto_scroll` | `true` | Synchronized scrolling |
 | `loop_audio` / `loop_podcast` | `true` / `true` | Loop audio or podcast playback |
-| `media_rate` | `1` | Playback speed (`0.75`–`2`) |
+| `media_rate` | `1` | Playback speed: `0.5×`, `0.75×`, `1×`, `1.25×`, `1.5×`, `1.75×`, or `2×` |
 | `workspace_backend` | `"agy"` | Default CLI in BibleMate Agents (`agy`, `claude`, `grok`, `codex`) |
 | `google_redirect_uri` | `""` | Optional Google Drive OAuth redirect URI |

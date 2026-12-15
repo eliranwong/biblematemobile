@@ -146,21 +146,16 @@
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show the floating Focus Mode button.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
+            <q-toggle v-model="store.settings.reverse_interlinear" :label="store.t('Reverse Interlinear')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="280px">{{ store.t('On a translation, show the original word as a superscript after each tagged word. Bibles in the original folder stay unchanged. When Mapped words is also on, the order is the translation, this word, then the partner.') }}</q-tooltip>
+          </div>
+          <div class="bm-span-4">
+            <q-toggle v-model="store.settings.bigger_interlinear" :label="store.t('Larger Interlinear')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="280px">{{ store.t('Show the reverse interlinear word and the mapped partner at the same size as the translated word, each after a space. The reverse interlinear word is not a superscript.') }}</q-tooltip>
+          </div>
+          <div class="bm-span-4">
             <q-toggle :model-value="store.windowFullscreen" :label="store.t('Fullscreen')" @update:model-value="store.setWindowFullscreen" />
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Enter or exit fullscreen mode.') }}</q-tooltip>
-          </div>
-        </div>
-
-        <q-separator />
-        <div class="text-subtitle2">{{ store.t('Tabs Management') }}</div>
-        <div class="bm-grid">
-          <div class="bm-span-6">
-            <div class="text-caption q-mb-xs">{{ store.t('Bible Tabs') }}: {{ clampTabCount(store.settings.default_number_of_tabs1) }}</div>
-            <q-slider v-model="store.settings.default_number_of_tabs1" :min="1" :max="10" :step="1" label color="primary" />
-          </div>
-          <div class="bm-span-6">
-            <div class="text-caption q-mb-xs">{{ store.t('Tool Tabs') }}: {{ clampTabCount(store.settings.default_number_of_tabs2) }}</div>
-            <q-slider v-model="store.settings.default_number_of_tabs2" :min="1" :max="10" :step="1" label color="primary" />
           </div>
         </div>
 
@@ -261,22 +256,51 @@
             <q-select v-model="store.settings.greek_lexicon" :options="store.resources.lexicons" outlined dense :label="store.t('Greek Lexicon')" />
           </div>
           <div class="bm-span-6">
-            <q-select v-model="store.settings.opb_ot_trans1" :options="store.resources.clauses" outlined dense :label="store.t('OPB OT Translation 1')" />
+            <q-select v-model="store.settings.opb_ot_trans1" :options="store.resources.clauses" outlined dense :label="store.t('AHGB-Par OT Translation 1')" />
           </div>
           <div class="bm-span-6">
-            <q-select v-model="store.settings.opb_ot_trans2" :options="store.resources.clauses" outlined dense :label="store.t('OPB OT Translation 2')" />
+            <q-select v-model="store.settings.opb_ot_trans2" :options="store.resources.clauses" outlined dense :label="store.t('AHGB-Par OT Translation 2')" />
           </div>
           <div class="bm-span-6">
-            <q-select v-model="store.settings.opb_nt_trans1" :options="store.resources.clauses" outlined dense :label="store.t('OPB NT Translation 1')" />
+            <q-select v-model="store.settings.opb_nt_trans1" :options="store.resources.clauses" outlined dense :label="store.t('AHGB-Par NT Translation 1')" />
           </div>
           <div class="bm-span-6">
-            <q-select v-model="store.settings.opb_nt_trans2" :options="store.resources.clauses" outlined dense :label="store.t('OPB NT Translation 2')" />
+            <q-select v-model="store.settings.opb_nt_trans2" :options="store.resources.clauses" outlined dense :label="store.t('AHGB-Par NT Translation 2')" />
           </div>
           <div class="bm-span-6">
-            <q-select v-model="store.settings.odb_ot_trans" :options="translationBibles" outlined dense :label="store.t('ODB OT Translation')" />
+            <q-select v-model="store.settings.odb_ot_trans" :options="translationBibles" outlined dense :label="store.t('AHGB-Dis OT Translation')" />
           </div>
           <div class="bm-span-6">
-            <q-select v-model="store.settings.odb_nt_trans" :options="translationBibles" outlined dense :label="store.t('ODB NT Translation')" />
+            <q-select v-model="store.settings.odb_nt_trans" :options="translationBibles" outlined dense :label="store.t('AHGB-Dis NT Translation')" />
+          </div>
+          <div class="bm-span-6">
+            <q-input
+              :model-value="Number(store.settings.lxx_pair_min_conf) > 0 ? store.settings.lxx_pair_min_conf : 50"
+              type="number"
+              dense
+              outlined
+              class="bm-verse-limit bm-lxx-conf"
+              min="30"
+              max="97"
+              :label="store.t('Septuagint pairing')"
+              @update:model-value="store.settings.lxx_pair_min_conf = Number($event)"
+            >
+              <template #append>
+                <div class="bm-limit-step column">
+                  <button type="button" class="bm-limit-btn" @click="stepLxxConf(1)">
+                    <q-icon name="arrow_drop_up" />
+                  </button>
+                  <button type="button" class="bm-limit-btn" @click="stepLxxConf(-1)">
+                    <q-icon name="arrow_drop_down" />
+                  </button>
+                </div>
+              </template>
+              <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="280px">{{ store.t('How closely a Hebrew word must match a Septuagint word before they highlight together. 50 is the default. A higher number keeps only the closer pairs.') }}</q-tooltip>
+            </q-input>
+          </div>
+          <div class="bm-span-6">
+            <q-toggle v-model="store.settings.lxx_show_mapped_words" :label="store.t('Mapped words')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="280px">{{ store.t('Show the mapped Hebrew or Septuagint word beside each word, and mark a word that has no partner.') }}</q-tooltip>
           </div>
         </div>
 
@@ -415,12 +439,9 @@
             </template>
           </q-input>
         </div>
-        </div>
-        </div>
-        <q-separator class="q-my-md" />
-        <div class="bm-settings-columns">
-          <div class="bm-settings-col">
-            <div class="text-subtitle2">{{ store.t('Data') }}</div>
+
+        <q-separator />
+        <div class="text-subtitle2">{{ store.t('Data') }}</div>
             <div class="bm-inline">
               <q-btn
                 outline
@@ -486,9 +507,9 @@
                 <q-icon :name="showDevToken ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showDevToken = !showDevToken" />
               </template>
             </q-input>
-          </div>
-          <div class="bm-settings-col">
-            <div class="text-subtitle2">{{ store.t('Updates') }}</div>
+
+        <q-separator />
+        <div class="text-subtitle2">{{ store.t('Updates') }}</div>
             <div class="bm-inline">
               <div>
                 <q-toggle v-model="store.settings.check_library_on_launch" :label="store.t('Data updates at launch')" />
@@ -503,7 +524,7 @@
               <q-btn outline no-caps color="secondary" :label="store.t('Check for data updates')" @click="checkDataUpdates" />
               <q-btn outline no-caps color="secondary" :label="store.t('Check for app updates')" @click="store.askAppUpdate()" />
             </div>
-          </div>
+        </div>
         </div>
         <q-separator class="q-my-md" />
         <div class="row items-center justify-between q-mb-sm">
@@ -658,7 +679,11 @@ async function checkDataUpdates() {
   store.askLibrary()
 }
 const sourceURL = 'https://github.com/eliranwong/biblematemobile'
-const docsURL = 'https://github.com/eliranwong/biblematemobile/tree/main/docs'
+const docsURL = computed(() => {
+  const lang = store.settings.ui_language
+  const folder = lang === 'tc' ? 'traditional_chinese' : lang === 'sc' ? 'simplified_chinese' : 'english'
+  return `https://github.com/eliranwong/biblematemobile/tree/main/docs/${folder}`
+})
 const agentsDocsURL = computed(() => {
   if (store.settings.ui_language === 'tc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/traditional_chinese/agents/README.md'
   if (store.settings.ui_language === 'sc') return 'https://github.com/eliranwong/biblematemobile/blob/main/docs/simplified_chinese/agents/README.md'
@@ -815,7 +840,7 @@ async function confirmDeleteAudio() {
 let snapshot: Record<string, any> | null = null
 let saving = false
 
-const originalModes = new Set(['ORB', 'OIB', 'OPB', 'ODB', 'OLB'])
+const originalModes = new Set(['AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin'])
 const translationBibles = computed(() => (store.resources.bibles || []).filter((name) => !originalModes.has(name)))
 const favoriteToolOptions = computed(() => paneToolOptions.map((id) => ({
   label: store.t(toolLabel[id] || id),
@@ -827,16 +852,21 @@ const commentaryOptions = computed(() => (store.resources.commentaries || []).ma
   return { label: name && name !== code ? `${code} — ${name}` : code, value: code }
 }))
 
+function clampLxxConf(raw: unknown) {
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n <= 0) return 50
+  return Math.min(97, Math.max(30, Math.round(n)))
+}
+
+function stepLxxConf(delta: number) {
+  const current = Number(store.settings.lxx_pair_min_conf) > 0 ? Number(store.settings.lxx_pair_min_conf) : 50
+  store.settings.lxx_pair_min_conf = clampLxxConf(current + delta)
+}
+
 function clampVerseLimit(raw: unknown) {
   const n = Number(raw)
   if (!Number.isFinite(n) || n <= 0) return 2000
   return Math.min(50000, Math.max(1, Math.round(n)))
-}
-
-function clampTabCount(raw: unknown) {
-  const n = Number(raw)
-  if (!Number.isFinite(n)) return 1
-  return Math.min(10, Math.max(1, Math.round(n)))
 }
 
 function stepVerseLimit(delta: number) {
@@ -890,6 +920,7 @@ watch(
     store.settings.secondary_color,
     store.settings.negative_color,
     store.settings.dark_mode,
+    store.settings.bigger_interlinear,
   ],
   () => {
     if (store.settingsDialogOpen) store.applyTheme()
@@ -919,8 +950,7 @@ async function saveAndClose() {
     store.settings.remote_agent_token = String(store.settings.remote_agent_token || '').trim()
     store.settings.google_client_id = String(store.settings.google_client_id || '').trim()
     store.settings.google_client_secret = String(store.settings.google_client_secret || '').trim()
-    store.settings.default_number_of_tabs1 = clampTabCount(store.settings.default_number_of_tabs1)
-    store.settings.default_number_of_tabs2 = clampTabCount(store.settings.default_number_of_tabs2)
+    store.settings.lxx_pair_min_conf = clampLxxConf(store.settings.lxx_pair_min_conf)
     store.ensureDefaultTabs()
     await store.saveSettings()
     snapshot = JSON.parse(JSON.stringify(store.settings))
@@ -1033,6 +1063,14 @@ async function saveAndClose() {
 }
 .bm-limit-btn:hover {
   background: rgba(140, 120, 60, 0.16);
+}
+.bm-lxx-conf .bm-limit-btn {
+  width: 28px;
+  height: 16px;
+  color: var(--q-primary);
+}
+.bm-lxx-conf .bm-limit-btn .q-icon {
+  font-size: 22px;
 }
 .bm-port {
   width: 168px;

@@ -1,4 +1,9 @@
 import { useAppStore } from '../stores/appStore'
+import { lxxPartnerIds, wordIdSelector } from './lxxHighlight'
+
+function paintPartners(raw: string, color: string) {
+  for (const id of lxxPartnerIds(raw)) paint(wordIdSelector(id), color)
+}
 
 function wordSelector(id: string) {
   let selector = `[id="w${id}"]`
@@ -41,7 +46,9 @@ export function initOriginalHighlightListeners() {
     paint(cl ? `.c${cl}` : '', active ? (dark ? '#d48f28' : 'PAPAYAWHIP') : '')
     paint(sn ? `.G${sn}` : '', strong)
     paint(heb ? `.${heb}` : '', strong)
-    paint(id ? wordSelector(id) : '', active ? (dark ? '#5a64b0' : '#C9CFFF') : '')
+    const wordColor = active ? (dark ? '#5a64b0' : '#C9CFFF') : ''
+    paint(id ? wordSelector(id) : '', wordColor)
+    paintPartners(el.id || id, wordColor)
   }
 
   const w = window as any
@@ -49,12 +56,15 @@ export function initOriginalHighlightListeners() {
     const dark = !!store.settings.dark_mode
     paint(cl ? `.c${cl}` : '', dark ? '#d48f28' : 'PAPAYAWHIP')
     paint(sn ? `.G${sn}` : '', dark ? '#5d85fc' : '#E7EDFF')
-    paint(id ? wordSelector(id) : '', dark ? '#5a64b0' : '#C9CFFF')
+    const wordColor = dark ? '#5a64b0' : '#C9CFFF'
+    paint(id ? wordSelector(id) : '', wordColor)
+    paintPartners(id, wordColor)
   }
   w.hl0 = (id: string, cl: string, sn: string) => {
     paint(cl ? `.c${cl}` : '', '')
     paint(sn ? `.G${sn}` : '', '')
     paint(id ? wordSelector(id) : '', '')
+    paintPartners(id, '')
   }
 
   document.addEventListener('click', (e) => {

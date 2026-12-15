@@ -59,6 +59,27 @@ func TestPlaylistSkipsRevisedDuplicate(t *testing.T) {
 	}
 }
 
+func TestFirstSamuelCovenantIsChapterTwenty(t *testing.T) {
+	v, title := parsePodcastFile("1_Samuel_10_Jonathan_and_David_s_Covenant.mp3")
+	if v != 20 || title != "Jonathan and David's Covenant" {
+		t.Fatalf("covenant = %d %q", v, title)
+	}
+	anoint, _ := parsePodcastFile("1_Samuel_10_Saul_s_Anointing_and_Public_Choosing.mp3")
+	if anoint != 10 {
+		t.Fatalf("anointing = %d", anoint)
+	}
+	got := resolvePlaylistFiles(
+		[]string{"1_Samuel_10_Jonathan_and_David_s_Covenant.mp3"},
+		[]string{
+			"1_Samuel_10_Jonathan_and_David_s_Covenant.mp3",
+			"1_Samuel_10_Saul_s_Anointing_and_Public_Choosing.mp3",
+		},
+	)
+	if len(got) != 2 || got[1] != "1_Samuel_10_Saul_s_Anointing_and_Public_Choosing.mp3" {
+		t.Fatalf("both chapters should be listed: %v", got)
+	}
+}
+
 func TestDanielHyphenChapter(t *testing.T) {
 	v, title := parsePodcastFile("Daniel_06-Daniel_and_the_Lions_Den.mp3")
 	if v != 6 || title != "Daniel and the Lions Den" {

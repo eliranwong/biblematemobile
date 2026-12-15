@@ -26,7 +26,7 @@
         </q-menu>
       </q-btn>
     </div>
-    <q-scroll-area class="col q-pa-sm">
+    <q-scroll-area ref="readerScroll" class="col q-pa-sm">
       <q-expansion-item
         v-model="mapOpen"
         icon="map"
@@ -239,6 +239,8 @@
         <q-btn flat dense no-caps icon="map" :label="store.t('Chapter Map')" @click="openChapterMap" />
         <q-btn flat dense no-caps icon="route" :label="store.t('Chapter Journey')" @click="openChapterJourney" />
         <q-btn flat dense no-caps icon="dashboard" :label="store.t('Chapter Study')" @click="openChapterTool('MultiTool', { query: 'Chapter Study', label: store.t('Chapter Study') })" />
+        <q-btn flat dense no-caps icon="format_list_numbered" :label="store.t('Verse Indexes')" @click="openChapterTool('Indexes', { label: store.t('Verse Indexes') })" />
+        <q-btn flat dense no-caps icon="collections_bookmark" :label="store.t('Book Indexes')" @click="openChapterTool('BookIndex', { label: store.t('Book Indexes') })" />
         <q-btn flat dense no-caps icon="edit_note" :label="store.t('Chapter Note')" @click="openChapterNote" />
       </div>
       <div v-else class="row items-center q-gutter-xs q-mt-md">
@@ -246,6 +248,7 @@
         <q-btn flat dense no-caps icon="timeline" :label="store.t('Bible Timelines')" @click="openBookTool('Timelines')" />
         <q-btn v-for="section in bookSections" :key="section.label" flat dense no-caps :icon="section.icon" :label="store.t(section.label)" @click="openBookTool('Analysis', { query: section.label })" />
         <q-btn flat dense no-caps icon="dashboard" :label="store.t('Book Study')" @click="openBookTool('MultiTool', { query: 'Book Study', label: store.t('Book Study') })" />
+        <q-btn flat dense no-caps icon="list_alt" :label="store.t('Chapter Indexes')" @click="openBookTool('ChapterIndex', { label: store.t('Chapter Indexes') })" />
         <q-btn flat dense no-caps icon="edit_note" :label="store.t('Book Note')" @click="openBookTool('Notes', { c: 0, v: 0, label: `${store.bookName(props.tab.b)} ${store.t('Book Note')}` })" />
       </div>
     </q-scroll-area>
@@ -293,6 +296,7 @@ const bookSections = [
   { label: 'Summary', icon: 'summarize' },
 ]
 const data = ref<Record<string, Chip[]>>({})
+const readerScroll = ref<{ setScrollPosition?: (axis: 'vertical' | 'horizontal', offset: number, duration?: number) => void } | null>(null)
 const vocab = ref<Vocab>(emptyVocab())
 const hideCommon = ref(true)
 const shownTranslation = computed(() => (hideCommon.value && vocab.value.translation_top.length ? vocab.value.translation_top : vocab.value.translation_all))
@@ -658,6 +662,7 @@ async function load() {
   mapOpen.value = false
   clearPlaceMap()
   if (isChapter.value) void ensureCollections()
+  void nextTick(() => readerScroll.value?.setScrollPosition?.('vertical', 0, 0))
 }
 
 function rarity(count?: number) {

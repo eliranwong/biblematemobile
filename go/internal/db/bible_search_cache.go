@@ -291,6 +291,34 @@ func (m *verseMatcher) matchRaw(plain string) bool {
 	return m.re.MatchString(plain)
 }
 
+// count is the number of times the query occurs in one verse.
+// A verse that contains the word twice counts as two.
+func (m *verseMatcher) count(plain, lowerPlain string) int {
+	if m.literal {
+		q := m.query
+		text := plain
+		if !m.caseSensitive {
+			q = m.lowerQuery
+			text = lowerPlain
+		}
+		if q == "" {
+			return 0
+		}
+		return strings.Count(text, q)
+	}
+	if m.re == nil {
+		return 0
+	}
+	return len(m.re.FindAllStringIndex(plain, -1))
+}
+
+func (m *verseMatcher) countRaw(plain string) int {
+	if m.literal && !m.caseSensitive {
+		return m.count(plain, strings.ToLower(plain))
+	}
+	return m.count(plain, plain)
+}
+
 type searchHit struct {
 	Book    int
 	Chapter int
@@ -299,9 +327,11 @@ type searchHit struct {
 }
 
 type bibleSearchOutput struct {
-	Hits          []searchHit
-	BookCounts    map[int]int
-	ChapterCounts map[string]int
+	Hits             []searchHit
+	BookCounts       map[int]int
+	ChapterCounts    map[string]int
+	HitCounts        map[int]int
+	HitChapterCounts map[string]int
 }
 
 func searchWorkerCount(totalItems int) int {
@@ -346,8 +376,10 @@ func searchCachedBible(
 	htmlOut bool,
 ) bibleSearchOutput {
 	out := bibleSearchOutput{
-		BookCounts:    map[int]int{},
-		ChapterCounts: map[string]int{},
+		BookCounts:       map[int]int{},
+		ChapterCounts:    map[string]int{},
+		HitCounts:        map[int]int{},
+		HitChapterCounts: map[string]int{},
 	}
 	n := len(cb.verses)
 	if n == 0 {
@@ -367,6 +399,8 @@ func searchCachedBible(
 		indices []int
 		bc      map[int]int
 		cc      map[string]int
+		hc      map[int]int
+		hcc     map[string]int
 	}
 	parts := make([]chunkRes, workers)
 	chunkSize := (n + workers - 1) / workers
@@ -386,6 +420,8 @@ func searchCachedBible(
 			defer wg.Done()
 			localBC := map[int]int{}
 			localCC := map[string]int{}
+			localHC := map[int]int{}
+			localHCC := map[string]int{}
 			var localIdx []int
 			for i := s; i < e; i++ {
 				v := &cb.verses[i]
@@ -393,12 +429,19 @@ func searchCachedBible(
 					continue
 				}
 				if m.match(v.Plain, v.LowerPlain) {
+					hits := m.count(v.Plain, v.LowerPlain)
+					if hits < 1 {
+						hits = 1
+					}
+					key := strconv.Itoa(v.Book) + ":" + strconv.Itoa(v.Chapter)
 					localBC[v.Book]++
-					localCC[strconv.Itoa(v.Book)+":"+strconv.Itoa(v.Chapter)]++
+					localCC[key]++
+					localHC[v.Book] += hits
+					localHCC[key] += hits
 					localIdx = append(localIdx, i)
 				}
 			}
-			parts[slot] = chunkRes{indices: localIdx, bc: localBC, cc: localCC}
+			parts[slot] = chunkRes{indices: localIdx, bc: localBC, cc: localCC, hc: localHC, hcc: localHCC}
 		}(w, start, end)
 	}
 	wg.Wait()
@@ -410,6 +453,12 @@ func searchCachedBible(
 		}
 		for k, v := range p.cc {
 			out.ChapterCounts[k] += v
+		}
+		for k, v := range p.hc {
+			out.HitCounts[k] += v
+		}
+		for k, v := range p.hcc {
+			out.HitChapterCounts[k] += v
 		}
 		totalHits += len(p.indices)
 	}
@@ -452,8 +501,10 @@ func searchStreamingBible(
 	htmlOut bool,
 ) bibleSearchOutput {
 	out := bibleSearchOutput{
-		BookCounts:    map[int]int{},
-		ChapterCounts: map[string]int{},
+		BookCounts:       map[int]int{},
+		ChapterCounts:    map[string]int{},
+		HitCounts:        map[int]int{},
+		HitChapterCounts: map[string]int{},
 	}
 	conn, err := OpenReadOnly(dbPath)
 	if err != nil {
@@ -500,6 +551,8 @@ func searchStreamingBible(
 		hits []searchHit
 		bc   map[int]int
 		cc   map[string]int
+		hc   map[int]int
+		hcc  map[string]int
 	}
 
 	workers := runtime.NumCPU()
@@ -521,11 +574,20 @@ func searchStreamingBible(
 			for job := range jobs {
 				localBC := map[int]int{}
 				localCC := map[string]int{}
+				localHC := map[int]int{}
+				localHCC := map[string]int{}
 				var localHits []searchHit
 				for _, rv := range job.items {
 					if m.matchRaw(rv.Text) {
+						hits := m.countRaw(rv.Text)
+						if hits < 1 {
+							hits = 1
+						}
+						key := strconv.Itoa(rv.Book) + ":" + strconv.Itoa(rv.Chapter)
 						localBC[rv.Book]++
-						localCC[strconv.Itoa(rv.Book)+":"+strconv.Itoa(rv.Chapter)]++
+						localCC[key]++
+						localHC[rv.Book] += hits
+						localHCC[key] += hits
 						localHits = append(localHits, searchHit{
 							Book:    rv.Book,
 							Chapter: rv.Chapter,
@@ -534,7 +596,7 @@ func searchStreamingBible(
 						})
 					}
 				}
-				results <- batchOut{seq: job.seq, hits: localHits, bc: localBC, cc: localCC}
+				results <- batchOut{seq: job.seq, hits: localHits, bc: localBC, cc: localCC, hc: localHC, hcc: localHCC}
 			}
 		}()
 	}
@@ -578,6 +640,12 @@ func searchStreamingBible(
 		}
 		for k, v := range b.cc {
 			out.ChapterCounts[k] += v
+		}
+		for k, v := range b.hc {
+			out.HitCounts[k] += v
+		}
+		for k, v := range b.hcc {
+			out.HitChapterCounts[k] += v
 		}
 		out.Hits = append(out.Hits, b.hits...)
 	}

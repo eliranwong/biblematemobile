@@ -22,14 +22,14 @@
         </q-menu>
       </q-btn>
     </div>
-    <q-scroll-area class="col q-pa-sm">
+    <q-scroll-area ref="readerScroll" class="col q-pa-sm">
       <q-card v-for="w in words" :key="w.word_id" flat bordered class="q-mb-sm">
         <q-card-section class="q-py-sm">
           <div class="row items-baseline q-gutter-sm">
-            <heb v-if="w.b < 40" class="tooltip-word" :id="`wh${w.word_id}`" :data-word="`wh${w.word_id}`">{{ w.word }}</heb>
-            <grk v-else class="tooltip-word" :id="`w${w.word_id}`" :data-word="`w${w.word_id}`">{{ w.word }}</grk>
+            <heb v-if="isHebrew(w)" class="tooltip-word" :id="`wh${w.word_id}`" :data-word="`wh${w.word_id}`">{{ w.word }}</heb>
+            <grk v-else class="tooltip-word" :id="wordDomId(w)" :data-word="wordDomId(w)">{{ w.word }}</grk>
             <component :is="'ref'" class="tooltip-word" data-bm-lex :data-word="strongId(w)" @click="openLex(strongLex(w), strongId(w))">
-              <heb v-if="w.b < 40">{{ w.lexeme }}</heb>
+              <heb v-if="isHebrew(w)">{{ w.lexeme }}</heb>
               <grk v-else>{{ w.lexeme }}</grk>
             </component>
             <span class="text-body2">{{ w.interlinear || w.gloss }}</span>
@@ -53,10 +53,15 @@
             </q-chip>
           </div>
           <div class="row q-gutter-xs q-mt-xs">
-            <q-btn flat dense no-caps color="primary" label="OHGB" @click="searchIn(w, 'OHGB')" />
-            <q-btn flat dense no-caps color="primary" label="OHGBi" @click="searchIn(w, 'OHGBi')" />
-            <q-btn v-for="bible in searchBibles" :key="bible" flat dense no-caps color="primary" :label="bible" @click="searchIn(w, bible)" />
-            <q-btn flat dense no-caps color="secondary" :label="store.t('Forms')" @click="openLex('Morphology', formId(w))">
+            <template v-if="septuagint">
+              <q-btn v-for="bible in lxxSearchBibles" :key="bible" flat dense no-caps color="primary" :label="bible" @click="searchIn(w, bible)" />
+            </template>
+            <template v-else>
+              <q-btn flat dense no-caps color="primary" label="AHGB" @click="searchIn(w, 'AHGB')" />
+              <q-btn flat dense no-caps color="primary" label="AHGB-Int" @click="searchIn(w, 'AHGB-Int')" />
+              <q-btn v-for="bible in searchBibles" :key="bible" flat dense no-caps color="primary" :label="bible" @click="searchIn(w, bible)" />
+            </template>
+            <q-btn flat dense no-caps color="secondary" :label="store.t('Forms')" @click="openLex(septuagint ? 'MorphologyLXX' : 'Morphology', formId(w))">
               <q-tooltip>{{ store.t('Word forms & morphology') }}</q-tooltip>
             </q-btn>
             <q-btn v-if="hasLex('ConcordanceMorphology')" flat dense no-caps color="secondary" :label="store.t('By Form')" @click="openLex('ConcordanceMorphology', formId(w))">
@@ -77,10 +82,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
+import { isLXXBible } from '../../composables/lxxHighlight'
 import { originalBibleOrder } from '../../utils/bibleOptions'
 
 interface MorphWord {
@@ -103,16 +109,44 @@ const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()
 const $q = useQuasar()
 const words = ref<MorphWord[]>([])
+const readerScroll = ref<{ setScrollPosition?: (axis: 'vertical' | 'horizontal', offset: number, duration?: number) => void } | null>(null)
+function scrollStudyTop() {
+  void nextTick(() => readerScroll.value?.setScrollPosition?.('vertical', 0, 0))
+}
 const passage = ref('')
 const selected = reactive<Record<number, boolean[]>>({})
+const readerBible = computed(() => store.activeTab1?.bible || props.tab.bible || store.settings.primary_bible || '')
+const septuagint = computed(() => isLXXBible(readerBible.value))
 const searchBibles = computed(() => {
   const names = [store.windowBible(), store.settings.primary_bible, store.settings.secondary_bible]
   const out: string[] = []
   for (const name of names) {
-    if (name && !originalBibleOrder.includes(name) && !out.includes(name)) out.push(name)
+    if (name && !originalBibleOrder.includes(name) && !isLXXBible(name) && !out.includes(name)) out.push(name)
   }
   return out
 })
+const lxxSearchBibles = computed(() => {
+  const installed = store.resources.bibles || []
+  const preferred = ['LXX', 'LXX-a', 'LXX-int', 'LXX-int-a', 'ABT-LXX', 'ABT-LXX-a']
+  const out: string[] = []
+  const current = readerBible.value
+  if (isLXXBible(current) && installed.includes(current)) out.push(current)
+  for (const name of preferred) {
+    if (installed.includes(name) && !out.includes(name)) out.push(name)
+  }
+  for (const name of installed) {
+    if (isLXXBible(name) && !out.includes(name)) out.push(name)
+  }
+  return out.length ? out : ['LXX']
+})
+
+function isHebrew(w: MorphWord) {
+  return !septuagint.value && w.b < 40
+}
+
+function wordDomId(w: MorphWord) {
+  return septuagint.value ? `wl${w.word_id}` : `w${w.word_id}`
+}
 
 function spoken(w: MorphWord) {
   const gloss = (w.interlinear || w.gloss || '').trim()
@@ -143,7 +177,8 @@ function hasLex(name: string) {
 }
 
 function strongLex(w: MorphWord) {
-  return w.b < 40 ? store.settings.hebrew_lexicon || 'TBESH' : store.settings.greek_lexicon || 'TBESG'
+  if (septuagint.value || w.b >= 40) return store.settings.greek_lexicon || 'TBESG'
+  return store.settings.hebrew_lexicon || 'TBESH'
 }
 
 function isOn(w: MorphWord, i: number) {
@@ -219,10 +254,11 @@ async function jump() {
   store.followFromTool(props.tab.b, props.tab.c, props.tab.v)
 }
 
-async function load() {
+async function load(scroll = false) {
   passage.value = `${store.bookName(props.tab.b, true)} ${props.tab.c}:${props.tab.v}`
-  words.value = (await callGo<MorphWord[]>('GetMorphology', props.tab.b, props.tab.c, props.tab.v)) || []
+  words.value = (await callGo<MorphWord[]>('GetMorphology', props.tab.b, props.tab.c, props.tab.v, readerBible.value)) || []
   for (const key of Object.keys(selected)) delete selected[Number(key)]
+  if (scroll) scrollStudyTop()
 }
 
 function morphologyText() {
@@ -247,6 +283,6 @@ async function exportExcel() {
   if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
 }
 
-watch(() => [props.tab.b, props.tab.c, props.tab.v], load)
+watch(() => [props.tab.b, props.tab.c, props.tab.v, readerBible.value], () => load(true))
 onMounted(load)
 </script>

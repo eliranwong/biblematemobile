@@ -46,6 +46,7 @@ type transAcc struct {
 }
 
 var originalLanguageBibles = map[string]bool{
+	"AHGB": true, "AHGB-Int": true, "AHGB-Par": true, "AHGB-Dis": true, "AHGB-Lin": true,
 	"ORB": true, "OLB": true, "OPB": true, "OIB": true, "ODB": true,
 	"OHGB": true, "OHGBi": true, "LXX": true, "LXX1": true, "LXX1i": true, "LXX2": true, "LXX2i": true,
 }

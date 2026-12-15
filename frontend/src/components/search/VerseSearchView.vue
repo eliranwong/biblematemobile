@@ -149,7 +149,7 @@
         :label="store.t(showChart ? 'Hide' : 'Distribution')"
         @click="toggleDistribution"
       />
-      <span class="text-caption text-secondary">{{ store.t('OT') }} {{ otCount }} · {{ store.t('NT') }} {{ ntCount }} · {{ matchTotal }}</span>
+      <span class="text-caption text-secondary">{{ store.t('OT') }} {{ otCount }} · {{ store.t('NT') }} {{ ntCount }}<template v-if="dcCount"> · {{ store.t('Apocrypha') }} {{ dcCount }}</template> · {{ matchTotal }} {{ store.t('verses') }} · {{ hitTotal }} {{ store.t('hits') }}</span>
       <q-btn v-if="bookFilter" flat dense no-caps icon="filter_alt_off" :label="store.t('Reset Filter')" @click="clearChartFilter" />
       <q-btn v-if="showChart && chartBars.length" flat dense round icon="image" @click="exportChart">
         <q-tooltip>{{ store.t('Export image') }}</q-tooltip>
@@ -263,9 +263,30 @@
       <q-card style="min-width: 520px; max-width: 720px">
         <q-card-section class="text-h6">{{ compareTitle }}</q-card-section>
         <q-card-section class="q-gutter-sm scroll" style="max-height: 60vh">
+          <div v-if="alignRows.length" class="bm-lxx-align q-mb-sm">
+            <div class="text-caption text-weight-medium q-mb-xs">{{ store.t('Hebrew and Septuagint') }}</div>
+            <div v-for="(row, i) in alignRows" :key="i" class="bm-lxx-align-row" :class="'is-' + row.kind">
+              <span class="bm-lxx-side">
+                <span v-if="row.hebrew">{{ row.hebrew }}</span>
+                <span v-else class="bm-lxx-missing">—</span>
+                <span v-if="row.hebrewGloss" class="bm-lxx-gloss">{{ row.hebrewGloss }}</span>
+              </span>
+              <span class="bm-lxx-arrow">→</span>
+              <span class="bm-lxx-side">
+                <template v-if="row.greek && row.greek.length">
+                  <span v-for="(word, n) in row.greek" :key="n">
+                    <span v-if="n"> · </span>{{ word }}
+                    <span v-if="row.greekGloss && row.greekGloss[n]" class="bm-lxx-gloss">{{ row.greekGloss[n] }}</span>
+                  </span>
+                </template>
+                <span v-else class="bm-lxx-missing">—</span>
+              </span>
+            </div>
+          </div>
           <div v-if="!compareRows.length" class="text-grey">{{ store.t('No verses found.') }}</div>
           <div v-for="(row, idx) in compareRows" :key="row.bible" class="q-pa-sm rounded-borders" style="border: 1px solid rgba(128,128,128,0.35)">
             <q-badge :color="idx === 0 ? 'primary' : 'secondary'">{{ row.bible }}</q-badge>
+            <span v-if="row.chapter && row.verse && (row.chapter !== compareChapter || row.verse !== compareVerse)" class="text-caption q-ml-xs">{{ row.chapter }}:{{ row.verse }}</span>
             <div class="q-mt-xs bm-chapter" v-html="compareHtml(row, idx)" />
           </div>
         </q-card-section>
@@ -282,9 +303,10 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { bookListLabel, bookMatches, labeledBibleOptions, optionCode, originalBibleOrder, readerTitle, searchableBible, verseComparisonBibles } from '../../utils/bibleOptions'
+import { bookListLabel, bookMatches, labeledBibleOptions, optionCode, originalBibleOrder, readerTitle, renameBible, searchableBible, verseComparisonBibles } from '../../utils/bibleOptions'
 import { downloadBarChart } from '../../utils/chartImage'
 import { wordDiff } from '../../utils/wordDiff'
+import { isLXXAlternate, isLXXBible, type LXXAlignRow } from '../../composables/lxxHighlight'
 import { foldApostrophes } from '../../utils/textFold'
 import { bookNameSuggestions } from '../../utils/bookSuggest'
 
@@ -295,6 +317,7 @@ interface VerseHit {
   b: number
   c: number
   v: number
+  hits?: string[]
 }
 
 const props = defineProps<{ tab: TabItem }>()
@@ -316,7 +339,7 @@ function pickBook(name: string) {
   query.value = name
   suggestOpen.value = false
 }
-const bibleOptions = computed(() => (store.resources.bibles || []).filter((b) => !originalBibleOrder.includes(b)))
+const bibleOptions = computed(() => store.resources.bibles || [])
 const filteredBibles = ref<{ label: string; value: string }[]>([])
 function filterBibles(val: string, update: (fn: () => void) => void) {
   update(() => {
@@ -326,12 +349,12 @@ function filterBibles(val: string, update: (fn: () => void) => void) {
 watch(bibleOptions, (codes) => {
   filteredBibles.value = labeledBibleOptions(codes, store.resources.bible_names)
 }, { immediate: true })
-const readerCodes = new Set([...originalBibleOrder, 'BHS5', 'OGNT'])
 function preferredSearchBible() {
+  const requested = renameBible(props.tab.bible || '')
+  if (originalBibleOrder.includes(requested)) return requested
   const installed = (store.resources.bibles || []).filter((name) => !originalBibleOrder.includes(name))
   const fallback = store.windowBible()
-  const requested = props.tab.bible || ''
-  const seed = requested && !readerCodes.has(requested) ? requested : fallback
+  const seed = requested && requested !== 'BHS5' && requested !== 'OGNT' ? requested : fallback
   return searchableBible(seed, installed, fallback)
 }
 const selectedBibles = ref<string[]>([preferredSearchBible()])
@@ -348,6 +371,8 @@ const loading = ref(false)
 const results = ref<VerseHit[]>([])
 const focused = ref<VerseHit[] | null>(null)
 const bookCounts = ref<Record<number, number>>({})
+const hitCounts = ref<Record<number, number>>({})
+const hitChapterCounts = ref<Record<string, number>>({})
 const chapterCounts = ref<Record<string, number>>({})
 const limitReached = ref(false)
 const bookFilter = ref<number | null>(null)
@@ -376,9 +401,10 @@ const baseByVerse = computed(() => {
 })
 const hasHits = computed(() => results.value.length > 0 || Object.keys(bookCounts.value).length > 0)
 
-const otCount = computed(() => sumBooks((b) => b < 40))
-const matchTotal = computed(() => otCount.value + ntCount.value)
-const ntCount = computed(() => sumBooks((b) => b >= 40))
+const otCount = computed(() => sumBooks((b) => b >= 1 && b <= 39))
+const ntCount = computed(() => sumBooks((b) => b >= 40 && b <= 66))
+const dcCount = computed(() => sumBooks((b) => b > 66))
+const matchTotal = computed(() => otCount.value + ntCount.value + dcCount.value)
 
 function matchesFilter(row: VerseHit, needle: string) {
   const raw = foldApostrophes(`${row.ref} ${row.content.replace(/<[^>]+>/g, '')}`)
@@ -557,12 +583,27 @@ function wrapTextRange(nodes: Text[], start: number, end: number) {
   }
 }
 
+function highlightTaggedWords(html: string, ids: string[] | undefined) {
+  if (!ids?.length) return html
+  const host = document.createElement('div')
+  host.innerHTML = html
+  const want = new Set(ids)
+  host.querySelectorAll<HTMLElement>('[id]').forEach((el) => {
+    if (!want.has(el.id) || el.closest('mark.bm-hit')) return
+    const mark = document.createElement('mark')
+    mark.className = 'bm-hit'
+    el.parentNode?.insertBefore(mark, el)
+    mark.appendChild(el)
+  })
+  return host.innerHTML
+}
+
 function displayHtml(row: VerseHit) {
   if (diffMode.value) {
     const base = baseByVerse.value.get(`${row.b}.${row.c}.${row.v}`)
     if (base && base.bible !== row.bible) return wordDiff(base.content, row.content, (word) => `<mark class="bm-hit">${word}</mark>`)
   }
-  return highlightQuery(row.content, query.value)
+  return highlightTaggedWords(highlightQuery(row.content, query.value), row.hits)
 }
 
 function versePlain(row: VerseHit) {
@@ -587,6 +628,44 @@ function askAbout(row: VerseHit) {
 
 function activeBooks() {
   return Object.entries(bookCounts.value).filter(([, count]) => count > 0).map(([b]) => Number(b))
+}
+
+function occurrenceCount(html: string, q: string) {
+  const needle = q.trim()
+  if (!needle || shortQuery(needle) || needle.includes(':::')) return 0
+  if (searchMode.value !== 2 && needle.includes(':')) return 0
+  let re: RegExp
+  try {
+    if (searchMode.value === 2) {
+      re = new RegExp(needle, caseSensitive.value ? 'g' : 'gi')
+      if (re.test('')) return 0
+    } else {
+      const esc = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’‘ʼ`]/g, "['’‘ʼ`]")
+      re = new RegExp(esc, caseSensitive.value ? 'g' : 'gi')
+    }
+  } catch {
+    return 0
+  }
+  const text = plain(html)
+  let n = 0
+  re.lastIndex = 0
+  let found: RegExpExecArray | null
+  while ((found = re.exec(text))) {
+    n++
+    if (!found[0]) re.lastIndex += 1
+  }
+  return n
+}
+
+function sumHits(pred: (book: number) => boolean) {
+  if (filterText.value.trim()) return visible.value.reduce((n, row) => (pred(row.b) ? n + occurrenceCount(row.content, query.value) : n), 0)
+  const books = Object.entries(hitCounts.value).filter(([, count]) => count > 0).map(([b]) => Number(b))
+  const book = bookFilter.value ?? (chapterFilter.value != null && books.length === 1 ? books[0] : null)
+  if (book != null && chapterFilter.value != null) {
+    return pred(book) ? Number(hitChapterCounts.value[`${book}:${chapterFilter.value}`] || 0) : 0
+  }
+  if (bookFilter.value != null) return pred(bookFilter.value) ? (hitCounts.value[bookFilter.value] || 0) : 0
+  return books.reduce((n, b) => (pred(b) ? n + (hitCounts.value[b] || 0) : n), 0)
 }
 
 function sumBooks(pred: (book: number) => boolean) {
@@ -659,8 +738,13 @@ function bookIdsByName() {
 }
 
 function installedBible(token: string) {
-  const want = token.toLowerCase()
-  return bibleOptions.value.find((code) => code.toLowerCase() === want) || ''
+  const raw = token.trim()
+  const legacy: Record<string, string> = {
+    orb: 'AHGB', ohgb: 'AHGB', oib: 'AHGB-Int', ohgbi: 'AHGB-Int',
+    opb: 'AHGB-Par', odb: 'AHGB-Dis', olb: 'AHGB-Lin', bhs5: 'AHGB', ognt: 'AHGB',
+  }
+  const named = legacy[raw.toLowerCase()] || renameBible(raw)
+  return bibleOptions.value.find((code) => code.toLowerCase() === named.toLowerCase()) || ''
 }
 
 function applyIncomingQuery(raw: string) {
@@ -724,10 +808,24 @@ function asCountMap(raw: Record<string, number> | undefined) {
   return out
 }
 
+function ensureSeptuagintBible() {
+  if (!/^L\d+\|/i.test(query.value.trim())) return
+  if (selectedBibles.value.some((name) => isLXXBible(name))) return
+  const installed = store.resources.bibles || []
+  const open = store.activeTab1?.bible || ''
+  const pick = isLXXBible(open) && installed.includes(open)
+    ? open
+    : installed.includes('LXX')
+      ? 'LXX'
+      : installed.find((name) => isLXXBible(name)) || ''
+  if (pick) selectedBibles.value = [pick]
+}
+
 async function runSearch() {
   const raw = query.value.trim()
   if (!raw) return
   if (raw.includes(':::')) applyIncomingQuery(raw)
+  ensureSeptuagintBible()
   const q = query.value.trim()
   if (!q) return
   lastQuery.value = q
@@ -740,6 +838,8 @@ async function runSearch() {
     results.value = res?.results || []
     bookCounts.value = asCountMap(res?.book_counts)
     chapterCounts.value = res?.chapter_counts || {}
+    hitCounts.value = asCountMap(res?.hit_counts)
+    hitChapterCounts.value = res?.hit_chapter_counts || {}
     limitReached.value = !!res?.limit_reached
     if (limitReached.value && matchTotal.value > results.value.length) {
       $q.notify({
@@ -760,20 +860,26 @@ async function runSearch() {
 interface MorphBar { morphology: string; count: number; pct: number }
 const morphBars = ref<MorphBar[]>([])
 const morphTotal = computed(() => morphBars.value.reduce((n, bar) => n + bar.count, 0))
+const hitTotal = computed(() => {
+  if (filterText.value.trim()) return sumHits(() => true)
+  if (morphBars.value.length) return morphTotal.value
+  return sumHits(() => true)
+})
 
 async function loadMorphology() {
-  if (!/^[EGH]\d+\|/i.test(query.value.trim())) {
+  if (!/^[EGHL]\d+\|/i.test(query.value.trim())) {
     morphBars.value = []
     return
   }
   const books = bookFilter.value ? [bookFilter.value] : scopeBooks()
-  const rows = (await callGo<{ morphology: string; count: number }[]>('GetMorphologyBreakdown', query.value, books, chapterFilter.value || 0)) || []
+  const edition = selectedBibles.value.find((name) => isLXXBible(name)) || selectedBibles.value[0] || ''
+  const rows = (await callGo<{ morphology: string; count: number }[]>('GetMorphologyBreakdown', query.value, books, chapterFilter.value || 0, edition)) || []
   const max = rows[0]?.count || 1
   morphBars.value = rows.map((row) => ({ ...row, pct: Math.round((100 * row.count) / max) }))
 }
 
 function applyMorph(morphology: string) {
-  const match = query.value.trim().match(/^([EGH]\d+)\|/i)
+  const match = query.value.trim().match(/^([EGHL]\d+)\|/i)
   if (!match) return
   query.value = `${match[1]}|${morphology},%`
   runSearch()
@@ -781,7 +887,7 @@ function applyMorph(morphology: string) {
 
 async function exportChart() {
   const saved = await downloadBarChart({
-    title: `${query.value.trim()} (${otCount.value + ntCount.value})`,
+    title: `${query.value.trim()} (${matchTotal.value})`,
     bars: chartBars.value.map((bar) => ({ label: bar.label, count: bar.count })),
     filename: 'verse_distribution',
     dark: !!store.settings.dark_mode,
@@ -846,14 +952,17 @@ async function clickBar(bar: { book?: number | null; chapter?: number }) {
 
 const compareOpen = ref(false)
 const compareTitle = ref('')
-const compareRows = ref<{ bible: string; text: string; html: string }[]>([])
+const compareChapter = ref(0)
+const compareVerse = ref(0)
+const compareRows = ref<{ bible: string; text: string; html: string; chapter?: number; verse?: number }[]>([])
+const alignRows = ref<LXXAlignRow[]>([])
 
 function comparisonBibles(active: string) {
   const installed = new Set(store.resources.bibles || [])
   const custom = ((store.settings.verse_comparison_bibles || []) as string[]).filter((name) => installed.has(name))
   const preferred = store.settings.verse_comparison_mode === 'custom' && custom.length
     ? custom
-    : [store.settings.primary_bible || 'NET', 'OHGBi', active]
+    : [store.settings.primary_bible || 'NET', 'AHGB-Int', active]
   const out: string[] = []
   for (const name of [active, ...preferred, store.settings.secondary_bible || 'KJV', ...selectedBibles.value]) {
     if (name && installed.has(name) && !out.includes(name)) out.push(name)
@@ -868,7 +977,16 @@ function compareHtml(row: { html: string }, idx: number) {
 
 async function compareTranslations(r: VerseHit) {
   compareTitle.value = `${r.ref} — ${store.t('Compare Translations')}`
-  compareRows.value = (await callGo<{ bible: string; text: string; html: string }[]>('CompareVerse', comparisonBibles(r.bible), r.b, r.c, r.v)) || []
+  compareChapter.value = r.c
+  compareVerse.value = r.v
+  const [rows, align] = await Promise.all([
+    callGo<{ bible: string; text: string; html: string; chapter?: number; verse?: number }[]>('CompareVerse', comparisonBibles(r.bible), r.b, r.c, r.v),
+    r.b >= 1 && r.b <= 39
+      ? callGo<LXXAlignRow[]>('GetLXXVerseAlign', r.b, r.c, r.v, isLXXBible(r.bible), isLXXAlternate(r.bible))
+      : Promise.resolve([]),
+  ])
+  compareRows.value = rows || []
+  alignRows.value = align || []
   compareOpen.value = true
 }
 
@@ -885,6 +1003,15 @@ function removeHit(r: VerseHit) {
   chapters[key] = Math.max(0, (chapters[key] || 0) - 1)
   if (!chapters[key]) delete chapters[key]
   chapterCounts.value = chapters
+  const dropped = occurrenceCount(r.content, query.value)
+  const hits = { ...hitCounts.value }
+  hits[r.b] = Math.max(0, (hits[r.b] || 0) - dropped)
+  if (!hits[r.b]) delete hits[r.b]
+  hitCounts.value = hits
+  const hitChapters = { ...hitChapterCounts.value }
+  hitChapters[key] = Math.max(0, (hitChapters[key] || 0) - dropped)
+  if (!hitChapters[key]) delete hitChapters[key]
+  hitChapterCounts.value = hitChapters
   $q.notify({ message: `${store.t('Removed')}: ${r.ref}`, type: 'warning', timeout: 1200 })
 }
 

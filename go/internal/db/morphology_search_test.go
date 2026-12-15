@@ -50,3 +50,21 @@ func TestMorphologyRefs(t *testing.T) {
 		t.Fatalf("G26 breakdown = %+v", rows)
 	}
 }
+
+func TestMorphologyRefsSeptuagintLastTag(t *testing.T) {
+	path := os.Getenv("HOME") + "/biblemate/data/morphologyLXX.sqlite"
+	if _, err := os.Stat(path); err != nil {
+		t.Skip("Septuagint morphology database not installed")
+	}
+	refs, _ := MorphologyRefsIn(path, "L701836|Noun,%|%,Dative,%|%,Singular,%|%,Feminine,%", nil, 0, 0, "main")
+	found := false
+	for _, ref := range refs {
+		if ref == [3]int{1, 1, 1} {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("Genesis 1:1 missing from %d Septuagint refs", len(refs))
+	}
+}

@@ -8,7 +8,7 @@
         class="col"
         :placeholder="store.t('Enter bible verse reference(s) here...')"
         enterkeyhint="search"
-        @keydown.enter.prevent="isTreasury ? runTreasury() : runQuery()"
+        @keydown.enter.prevent="isTreasury ? runTreasury(true) : runQuery()"
         @keyup.up="restoreLast"
         @focus="queryFocused = true"
         @blur="queryFocused = false; suggestOpen = false"
@@ -26,7 +26,7 @@
           </q-list>
         </q-menu>
       </q-input>
-      <q-btn color="primary" dense icon="search" :loading="loading" @click="isTreasury ? runTreasury() : runQuery()">
+      <q-btn color="primary" dense icon="search" :loading="loading" @click="isTreasury ? runTreasury(true) : runQuery()">
         <q-tooltip>{{ store.t('Search') }}</q-tooltip>
       </q-btn>
     </div>
@@ -53,7 +53,7 @@
       <q-btn v-if="showChart && chartBars.length" flat dense round icon="image" @click="exportChart">
         <q-tooltip>{{ store.t('Export image') }}</q-tooltip>
       </q-btn>
-      <span class="text-caption text-secondary">{{ store.t('OT') }} {{ otCount }} · {{ store.t('NT') }} {{ ntCount }} · {{ otCount + ntCount }}</span>
+      <span class="text-caption text-secondary">{{ store.t('OT') }} {{ otCount }} · {{ store.t('NT') }} {{ ntCount }}<template v-if="dcCount"> · {{ store.t('Apocrypha') }} {{ dcCount }}</template> · {{ matchTotal }}</span>
       <q-btn v-if="bookFilter" flat dense no-caps icon="filter_alt_off" :label="store.t('Reset Filter')" @click="clearChartFilter" />
       <q-space />
       <q-btn flat dense round icon="download" :title="store.t('Export')">
@@ -99,7 +99,7 @@
       clearable
     />
 
-    <q-scroll-area class="col">
+    <q-scroll-area ref="readerScroll" class="col">
       <div v-if="isTreasury" class="q-pa-md bm-study-html">
         <div v-if="tskeHtml" v-html="tskeHtml" />
         <div v-else class="text-grey">{{ store.t('No TSKE entry for this verse.') }}</div>
@@ -156,7 +156,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
@@ -180,6 +180,10 @@ const store = useAppStore()
 const $q = useQuasar()
 const isTreasury = computed(() => props.tab.title === 'Treasury')
 const tskeHtml = ref('')
+const readerScroll = ref<{ setScrollPosition?: (axis: 'vertical' | 'horizontal', offset: number, duration?: number) => void } | null>(null)
+function scrollStudyTop() {
+  void nextTick(() => readerScroll.value?.setScrollPosition?.('vertical', 0, 0))
+}
 const verses = ref<XrefVerse[]>([])
 const query = ref('')
 const queryFocused = ref(false)
@@ -265,8 +269,10 @@ function testamentCount(pred: (book: number) => boolean) {
   if (bookFilter.value != null) return pred(bookFilter.value) ? Number(fullBookCounts.value[String(bookFilter.value)] || 0) : 0
   return Object.entries(fullBookCounts.value).reduce((n, [b, count]) => (Number(b) > 0 && pred(Number(b)) ? n + Number(count) : n), 0)
 }
-const otCount = computed(() => testamentCount((b) => b < 40))
-const ntCount = computed(() => testamentCount((b) => b >= 40))
+const otCount = computed(() => testamentCount((b) => b >= 1 && b <= 39))
+const ntCount = computed(() => testamentCount((b) => b >= 40 && b <= 66))
+const dcCount = computed(() => testamentCount((b) => b > 66))
+const matchTotal = computed(() => otCount.value + ntCount.value + dcCount.value)
 
 const chartBars = computed(() => {
   let pairs: { key: string; label: string; count: number; book?: number; chapter?: number }[] = []
@@ -326,7 +332,7 @@ function referenceForTab() {
   return `${store.bookName(props.tab.b)} ${props.tab.c}:${props.tab.v}`
 }
 
-async function load(q: string) {
+async function load(q: string, scroll = false) {
   loading.value = true
   try {
     const res = await callGo<{ verses: XrefVerse[]; query?: string; book_counts?: Record<string, number>; chapter_counts?: Record<string, number>; limit_reached?: boolean }>('GetXrefs', store.windowBible(), props.tab.b, props.tab.c, props.tab.v, q)
@@ -338,7 +344,7 @@ async function load(q: string) {
     bookFilter.value = null
     chapterFilter.value = null
     filterText.value = ''
-    const total = otCount.value + ntCount.value
+    const total = matchTotal.value
     if (limited.value && total > citedVerses.value.length) {
       $q.notify({
         message: `${store.t('Showing first')} ${citedVerses.value.length} ${store.t('of')} ${total} ${store.t('matches — click any book in Distribution Analysis to load that book')}`,
@@ -346,6 +352,7 @@ async function load(q: string) {
         timeout: 4500,
       })
     }
+    if (scroll) scrollStudyTop()
   } finally {
     loading.value = false
   }
@@ -354,7 +361,7 @@ async function load(q: string) {
 async function runQuery() {
   const q = query.value.trim()
   if (!q) return
-  await load(q)
+  await load(q, true)
 }
 
 function restoreLast() {
@@ -484,12 +491,13 @@ async function exportAs(fmt: 'txt' | 'docx' | 'xlsx', allMatches = false) {
   if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
 }
 
-async function runTreasury() {
+async function runTreasury(scroll = false) {
   const q = query.value.trim() || referenceForTab()
   loading.value = true
   try {
     tskeHtml.value = (await callGo<string>('GetTreasury', q)) || ''
     lastQuery.value = q
+    if (scroll) scrollStudyTop()
   } finally {
     loading.value = false
   }
@@ -519,15 +527,21 @@ async function exportTreasury(fmt: 'txt' | 'docx') {
   if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
 }
 
-async function refreshFromTab() {
+async function refreshFromTab(scroll = false) {
   query.value = props.tab.query?.trim() || referenceForTab()
   if (isTreasury.value) {
-    await runTreasury()
+    await runTreasury(scroll)
     return
   }
-  await load(query.value)
+  await load(query.value, scroll)
 }
 
-watch(() => [props.tab.title, props.tab.b, props.tab.c, props.tab.v, store.windowBible(), store.settings.dark_mode], refreshFromTab)
+watch(
+  () => [props.tab.title, props.tab.b, props.tab.c, props.tab.v, store.windowBible(), store.settings.dark_mode],
+  (next, prev) => {
+    const scroll = !prev || next[0] !== prev[0] || next[1] !== prev[1] || next[2] !== prev[2] || next[3] !== prev[3] || next[4] !== prev[4]
+    refreshFromTab(scroll)
+  },
+)
 onMounted(refreshFromTab)
 </script>

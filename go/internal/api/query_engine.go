@@ -266,7 +266,7 @@ func (e *Engine) getChapter(q, lang string, custom bool) string {
 func (e *Engine) getCompareChapters(q, lang string, custom bool) string {
 	bibles, _, query := e.resolveOptions(q, e.Cfg.GetDefaultBible(lang), custom)
 	if len(bibles) == 1 && bibles[0] == "NET" {
-		bibles = []string{"NET", "OHGBi"}
+		bibles = []string{"NET", "AHGB-Int"}
 	}
 	var out []string
 	for _, b := range bibles {

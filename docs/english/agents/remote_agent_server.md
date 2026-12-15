@@ -238,6 +238,20 @@ Step by step:
 
 ---
 
+### 4. Where Workspace Files & Edits Live (BibleMate vs. Standalone Remote Agent Client)
+
+It is helpful to know how **BibleMate Mobile / Desktop** handles files compared to the standalone general-purpose **[Remote Agent Server & Client App](https://github.com/eliranwong/remote-agent-server-client-app)** project:
+
+| Aspect | **BibleMate (`biblematemobile` / `biblematedesktop`)** | **Standalone `remote-agent-server-client-app`** |
+|---|---|---|
+| **Client Architecture** | Embeds Go (`Mobilecore`) locally on the device for offline Bibles, notes, and study tools. | Pure thin client (no embedded Go). |
+| **What Runs on the Remote Server** | When **Remote Agent Server URL** is set in native mobile/desktop, **only AI agent calls** (`GetAgentBackends`, `GetAgentCatalog`, `StreamWorkspacePrompt`, `CancelAIChat`, `ClearAgentSession`) are forwarded to `biblemate-server`. | **Everything** (AI agent execution, catalog discovery, file tree, and all file read/write/rename/delete operations). |
+| **Where File Tree & Edits Happen** | **Client-side (`~/biblemate/` on the phone/desktop)** — `ListWorkspaceFiles`, `ReadWorkspaceFile`, `SaveWorkspaceFile`, `DeleteWorkspaceFile`, and `RenameWorkspaceFile` all read and write the **local device's** `UserDir`. *(Exception: when opening `biblemate-server` directly in a web browser, the server's own Go `App` handles those calls on the server.)* | **Server-side** — all files stay on the server; edits in the Reader write directly to the server's disk via `PUT /api/workspaces/:ws/file` (with `409 Conflict` `modTime` protection). |
+| **Files Created by a Remote AI Agent** | Written to `~/biblemate/` on the **server**, not automatically synced back to the phone's local `~/biblemate/` file tree. | Written directly to the server workspace and immediately visible in the client's file tree and Reader. |
+| **Servers, Workspaces & Tabs** | 1 Remote Agent Server URL, 1 workspace (`~/biblemate/`). | Multiple servers, multiple workspaces per server, and multiple parallel tabs (`workspaceId + tabId`). |
+
+---
+
 ## Part 5: Troubleshooting
 
 | Problem | Cause & Fix |

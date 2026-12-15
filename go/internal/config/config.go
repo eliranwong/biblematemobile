@@ -167,6 +167,10 @@ type UserSettings struct {
 	UiLanguage                 string            `json:"ui_language"`
 	DarkMode                   bool              `json:"dark_mode"`
 	HoverTooltip               bool              `json:"hover_tooltip"`
+	LxxPairMinConf             int               `json:"lxx_pair_min_conf"`
+	LxxShowMappedWords         bool              `json:"lxx_show_mapped_words"`
+	ReverseInterlinear         bool              `json:"reverse_interlinear"`
+	BiggerInterlinear          bool              `json:"bigger_interlinear"`
 	Notes                      bool              `json:"notes"`
 	SearchCaseSensitivity      bool              `json:"search_case_sensitivity"`
 	SearchMode                 int               `json:"search_mode"`
@@ -248,6 +252,10 @@ func DefaultUserSettings() UserSettings {
 		UiLanguage:              "eng",
 		DarkMode:                true,
 		HoverTooltip:            true,
+		LxxPairMinConf:          50,
+		LxxShowMappedWords:      false,
+		ReverseInterlinear:      false,
+		BiggerInterlinear:       false,
 		Notes:                   true,
 		SearchMode:              1,
 		TopSimilarEntries:       5,
@@ -384,20 +392,100 @@ func bibleCode(v any) string {
 	return ""
 }
 
+// RenameBible maps the retired original-language names onto the readers that
+// now keep their own verse text. OHGB and OHGBi are not opened as databases.
+func RenameBible(abb string) string {
+	switch strings.TrimSpace(abb) {
+	case "ORB", "OHGB":
+		return "AHGB"
+	case "OIB", "OHGBi":
+		return "AHGB-Int"
+	case "OPB":
+		return "AHGB-Par"
+	case "ODB":
+		return "AHGB-Dis"
+	case "OLB":
+		return "AHGB-Lin"
+	default:
+		return strings.TrimSpace(abb)
+	}
+}
+
+// IsOriginalReader reports a Hebrew and Greek reader stored under data/original.
+func IsOriginalReader(abb string) bool {
+	switch RenameBible(abb) {
+	case "AHGB", "AHGB-Int", "AHGB-Par", "AHGB-Dis", "AHGB-Lin":
+		return true
+	default:
+		return false
+	}
+}
+
+// IsOriginalChapter reports a chapter whose HTML lives in data/original.
+func IsOriginalChapter(abb string) bool {
+	if IsOriginalReader(abb) {
+		return true
+	}
+	switch abb {
+	case "LXX", "LXX-a", "LXX-int", "LXX-int-a":
+		return true
+	default:
+		return false
+	}
+}
+
+func renameBibleList(list []string) []string {
+	if list == nil {
+		return nil
+	}
+	out := make([]string, len(list))
+	for i, name := range list {
+		out[i] = RenameBible(name)
+	}
+	return out
+}
+
+func renameBibleLabel(label, code string) string {
+	if strings.Contains(label, "[object Object]") {
+		return strings.Replace(label, "[object Object]", code, 1)
+	}
+	for _, pair := range [][2]string{
+		{"OHGBi", "AHGB-Int"},
+		{"OHGB", "AHGB"},
+		{"ORB", "AHGB"},
+		{"OIB", "AHGB-Int"},
+		{"OPB", "AHGB-Par"},
+		{"ODB", "AHGB-Dis"},
+		{"OLB", "AHGB-Lin"},
+	} {
+		if label == pair[0] || strings.HasPrefix(label, pair[0]+" ") {
+			return pair[1] + label[len(pair[0]):]
+		}
+	}
+	return label
+}
+
 func fixBibleRow(row map[string]any) {
-	code := bibleCode(row["bible"])
+	code := RenameBible(bibleCode(row["bible"]))
+	if code != "" {
+		row["bible"] = code
+	}
+	if title, ok := row["title"].(string); ok && IsOriginalReader(title) {
+		row["title"] = RenameBible(title)
+	}
 	if code == "" {
 		return
 	}
-	if _, ok := row["bible"].(string); !ok {
-		row["bible"] = code
-	}
-	if label, ok := row["label"].(string); ok && strings.Contains(label, "[object Object]") {
-		row["label"] = strings.Replace(label, "[object Object]", code, 1)
+	if label, ok := row["label"].(string); ok {
+		row["label"] = renameBibleLabel(label, code)
 	}
 }
 
 func sanitizeBibleFields(s *UserSettings) {
+	s.PrimaryBible = RenameBible(s.PrimaryBible)
+	s.SecondaryBible = RenameBible(s.SecondaryBible)
+	s.VerseComparisonBibles = renameBibleList(s.VerseComparisonBibles)
+	s.ChapterComparisonBibles = renameBibleList(s.ChapterComparisonBibles)
 	for _, row := range s.ReadingHistory {
 		fixBibleRow(row)
 	}
@@ -421,6 +509,7 @@ func sanitizeBibleFields(s *UserSettings) {
 }
 
 func (m *Manager) SaveSettings(s UserSettings) error {
+	sanitizeBibleFields(&s)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	s = keepGoogleCreds(m.SettingsPath, m.Settings, s)
@@ -540,13 +629,14 @@ func getBibleTitle(dbPath, fallback string) string {
 		return fallback
 	}
 	var title string
-	if err := conn.QueryRow("SELECT Title FROM Details LIMIT 1").Scan(&title); err == nil && strings.TrimSpace(title) != "" {
-		return title
+	if err := conn.QueryRow("SELECT Title FROM Details LIMIT 1").Scan(&title); err != nil {
+		return fallback
 	}
-	if err := conn.QueryRow("SELECT Scripture FROM Verses WHERE Book=0 AND Chapter=0 AND Verse=0 LIMIT 1").Scan(&title); err == nil && strings.TrimSpace(title) != "" {
-		return title
+	title = strings.TrimSpace(title)
+	if title == "" {
+		return fallback
 	}
-	return fallback
+	return title
 }
 
 func scanCommentaries(dir string) map[string]ResourceEntry {
@@ -558,6 +648,9 @@ func scanCommentaries(dir string) map[string]ResourceEntry {
 	for _, f := range files {
 		base := filepath.Base(f)
 		if len(base) <= len(".commentary")+1 {
+			continue
+		}
+		if info, statErr := os.Stat(f); statErr != nil || info.Size() == 0 {
 			continue
 		}
 		abb := strings.TrimSuffix(base[1:], ".commentary")
@@ -624,17 +717,23 @@ func (m *Manager) IsCustomAuthorized() bool {
 func (m *Manager) GetBibleVersionList(custom bool) []string {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	set := map[string]bool{"ORB": true, "OIB": true, "OPB": true, "ODB": true, "OLB": true}
-	for _, orig := range []string{"LXX", "LXX-a", "LXX-int", "LXX-int-a"} {
+	set := map[string]bool{}
+	for _, orig := range []string{"AHGB", "AHGB-Int", "AHGB-Par", "AHGB-Dis", "AHGB-Lin", "LXX", "LXX-a", "LXX-int", "LXX-int-a"} {
 		if _, err := os.Stat(m.GetOriginalDBPath(orig)); err == nil {
 			set[orig] = true
 		}
 	}
 	for k := range m.Bibles {
+		if IsOriginalReader(k) {
+			continue
+		}
 		set[k] = true
 	}
 	if custom {
 		for k := range m.BiblesCustom {
+			if IsOriginalReader(k) {
+				continue
+			}
 			set[k] = true
 		}
 	}
@@ -648,10 +747,18 @@ func (m *Manager) GetBibleVersionList(custom bool) []string {
 
 func (m *Manager) GetBiblePath(abb string, custom bool) string {
 	switch abb {
-	case "ORB", "OPB", "ODB", "OLB", "BHS5", "OGNT":
-		abb = "OHGB"
-	case "OIB":
-		abb = "OHGBi"
+	case "BHS5", "OGNT":
+		abb = "AHGB"
+	default:
+		abb = RenameBible(abb)
+	}
+	switch abb {
+	case "AHGB", "AHGB-Int", "AHGB-Par", "AHGB-Dis", "AHGB-Lin":
+		p := m.GetOriginalDBPath(abb)
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+		return ""
 	case "LXX", "LXX-a", "LXX-int", "LXX-int-a":
 		p := m.GetOriginalDBPath(abb)
 		if _, err := os.Stat(p); err == nil {
@@ -685,6 +792,9 @@ func (m *Manager) GetBibleVersionName(abb string, custom bool) string {
 	}
 	if e, ok := m.Bibles[abb]; ok {
 		return e.Title
+	}
+	if title := getBibleTitle(m.GetOriginalDBPath(abb), ""); title != "" {
+		return title
 	}
 	switch abb {
 	case "LXX":

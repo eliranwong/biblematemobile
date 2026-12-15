@@ -7,6 +7,16 @@ import (
 	"testing"
 )
 
+func TestLexiconKeepsOriginalWordSpaces(t *testing.T) {
+	got := PrepareStudyHTML(`especially neg. <heb> </heb><heb>לֹא</heb> <grk> </grk><img src="a.png"/>`)
+	if strings.Contains(got, "<heb> </heb>") || strings.Contains(got, "<grk> </grk>") || !strings.Contains(got, "<heb>&nbsp;</heb>") || !strings.Contains(got, "<grk>&nbsp;</grk>") {
+		t.Fatal(got)
+	}
+	if strings.Contains(PrepareStudyHTML(`<heb></heb>`), "&nbsp;") {
+		t.Fatal("an empty tag with no space was filled")
+	}
+}
+
 func TestBDBWordIsNotSplitByAControlCharacter(t *testing.T) {
 	got := PrepareStudyHTML("<bdbheb>יָ\u0098צְאוּ</bdbheb>")
 	if strings.Contains(got, "\u0098") || !strings.Contains(got, "יָצְאוּ") {
@@ -55,6 +65,34 @@ func TestBDBWordIsNotSplitByAControlCharacter(t *testing.T) {
 	kings := FetchLexiconEntry(path, "BDB17")
 	if strings.Contains(kings, "bcv(11,50,1)") || strings.Contains(kings, "checkingNeeded") || !strings.Contains(kings, "1Kgs 50:1") {
 		t.Fatalf("kings: %.220s", kings[strings.Index(kings, "1Kgs"):])
+	}
+	walked := PrepareStudyHTML("<bdbheb>ָ\u0099הלְכוּ</bdbheb>")
+	if strings.Contains(walked, "\u0099") || !strings.Contains(walked, "הָלְכוּ") {
+		t.Fatalf("walked = %s", walked)
+	}
+	water := PrepareStudyHTML("<bdbheb>וְחֵ֨מַת ַ\u0099מיִם</bdbheb>")
+	if strings.Contains(water, "\u0099") || !strings.Contains(water, "מַיִם") {
+		t.Fatalf("water = %s", water)
+	}
+	heal := PrepareStudyHTML("<bdbheb>רְָ\u0088פא</bdbheb>")
+	if strings.Contains(heal, "\u0088") || !strings.Contains(heal, "רְָפא") {
+		t.Fatalf("heal = %s", heal)
+	}
+	beside := PrepareStudyHTML("<bdbheb>אַָ\u0089צל</bdbheb>")
+	if strings.Contains(beside, "\u0089") || !strings.Contains(beside, "אַָצל") {
+		t.Fatalf("beside = %s", beside)
+	}
+	went := PrepareStudyHTML("<bdbheb>הֹלָכֶ\u008bתי</bdbheb>")
+	if strings.Contains(went, "\u008b") || strings.Contains(went, "כֶא") || !strings.Contains(went, "הֹלָכֶתי") {
+		t.Fatalf("went = %s", went)
+	}
+	besom := PrepareStudyHTML("<heb>מִטְאֲטֵ\u008b</heb>")
+	if strings.Contains(besom, "\u008b") || !strings.Contains(besom, "מִטְאֲטֵא") {
+		t.Fatalf("besom = %s", besom)
+	}
+	liveWalked := FetchLexiconEntry(path, "BDB2162")
+	if strings.Contains(liveWalked, "\u0099") || strings.Contains(liveWalked, "\u008b") || !strings.Contains(liveWalked, "הָלְכוּ") || !strings.Contains(liveWalked, "הֹלָכֶתי") {
+		t.Fatalf("walked live: %.240s", liveWalked)
 	}
 }
 
@@ -275,9 +313,9 @@ func TestRepairCrossedEmphasis(t *testing.T) {
 }
 
 func TestApplyStudyDarkInk(t *testing.T) {
-	in := `<span style="color:#000080;font-weight:bold;">A.M.</span> <span style="color:#008000">note</span> <span style="color:gray">side</span> <td style='background:#DDDDFF'><span style='color:black'>Kings of Judah</span></td> <td style='background:#B4FFFF'><span style='color:black'>Under Jeconiah</span></td> <td style='background:#FFFFB4'>Joseph</td> <span style="border-color:black">x</span> <span style='color:white'>Chronology</span>`
+	in := `<span style="color:#000080;font-weight:bold;">A.M.</span> <span style="color:#008000">note</span> <span style="color:gray">side</span> <span style="color:#4D80B3">1</span> <td style='background:#DDDDFF'><span style='color:black'>Kings of Judah</span></td> <td style='background:#B4FFFF'><span style='color:black'>Under Jeconiah</span></td> <td style='background:#FFFFB4'>Joseph</td> <span style="border-color:black">x</span> <span style='color:white'>Chronology</span>`
 	out := ApplyStudyDark(in)
-	if strings.Contains(strings.ToLower(out), "#000080") || strings.Contains(strings.ToLower(out), "#008000") || strings.Contains(out, "color:gray") || strings.Contains(out, "'color:black'") || strings.Contains(strings.ToLower(out), "#ddddff") || strings.Contains(strings.ToLower(out), "#b4ffff") || strings.Contains(strings.ToLower(out), "#ffffb4") {
+	if strings.Contains(strings.ToLower(out), "#000080") || strings.Contains(strings.ToLower(out), "#008000") || strings.Contains(strings.ToLower(out), "#4d80b3") || strings.Contains(out, "color:gray") || strings.Contains(out, "'color:black'") || strings.Contains(strings.ToLower(out), "#ddddff") || strings.Contains(strings.ToLower(out), "#b4ffff") || strings.Contains(strings.ToLower(out), "#ffffb4") {
 		t.Fatalf("dark ink remains: %s", out)
 	}
 	if !strings.Contains(out, "#93c5fd") || !strings.Contains(out, "#86efac") || !strings.Contains(out, "#d1d5db") || !strings.Contains(out, "color:#e5e7eb") || !strings.Contains(out, "background:#2c2c54") || !strings.Contains(out, "background:#1a3f42") || !strings.Contains(out, "background:#3a3414") || !strings.Contains(out, "border-color:black") || !strings.Contains(out, "color:white") || !strings.Contains(out, "Kings of Judah") || !strings.Contains(out, "Joseph") {

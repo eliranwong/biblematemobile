@@ -106,7 +106,7 @@ func PresentVerseHTML(content, bible string) string {
 	}
 	content = OpenBibleSchemeLinks(RevealKetiv(ShowHiddenMarks(KeepWordSpaces(content))))
 	switch bible {
-	case "ORB", "OIB", "OPB", "ODB", "OLB", "LXX", "LXX-a", "LXX-int", "LXX-int-a":
+	case "AHGB", "AHGB-Int", "AHGB-Par", "AHGB-Dis", "AHGB-Lin", "ORB", "OIB", "OPB", "ODB", "OLB", "LXX", "LXX-a", "LXX-int", "LXX-int-a":
 	default:
 		content = NormalizeChapterBreaks(content)
 	}
@@ -441,10 +441,19 @@ func RevealKetiv(content string) string {
 // Those files store the mark as a stray angle bracket plus the letter p, so the
 // chapter showed "<p" at the end of the verse.
 func repairSplitParagraphMarks(content string) string {
-	if content == "" || !strings.Contains(content, "<<") {
+	if content == "" || (!strings.Contains(content, "<<") && !strings.Contains(content, "<pb")) {
 		return content
 	}
-	return splitParagraphRe.ReplaceAllString(content, "<pb/>")
+	if strings.Contains(content, "<<") {
+		content = splitParagraphRe.ReplaceAllString(content, "<pb/>")
+	}
+	// A mark inside the last word, "of his life. <pb</en>/", never closed that word.
+	content = strings.ReplaceAll(content, "<pb</en>/", "</en><pb/>")
+	content = strings.ReplaceAll(content, "<pb</en>", "</en><pb/>")
+	// The verse ended on "<pb" or "<pb/", so the next verse stayed in the paragraph.
+	content = strings.ReplaceAll(content, "<pb/</verse>", "<pb/></verse>")
+	content = strings.ReplaceAll(content, "<pb</verse>", "<pb/></verse>")
+	return content
 }
 
 // linkCrossRefTags turns a Contemporary English Version parallel such as

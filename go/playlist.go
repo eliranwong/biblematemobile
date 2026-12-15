@@ -134,7 +134,13 @@ func parsePodcastFile(name string) (verse int, title string) {
 	}
 	body := strings.ReplaceAll(m[2], "_s_", "'s ")
 	body = strings.ReplaceAll(body, "_", " ")
-	return verse, strings.TrimSpace(body)
+	title = strings.TrimSpace(body)
+	// This recording is 1 Samuel 20. The file and the playlist both say chapter 10,
+	// which is Saul's anointing. Leaving it at 10 hides that chapter and skips 20.
+	if base == "1_Samuel_10_Jonathan_and_David_s_Covenant.mp3" {
+		verse = 20
+	}
+	return verse, title
 }
 
 func podcastFolderForBook(folders map[string]string, b int) (folder, dir string) {

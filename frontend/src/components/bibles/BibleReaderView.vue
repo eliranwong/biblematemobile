@@ -107,6 +107,25 @@
         <q-btn flat dense round icon="format_list_bulleted" size="sm" @click="openVerseTools">
           <q-tooltip>{{ store.t('Verse Tools') }}</q-tooltip>
         </q-btn>
+        <q-btn v-if="area === 1" flat dense round icon="search" size="sm">
+          <q-tooltip>{{ store.t('Search selection') }}</q-tooltip>
+          <q-menu>
+            <q-list dense style="min-width: 220px">
+              <q-item clickable v-close-popup @click="searchSelection('bible')">
+                <q-item-section>{{ store.t('Search') }} {{ searchBibleCode() }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="searchSelection('ot')">
+                <q-item-section>{{ store.t('Search') }} {{ store.t('OT') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="searchSelection('nt')">
+                <q-item-section>{{ store.t('Search') }} {{ store.t('NT') }}</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="searchSelection('book')">
+                <q-item-section>{{ store.t('Search') }} {{ store.bookName(tab.b, true) }}</q-item-section>
+              </q-item>
+            </q-list>
+          </q-menu>
+        </q-btn>
         <q-btn flat dense round icon="download" size="sm">
           <q-tooltip>{{ store.t('Download') }}</q-tooltip>
           <q-menu>
@@ -130,7 +149,7 @@
       <div
         v-if="htmlContent"
         :class="[tab.id + '_chapter', 'bm-chapter']"
-        :data-bm-original="['ORB', 'OIB', 'OPB', 'ODB', 'OLB', 'LXX', 'LXX-a', 'LXX-int', 'LXX-int-a'].includes(tab.bible || '') ? '1' : '0'"
+        :data-bm-original="['AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin', 'LXX', 'LXX-a', 'LXX-int', 'LXX-int-a'].includes(tab.bible || '') ? '1' : '0'"
         :data-bm-heb="tab.b < 40 && !(tab.bible || '').startsWith('LXX') ? '1' : '0'"
         :data-bm-bible="tab.bible || store.settings.primary_bible || 'NET'"
         :data-bm-book="tab.b"
@@ -153,10 +172,11 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { requestVerseMenu, scrollToVerse, selectedText } from '../../composables/useBibleEvents'
+import { requestVerseMenu, scrollToVerse, selectionForSearch } from '../../composables/useBibleEvents'
 import { setupSyncScrollForActiveTabs } from '../../composables/useSyncScroll'
 import BibleSelector from '../common/BibleSelector.vue'
-import { readerTitle } from '../../utils/bibleOptions'
+import { originalBibleOrder, readerTitle, searchableBible } from '../../utils/bibleOptions'
+import { decorateLXXWords, decorateReverseInterlinear, isLXXAlternate, isLXXBible, lxxMinConf, setLXXPairs, type LXXMappedVerse, type LXXPair, type RevGloss } from '../../composables/lxxHighlight'
 
 const props = defineProps<{
   tab: TabItem
@@ -199,8 +219,38 @@ async function afterPaint() {
   await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
 }
 
+async function alignSeptuagintVerse() {
+  if (props.area !== 2 || !store.syncScrollEnabled) return false
+  const leader = store.activeTab1
+  if (!leader) return false
+  const row = store.area2Tabs.find((t) => t.id === props.tab.id)
+  if (!row) return false
+  const mine = row.bible || ''
+  const theirs = leader.bible || store.currentBible
+  if (isLXXBible(mine) === isLXXBible(theirs)) return false
+  if ((leader.b || 0) < 1 || (leader.b || 0) > 39) return false
+  if (row.b !== leader.b || row.c !== leader.c || (row.v || 1) !== (leader.v || 1)) return false
+  const mapped = await callGo<LXXMappedVerse>(
+    'GetLXXMappedVerse',
+    leader.b,
+    leader.c,
+    leader.v || 1,
+    isLXXBible(theirs),
+    isLXXAlternate(isLXXBible(mine) ? mine : theirs),
+    lxxMinConf(store.settings.lxx_pair_min_conf),
+  )
+  if (!mapped?.chapter || !mapped.verse) return false
+  if (mapped.chapter === row.c && mapped.verse === (row.v || 1)) return false
+  const chapterChanged = mapped.chapter !== row.c
+  row.c = mapped.chapter
+  row.v = mapped.verse
+  row.label = `${mine} ${store.bookName(leader.b)} ${mapped.chapter}`
+  return chapterChanged
+}
+
 async function loadChapter() {
   const gen = ++chapterLoad
+  if (await alignSeptuagintVerse()) return
   const bible = props.tab.bible || store.settings.primary_bible || 'NET'
   const chapterKey = `${bible}:${props.tab.b}:${props.tab.c}`
   const chapterChanged = loadedChapter.value !== chapterKey
@@ -210,6 +260,12 @@ async function loadChapter() {
   if (gen !== chapterLoad) return
   loadedChapter.value = chapterKey
   htmlContent.value = html || ''
+  if (props.tab.b >= 1 && props.tab.b <= 39) {
+    const conf = lxxMinConf(store.settings.lxx_pair_min_conf)
+    const pairs = (await callGo<LXXPair[]>('GetLXXHebrewPairs', props.tab.b, props.tab.c, conf)) || []
+    if (gen !== chapterLoad) return
+    setLXXPairs(props.tab.b, props.tab.c, conf, pairs)
+  }
   const noted = (await callGo<string[]>('GetChapterNotesVerses', props.tab.b, props.tab.c)) || []
   if (gen !== chapterLoad) return
   chapterHasNote.value = noted.includes('0')
@@ -228,6 +284,15 @@ async function loadChapter() {
     root.scrollTop = 0
   }
   setupSyncScrollForActiveTabs()
+  decorateLXXWords(paneChapter(), store.settings.lxx_show_mapped_words === true)
+  const revRoot = paneChapter()
+  if (store.settings.reverse_interlinear === true) {
+    const forms = (await callGo<RevGloss[]>('GetReverseInterlinear', bible, props.tab.b, props.tab.c)) || []
+    if (gen !== chapterLoad) return
+    decorateReverseInterlinear(revRoot, forms, true)
+  } else {
+    decorateReverseInterlinear(revRoot, [], false)
+  }
 }
 
 function onNavigate(p: { bible: string; b: number; c: number; v: number }) {
@@ -278,6 +343,37 @@ watch(
     scrollPaneTo(v)
   },
 )
+
+function searchBibleCode() {
+  const installed = (store.resources.bibles || []).filter((name) => !originalBibleOrder.includes(name))
+  return searchableBible(props.tab.bible || store.currentBible, installed, store.settings.primary_bible || 'NET')
+}
+
+function searchWords() {
+  const picked = selectionForSearch()
+  if (picked) return picked
+  const verses = [...store.area2Tabs].reverse().find((tab) => tab.title === 'Verses' && (tab.query || '').trim())
+  const raw = verses?.query || ''
+  const idx = raw.indexOf(':::')
+  return (idx >= 0 ? raw.slice(idx + 3) : raw).trim()
+}
+
+function searchSelection(kind: 'bible' | 'ot' | 'nt' | 'book') {
+  const bible = searchBibleCode()
+  const words = searchWords()
+  let head = bible
+  if (kind === 'ot') head = `${bible},OT`
+  else if (kind === 'nt') head = `${bible},NT`
+  else if (kind === 'book') head = `${bible},${store.bookName(props.tab.b, true)}`
+  store.openInArea2('Verses', {
+    bible,
+    b: props.tab.b,
+    c: props.tab.c,
+    v: props.tab.v || 1,
+    query: words ? `${head}:::${words}` : `${head}:::`,
+    label: store.t('Verses'),
+  }, true)
+}
 
 function openVerseTools() {
   const root = document.querySelector(`.${props.tab.id}_chapter`) as HTMLElement | null
@@ -503,6 +599,9 @@ watch(
     store.settings.opb_nt_trans2,
     store.settings.odb_ot_trans,
     store.settings.odb_nt_trans,
+    store.settings.lxx_pair_min_conf,
+    store.settings.lxx_show_mapped_words,
+    store.settings.reverse_interlinear,
   ],
   loadChapter,
   { deep: true }

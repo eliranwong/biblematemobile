@@ -87,7 +87,7 @@ const chapterList = computed(() => (chapterIds.value.length ? chapterIds.value :
 
 let outlineToken = 0
 
-async function refreshOutline() {
+async function refreshOutline(emitOnChange = true) {
   const token = ++outlineToken
   const bible = localBible.value
   const books = (await callGo<number[]>('GetBibleBookList', bible)) || []
@@ -115,7 +115,7 @@ async function refreshOutline() {
     localVerse.value = verseIds.value[0] || 1
     changed = true
   }
-  if (changed) emitChange()
+  if (changed && emitOnChange) emitChange()
 }
 
 function emitChange() {
@@ -139,13 +139,15 @@ function prevChapter() {
   const books = bookIds.value.length ? bookIds.value : fallbackBooks
   const bi = books.indexOf(localBook.value)
   localBook.value = bi > 0 ? books[bi - 1] : books[books.length - 1]
-  void refreshOutline().then(() => {
+  void refreshOutline(false).then(() => {
     const last = chapterIds.value[chapterIds.value.length - 1]
-    if (last && localChapter.value !== last) {
-      localChapter.value = last
-      localVerse.value = 1
+    if (!last || (localChapter.value === last && localVerse.value === 1)) {
+      emitChange()
+      return
     }
-    emitChange()
+    localChapter.value = last
+    localVerse.value = 1
+    void refreshOutline(false).then(() => emitChange())
   })
 }
 

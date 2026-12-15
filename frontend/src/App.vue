@@ -238,7 +238,7 @@
                       </q-item>
                     </q-list>
                   </div>
-                  <BibleReaderView v-else-if="['Bible', 'ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(t.title)" :tab="t" :area="2" />
+                  <BibleReaderView v-else-if="['Bible', 'AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin'].includes(t.title)" :tab="t" :area="2" />
                   <CommentaryTool v-else-if="t.title === 'Commentary'" :tab="t" />
                   <MorphologyTool v-else-if="t.title === 'Morphology'" :tab="t" />
                   <CrossReferencesTool v-else-if="t.title === 'Xrefs' || t.title === 'Treasury'" :tab="t" />
@@ -475,11 +475,11 @@ function passageLink() {
   const tool = store.activeTab2
   const names: Record<string, string> = {
     Bible: 'bible',
-    ORB: 'orb',
-    OIB: 'oib',
-    OPB: 'opb',
-    ODB: 'odb',
-    OLB: 'olb',
+    AHGB: 'ahgb',
+    'AHGB-Int': 'ahgb-int',
+    'AHGB-Par': 'ahgb-par',
+    'AHGB-Dis': 'ahgb-dis',
+    'AHGB-Lin': 'ahgb-lin',
     Commentary: 'commentary',
     Morphology: 'morphology',
     Xrefs: 'xrefs',
@@ -586,7 +586,7 @@ function addArea1Tab(bible: string) {
 function addArea2Bible(bible: string) {
   if (!bible) return
   const bcv = store.currentBCV
-  const readers = ['ORB', 'OIB', 'OPB', 'ODB', 'OLB']
+  const readers = ['AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin']
   const title = readers.includes(bible) ? bible : 'Bible'
   store.openInArea2(title, {
     bible,

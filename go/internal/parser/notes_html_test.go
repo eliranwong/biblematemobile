@@ -40,6 +40,14 @@ func TestNormalizeChapterBreaks(t *testing.T) {
 	if strings.Contains(nasb, "<<") || strings.Contains(nasb, ">p</en>") || !strings.Contains(nasb, "day. <br></verse> <verse><vid>2</vid>") {
 		t.Fatalf("nasb paragraph token: %s", nasb)
 	}
+	command := NormalizeChapterBreaks(`<verse><vid>13</vid> You shall not murder</en>. <pb</verse> <verse><vid>14</vid> You shall not commit adultery</en>. <pb/</verse>`)
+	if strings.Contains(command, "<pb") || !strings.Contains(command, "murder</en>. <br></verse>") || !strings.Contains(command, "adultery</en>. <br></verse>") {
+		t.Fatalf("unclosed paragraph mark: %s", command)
+	}
+	life := NormalizeChapterBreaks(`<verse><vid>14</vid> <en id="wh114741">of his life. <pb</en>/</verse>`)
+	if strings.Contains(life, "<pb") || strings.Contains(life, "life. <pb") || !strings.Contains(life, "of his life. </en><br>") {
+		t.Fatalf("paragraph mark inside the word: %s", life)
+	}
 	closed := AddBibleWordTooltips(`created. <<en id="wh2135">pb</en>/`, "NASB1995")
 	if strings.Contains(closed, "<<") || strings.Contains(closed, "data-word=\"wh2135\"") || !strings.Contains(closed, "<pb/>") {
 		t.Fatalf("nasb pb token: %s", closed)
@@ -219,5 +227,40 @@ func TestNASB1995ChapterDropsSplitParagraphTokens(t *testing.T) {
 	}
 	if !strings.Contains(out, "<br>") {
 		t.Fatal("Genesis 1 lost its paragraph breaks")
+	}
+}
+
+func TestNASB1995ExodusParagraphBreakShows(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	path := home + "/biblemate/data/bibles/NASB1995.bible"
+	if _, err := os.Stat(path); err != nil {
+		t.Skip("NASB1995 not installed")
+	}
+	conn, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	rows, err := conn.Query(`SELECT Scripture FROM Verses WHERE Book=2 AND Chapter=20 ORDER BY Verse`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var b strings.Builder
+	for rows.Next() {
+		var text string
+		if err := rows.Scan(&text); err != nil {
+			t.Fatal(err)
+		}
+		b.WriteString("<verse>")
+		b.WriteString(text)
+		b.WriteString("</verse> ")
+	}
+	out := NormalizeChapterBreaks(b.String())
+	if strings.Contains(out, "<pb") || !strings.Contains(out, "murder") || !strings.Contains(out, "adultery") {
+		t.Fatal("Exodus 20 still hides the paragraph break after murder")
+	}
+	if !strings.Contains(out, "murder</en>. <br>") {
+		t.Fatalf("murder paragraph: %s", out[strings.Index(out, "murder")-10:strings.Index(out, "murder")+40])
 	}
 }

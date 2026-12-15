@@ -1003,6 +1003,35 @@ func TestBookFootnoteJumpsToNote(t *testing.T) {
 	}
 }
 
+func TestPageFileFootnoteJumpsToNote(t *testing.T) {
+	in := `<p>king,<sup><a href="NPNF1049.HTM">1</a></sup> the worshippers. <a href="NPNF2062.HTM">Letter I. To Innocent.</a></p><p><sup>1 </sup>Alaric.</p>`
+	out := PrepareBookHTML(in, false)
+	if strings.Contains(out, "NPNF1049") || !strings.Contains(out, `emitEvent('bookfn', ['1'])`) || !strings.Contains(out, `<sup data-bm-fn="1">1 </sup>`) {
+		t.Fatalf("page footnote = %s", out)
+	}
+	if !strings.Contains(out, `href="NPNF2062.HTM"`) || strings.Contains(out, `bookfn', ['Letter`) {
+		t.Fatalf("contents title = %s", out)
+	}
+	path := os.Getenv("HOME") + "/biblemate/data/books/Nicene fathers vol 03.book"
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	var prefaceID int
+	for _, ch := range FetchBookChapters(path) {
+		if ch.Title == "13.01.00 Preface On the Trinity" {
+			prefaceID = ch.ID
+			break
+		}
+	}
+	if prefaceID == 0 {
+		t.Fatal("trinity preface not found")
+	}
+	live := FetchBookContent(path, prefaceID, false)
+	if strings.Contains(live, "NPNF1049") || !strings.Contains(live, `emitEvent('bookfn', ['1'])`) || !strings.Contains(live, `data-bm-fn="1"`) {
+		t.Fatalf("live trinity preface: %.400s", live)
+	}
+}
+
 func TestAnteNiceneFootnoteJumpsToNote(t *testing.T) {
 	in := `<p>Jesus Christ,<span style="color:#DA3737;"><sup>2</sup></span> who loved us. <span style="color:#DA3737;font-weight:bold;"><sup>3</sup></span></p>` +
 		`<p style="text-align:center;font-weight:bold;text-decoration:underline ;">FOOTNOTES</p>` +
@@ -1135,6 +1164,19 @@ func TestHistorySidebarOpensChapter(t *testing.T) {
 	}
 	if live == "" || strings.Contains(live, "tbh1_") || !strings.Contains(live, `emitEvent('book', ['OT_History1', '02 - Contents'])`) {
 		t.Fatalf("live history nav: %.240s", live)
+	}
+	if strings.Contains(live, "swartzentrover") || strings.Contains(live, "Site Navigation") || strings.Contains(live, "Get Flash") || !strings.Contains(live, "Tristram") {
+		t.Fatal("Edersheim chapter 18 still shows the website chrome")
+	}
+}
+
+func TestHistoryDropsSiteChrome(t *testing.T) {
+	got := PrepareBookHTML(`<p>Joseph.</p><img border="0" src="http://www.swartzentrover.com/cotor/Bootstrap/img/sliderleft-shadow.png" width="100%"><p>See Tristram.</p><ul class="list-group"><span>Site Navigation</span><li><a href="http://www.swartzentrover.com">Home</a></li><li>Get Flash</li></ul><img src="data:image/png;base64,QQ==" alt="map">`, false)
+	if strings.Contains(got, "swartzentrover") || strings.Contains(got, "Site Navigation") || strings.Contains(got, "Get Flash") {
+		t.Fatalf("chrome stayed: %s", got)
+	}
+	if !strings.Contains(got, "Joseph.") || !strings.Contains(got, "See Tristram.") || !strings.Contains(got, "data:image/png") {
+		t.Fatalf("chapter text: %s", got)
 	}
 }
 
@@ -1585,34 +1627,59 @@ func TestAdditionsToEstherDoesNotOpenRevelation(t *testing.T) {
 }
 
 func TestBelAndTheDragonOpensThatBook(t *testing.T) {
-	got := finishCommentaryLinks(`Bel and the Dragon 31. Bel and the Dragon, ver. <ref onclick="bcv(44,11,42)">42</ref>. Bel and the Dragon ver. <ref onclick="bcv(44,2,22)">22</ref>. The History of Bel and the Dragon is another book.`)
+	got := finishCommentaryLinks(`Bel and the Dragon 31. Bel and the Dragon, ver. <ref onclick="bcv(44,11,42)">42</ref>. Bel and the Dragon ver. <ref onclick="bcv(44,2,22)">22</ref>. Bel and the Dragon v. <ref onclick="bcv(44,6,15)">15</ref>. The History of Bel and the Dragon is another book.`)
 	for _, want := range []string{
 		`emitEvent('bcv', [73,1,31])`, `>Bel and the Dragon 31</ref>`,
 		`emitEvent('bcv', [73,1,42])`, `>42</ref>`,
 		`emitEvent('bcv', [73,1,22])`, `>22</ref>`,
+		`emitEvent('bcv', [73,1,15])`, `>15</ref>`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %s in %s", want, got)
 		}
 	}
-	if strings.Contains(got, "[44,11,42]") || strings.Contains(got, "[44,2,22]") || strings.Contains(got, ">The History of Bel and the Dragon is another book.</ref>") {
+	if strings.Contains(got, "[44,11,42]") || strings.Contains(got, "[44,2,22]") || strings.Contains(got, "[44,6,15]") || strings.Contains(got, ">The History of Bel and the Dragon is another book.</ref>") {
 		t.Fatalf("Bel and the Dragon = %s", got)
 	}
 }
 
 func TestSusannaOpensThatBook(t *testing.T) {
-	got := finishCommentaryLinks(`1 Chron. 20:3; Susannah 59. (Susanna, 59. Susannah ver. <ref onclick="bcv(44,1,6)">6</ref>. The History of Susanna is another title.`)
+	got := finishCommentaryLinks(`1 Chron. 20:3; Susannah 59. (Susanna, 59. Susannah ver. <ref onclick="bcv(44,1,6)">6</ref>. Sus. v. <ref onclick="bcv(44,1,14)">14</ref>. The History of Susanna is another title.`)
 	for _, want := range []string{
 		`emitEvent('bcv', [75,1,59])`, `>Susannah 59</ref>`,
 		`emitEvent('bcv', [75,1,59])`, `>Susanna, 59</ref>`,
 		`emitEvent('bcv', [75,1,6])`, `>6</ref>`,
+		`emitEvent('bcv', [75,1,14])`, `>14</ref>`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %s in %s", want, got)
 		}
 	}
-	if strings.Contains(got, "[44,1,6]") || strings.Contains(got, ">The History of Susanna is another title.</ref>") {
+	if strings.Contains(got, "[44,1,6]") || strings.Contains(got, "[44,1,14]") || strings.Contains(got, ">The History of Susanna is another title.</ref>") {
 		t.Fatalf("Susanna = %s", got)
+	}
+}
+
+func TestPrayerOfManassesAndSusannaVerse(t *testing.T) {
+	stored := finishCommentaryLinks(`Prayer of Manasses, ver. <ref onclick="bcv(60,3,7)">7</ref>.`)
+	if strings.Contains(stored, "[60,3,7]") || !strings.Contains(stored, `emitEvent('bcv', [85,1,7])`) {
+		t.Fatalf("manasses ver = %s", stored)
+	}
+	got := linkCitationContinuations(parser.NewVerseParser("eng").ParseText(finishCommentaryLinks(`Story of Susanna, verses 55, 59. Hist. Susanna, verse 42. Prayer of Manasses 6. Or. Man. 4.`)))
+	for _, want := range []string{
+		`bcv(75,1,55)`, `emitEvent('bcv', [75,1,59])`,
+		`bcv(75,1,42)`, `bcv(85,1,6)`, `bcv(85,1,4)`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+}
+
+func TestCommentaryKeepsHebrewWordSpaces(t *testing.T) {
+	got := prepareVerseCommentary("", `<heb>בְּ</heb><heb> </heb><heb>רֵאשִׁית</heb><br<`, "eng", 1, 1)
+	if strings.Contains(got, "<heb> </heb>") || strings.Contains(got, "<br<") || !strings.Contains(got, "<heb>&nbsp;</heb>") || !strings.Contains(got, "<br><") {
+		t.Fatalf("hebrew space = %s", got)
 	}
 }
 
@@ -1627,14 +1694,20 @@ func TestEmptyBooksStayText(t *testing.T) {
 	if strings.Contains(got, "[50,5,1]") {
 		t.Fatalf("Philippians 5 was linked: %s", got)
 	}
+	stored := prepareVerseCommentary("", `(Jub. <ref onclick="bcv(60,5,6)">5:6</ref>). In Enoch <ref onclick="bcv(66,19,1)">19:1</ref>. Apoc. Bar. <ref onclick="bcv(66,2,1)">2:1</ref>. Apoc. Bar. v. <ref onclick="bcv(66,20,1)">1</ref>. Unlike <ref onclick="bcv(43,1,14)">John 1:14</ref>.`, "eng", 60, 3)
+	if strings.Contains(stored, "60,5,6") || strings.Contains(stored, "66,19,1") || strings.Contains(stored, "66,2,1") || strings.Contains(stored, "66,20,1") || strings.Contains(stored, "70,2,1") || !strings.Contains(stored, "Jub. 5:6") || !strings.Contains(stored, "Enoch 19:1") || !strings.Contains(stored, "Apoc. Bar. 2:1") || !strings.Contains(stored, "Apoc. Bar. v. 1") || !strings.Contains(stored, "43,1,14") {
+		t.Fatalf("jubilees = %s", stored)
+	}
 }
 
 func TestPsalmsOfSolomonOpensThatBook(t *testing.T) {
-	got := finishCommentaryLinks(`(Pss. Sol. 13:8). Ps. Sol. 17:27. Ps.Sol. 5:4. Psalms of Solomon 2:35. Ps. Sol. 9:19 stays. <i>Ps. Sol.</i> 17:23 stays.`)
+	got := finishCommentaryLinks(`(Pss. Sol. 13:8). Ps. Sol. 17:27. Ps.Sol. 5:4. Ps.-Sol. 16:7. Pss.-Sol 13:3. Psalms of Solomon 2:35. Ps. Sol. 9:19 stays. <i>Ps. Sol.</i> 17:23 stays.`)
 	for _, want := range []string{
 		`emitEvent('bcv', [90,13,8])`, `>Pss. Sol. 13:8</ref>`,
 		`emitEvent('bcv', [90,17,27])`, `>Ps. Sol. 17:27</ref>`,
 		`emitEvent('bcv', [90,5,4])`, `>Ps.Sol. 5:4</ref>`,
+		`emitEvent('bcv', [90,16,7])`, `>Ps.-Sol. 16:7</ref>`,
+		`emitEvent('bcv', [90,13,3])`, `>Pss.-Sol 13:3</ref>`,
 		`emitEvent('bcv', [90,2,35])`, `>Psalms of Solomon 2:35</ref>`,
 	} {
 		if !strings.Contains(got, want) {
@@ -1843,6 +1916,21 @@ func TestEsdrasNumberOpensThatBook(t *testing.T) {
 	}
 	if strings.Contains(plain, "[76,16,3]") || strings.Contains(plain, ">3 Esdras 16:3</ref>") {
 		t.Fatalf("3 Esdras has no chapter 16: %s", plain)
+	}
+	split := finishCommentaryLinks(`cf <ref onclick="bcv(40,1,1)">1</ref> Esd 1:41, where the latter is used. <ref onclick="bcv(40,4,4)">4</ref> Mac 15:32. <ref onclick="bcv(40,28,1)">1</ref> Jn 3:23. <ref onclick="bcv(49,1,2)">2</ref> Esdras 14:22. <ref onclick="bcv(58,11,2)">2</ref>Ma 6:1. <ref onclick="bcv(45,15,2)">2</ref> Esdras 20:39.`)
+	for _, want := range []string{
+		`emitEvent('bcv', [76,1,41])`, `>1 Esd. 1:41</ref>`,
+		`emitEvent('bcv', [84,15,32])`, `>4 Mac. 15:32</ref>`,
+		`emitEvent('bcv', [62,3,23])`, `>1 Jn. 3:23</ref>`,
+		`emitEvent('bcv', [77,14,22])`, `>2 Esdras. 14:22</ref>`,
+		`emitEvent('bcv', [82,6,1])`, `>2 Ma. 6:1</ref>`,
+	} {
+		if !strings.Contains(split, want) {
+			t.Fatalf("missing %s in %s", want, split)
+		}
+	}
+	if strings.Contains(split, "[40,1,1]") || strings.Contains(split, "[40,4,4]") || strings.Contains(split, "[77,20,39]") || !strings.Contains(split, "Esdras 20:39") {
+		t.Fatalf("split book number = %s", split)
 	}
 	short := finishCommentaryLinks(`Cf. Wis 5:15, 2 <ref onclick="bcv(17,7,35)">Es 7:35</ref>. <ref onclick="bcv(40,10,2)">2</ref> <ref onclick="bcv(17,6,25)">Es 6:25</ref>. in 4 <ref onclick="bcv(17,8,52)">Es 8:52</ref>. occurs in 3 <ref onclick="bcv(17,4,60)">Es 4:60</ref>. <ref onclick="bcv(40,15,1)">1</ref> <ref onclick="bcv(17,6,32)">Es 6:32</ref>. cf. <ref onclick="bcv(17,3,3)">Es 3:3</ref>.`)
 	for _, want := range []string{
@@ -2182,6 +2270,23 @@ func TestGeseniusSplitBookOpensRightBook(t *testing.T) {
 	}
 }
 
+func TestStoredSeptuagintTargetFollowsTheLabel(t *testing.T) {
+	got := finishCommentaryLinks(`<ref onclick="bcv(19,21,23)">Psalms 21:23</ref>. <ref onclick="bcv(19,67,19)">Psalm 67:19</ref>. <ref onclick="bcv(27,3,98)">Daniel 3:98</ref>. <ref onclick="bcv(43,1,52)">John 1:52</ref>.`)
+	for _, want := range []string{
+		`emitEvent('bcv', [19,22,22])`, `>Psalms 21:23</ref>`,
+		`emitEvent('bcv', [19,68,18])`, `>Psalm 67:19</ref>`,
+		`emitEvent('bcv', [27,4,1])`, `>Daniel 3:98</ref>`,
+		`John 1:52`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "[19,21,23]") || strings.Contains(got, "[19,67,19]") || strings.Contains(got, "[27,3,98]") || strings.Contains(got, "[43,1,52]") {
+		t.Fatalf("stored target stayed impossible: %s", got)
+	}
+}
+
 func TestCommentaryLabelWinsOverStoredTarget(t *testing.T) {
 	got := prepareVerseCommentary("", `<ref onclick="bcv(16,3,4)">Neh 9:4</ref> <ref onclick="bcv(9,52,7)">Isaiah 52:7</ref>`, "eng", 0, 0)
 	if !strings.Contains(got, `emitEvent('bcv', [16,9,4])`) || strings.Contains(got, "[16,3,4]") {
@@ -2198,6 +2303,30 @@ func TestCommentaryLabelWinsOverStoredTarget(t *testing.T) {
 	live := FetchCommentary(path, 41, 11, 0, "eng")
 	if !strings.Contains(live, `emitEvent('bcv', [16,9,4])`) || strings.Contains(live, "[16,3,4]") {
 		t.Fatal("Cambridge Greek still opens Nehemiah 3:4 for a Nehemiah 9:4 label")
+	}
+}
+
+func TestIsaiahChapterOpensIsaiah(t *testing.T) {
+	got := finishCommentaryLinks(`revealed once and for all time in <ref onclick="bcv(9,53,1)">Isaiah 53</ref>. <ref onclick="bcv(65,1,4)">Jude 4</ref>. <ref onclick="bcv(63,1,8)">2 John 8</ref>.`)
+	if !strings.Contains(got, `emitEvent('bcv', [23,53,1])`) || !strings.Contains(got, `>Isaiah 53</ref>`) || strings.Contains(got, "[9,53,1]") {
+		t.Fatalf("Isaiah 53 = %s", got)
+	}
+	if !strings.Contains(got, `emitEvent('bcv', [65,1,4])`) || !strings.Contains(got, `>Jude 4</ref>`) {
+		t.Fatalf("Jude = %s", got)
+	}
+	if !strings.Contains(got, `emitEvent('bcv', [63,1,8])`) || !strings.Contains(got, `>2 John 8</ref>`) {
+		t.Fatalf("2 John = %s", got)
+	}
+}
+
+func TestIsaiahSplitChapterDropsTheEcho(t *testing.T) {
+	raw := `<ref onclick="bcv(9,53,1)"><a href='bible://1Sa.5.1'>Isa 5</ref>3</a>:"><ref onclick="bcv(9,5,1)">Isa. 5</ref>3</a>`
+	got := finishCommentaryLinks(raw)
+	if !strings.Contains(got, `emitEvent('bcv', [23,53,1])`) || !strings.Contains(got, `>Isa 53</ref>`) {
+		t.Fatalf("primary = %s", got)
+	}
+	if strings.Contains(got, "[9,5,1]") || strings.Contains(got, "[23,5,1]") || strings.Contains(got, ">Isa. 5</ref>") || strings.Contains(got, "3</a>") {
+		t.Fatalf("echo stayed: %s", got)
 	}
 }
 
@@ -2218,12 +2347,12 @@ func TestJudAbbreviationOpensJudges(t *testing.T) {
 func TestPeterAbbreviationOpensPeter(t *testing.T) {
 	raw := `cf. P. <ref onclick="bcv(65,2,15)">2:15</ref>. P. <font size="-1" color="Navy">[<i>Note:</i> P. 2 Peter]</font> (<ref onclick="bcv(65,2,6)">2:6</ref>). (1 P. <ref onclick="bcv(65,5,8)">5:8</ref>). P. <ref onclick="bcv(65,1,5)">1:5</ref>. deficient for chap. <ref onclick="bcv(65,2,13)">2:13-16</ref>.`
 	got := linkCitationContinuations(parser.NewVerseParser("eng").ParseText(finishCommentaryLinks(raw)))
-	for _, want := range []string{"61,2,15", "61,2,6", "60,5,8", "65,1,5", "2:13-16"} {
+	for _, want := range []string{"61,2,15", "61,2,6", "60,5,8", "61,1,5", "2:13-16"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %s in %s", want, got)
 		}
 	}
-	if strings.Contains(got, "65,2,15") || strings.Contains(got, "65,2,6") || strings.Contains(got, "65,5,8") || strings.Contains(got, "61,2,13") || strings.Contains(got, "61,1,5") {
+	if strings.Contains(got, "65,2,15") || strings.Contains(got, "65,2,6") || strings.Contains(got, "65,5,8") || strings.Contains(got, "61,2,13") || strings.Contains(got, "65,1,5") {
 		t.Fatalf("Peter abbreviation moved the wrong verse: %s", got)
 	}
 }
@@ -2757,6 +2886,34 @@ func TestStorySourceOpensTheChapter(t *testing.T) {
 	if !strings.Contains(got, `emitEvent('bcv', [9,10,1])`) || !strings.Contains(got, `>1 Samuel 10</a>`) || !strings.Contains(got, `emitEvent('bcv', [9,15,1])`) || !strings.Contains(got, `>15-19</a>`) || !strings.Contains(got, `emitEvent('bcv', [52,4,13])`) || strings.Contains(got, `href='b`) {
 		t.Fatalf("story source = %s", got)
 	}
+	kings := PrepareBookHTML(`<a href='b1 Kings 1-6'>1 Kings 1-6</a>; <a href='b1 Kings 1:11-12'>11-12</a> <a href='b1 John 1:5-10'>1 John 1:5-10</a>`, false)
+	if !strings.Contains(kings, `emitEvent('bcv', [11,11,1])`) || strings.Contains(kings, `[11,1,11]`) || !strings.Contains(kings, `emitEvent('bcv', [62,1,5])`) {
+		t.Fatalf("divided kingdom = %s", kings)
+	}
+	judges := PrepareBookHTML(`<a href='javascript:void(0)' onclick='document.title="BIBLE:::Judges 1-3"'>Judges 1-3</a>; <a href='javascript:void(0)' onclick='document.title="BIBLE:::Judges 1:6-8"'>6-8</a>`, false)
+	if !strings.Contains(judges, `emitEvent("bcv", [7,6,1])`) || strings.Contains(judges, `[7,1,6]`) {
+		t.Fatalf("deliverers = %s", judges)
+	}
+	wild := PrepareBookHTML(`<a href='javascript:void(0)' onclick='document.title="BIBLE:::Numbers 10-14"'>Numbers 10-14</a>; <a href='javascript:void(0)' onclick='document.title="BIBLE:::Numbers 10:20"'>20</a>; <a href='javascript:void(0)' onclick='document.title="BIBLE:::Numbers 10:27"'>27</a>`, false)
+	if !strings.Contains(wild, `emitEvent("bcv", [4,20,1])`) || !strings.Contains(wild, `emitEvent("bcv", [4,27,1])`) || strings.Contains(wild, `[4,10,20]`) {
+		t.Fatalf("wilderness = %s", wild)
+	}
+	messiah := PrepareBookHTML(`<a href='javascript:void(0)' onclick='document.title="BIBLE:::Genesis 1-3"'>Genesis 1-3</a>; <a href='javascript:void(0)' onclick='document.title="BIBLE:::Genesis 1:6"'>6</a>; <a href='javascript:void(0)' onclick='document.title="BIBLE:::Genesis 1:22"'>22</a>`, false)
+	if !strings.Contains(messiah, `emitEvent("bcv", [1,6,1])`) || !strings.Contains(messiah, `emitEvent("bcv", [1,22,1])`) || strings.Contains(messiah, `[1,1,6]`) {
+		t.Fatalf("messiah chapters = %s", messiah)
+	}
+	mark := PrepareBookHTML(`<a href='javascript:void(0)' onclick='document.title="BIBLE:::Mark 1:14-15"'>Mark 1:14-15</a>; <a href='javascript:void(0)' onclick='document.title="BIBLE:::Mark 1:35-39"'>35-39</a>`, false)
+	if !strings.Contains(mark, `emitEvent("bcv", [41,1,35])`) {
+		t.Fatalf("mark verses = %s", mark)
+	}
+	farmer := PrepareBookHTML(`<a href='javascript:void(0)' onclick='document.title="BIBLE:::Matthew 13:1-8"'>Matthew 13:1-8</a>; <a href='javascript:void(0)' onclick='document.title="BIBLE:::Matthew 13:18-23"'>18-23</a>`, false)
+	if !strings.Contains(farmer, `emitEvent("bcv", [40,13,18])`) {
+		t.Fatalf("farmer verses = %s", farmer)
+	}
+	isaiah := PrepareBookHTML(`<a href='javascript:void(0)' onclick='document.title="BIBLE:::Isaiah 35:3-5"'>35:3-5</a>; <a href='javascript:void(0)' onclick='document.title="BIBLE:::Isaiah 35:61"'>61</a>; <a href='javascript:void(0)' onclick='document.title="BIBLE:::Isaiah 35:53"'>53</a>`, false)
+	if !strings.Contains(isaiah, `emitEvent("bcv", [23,35,3])`) || !strings.Contains(isaiah, `emitEvent("bcv", [23,61,1])`) || !strings.Contains(isaiah, `emitEvent("bcv", [23,53,1])`) || strings.Contains(isaiah, `[23,35,61]`) || strings.Contains(isaiah, `[23,35,53]`) {
+		t.Fatalf("messiah isaiah = %s", isaiah)
+	}
 	home, _ := os.UserHomeDir()
 	path := home + "/biblemate/data_custom/books/Graphics_Open_Bible_Stories.book"
 	if _, err := os.Stat(path); err != nil {
@@ -2805,5 +2962,108 @@ func TestJosephusFolderEndnoteOpensTheNote(t *testing.T) {
 	live := FetchBookContent(path, id, false)
 	if !strings.Contains(live, `="#EndNote Ant 6.1b"`) || !strings.Contains(live, "famous maritime god") || strings.Contains(live, "New%20folder") {
 		t.Fatal("Antiquities book 6 still points at the missing folder")
+	}
+}
+
+func TestUnclosedBareRefDoesNotSwallowTheNote(t *testing.T) {
+	got := prepareVerseCommentary("", `<ref>Joh 19:39</ref> <ref>only five thousand men, as is expressed, Jos 8:12. comparing Jos 8:9, with Jos 8:12`, "eng", 6, 8)
+	for _, want := range []string{
+		`emitEvent('bcv', [43,19,39])`,
+		`emitEvent('bcv', [6,8,12])`,
+		`emitEvent('bcv', [6,8,9])`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(strings.ToLower(got), "<ref>") {
+		t.Fatalf("bare ref remained: %s", got)
+	}
+}
+
+func TestZachariahStoredLinkOpensZechariah(t *testing.T) {
+	got := prepareVerseCommentary("", `an O. T. one,-Zach. <ref onclick="bcv(44,12,10)">12:10</ref>`, "eng", 44, 2)
+	if !strings.Contains(got, "38,12,10") || strings.Contains(got, "44,12,10") {
+		t.Fatalf("acts zachariah = %s", got)
+	}
+	kept := prepareVerseCommentary("", `Zach. <ref onclick="bcv(18,2,5)">Job 2:5</ref>`, "eng", 18, 1)
+	if !strings.Contains(kept, "18,2,5") || strings.Contains(kept, "38,2,5") {
+		t.Fatalf("job beside the name = %s", kept)
+	}
+	macc := prepareVerseCommentary("", `1 Macc. <ref onclick="bcv(44,9,56)">9:56</ref> 2 Macc. <ref onclick="bcv(44,2,8)">2:8</ref>`, "eng", 44, 1)
+	if !strings.Contains(macc, "81,9,56") || !strings.Contains(macc, "82,2,8") || strings.Contains(macc, "44,9,56") || strings.Contains(macc, "44,2,8") {
+		t.Fatalf("maccabees = %s", macc)
+	}
+	sir := prepareVerseCommentary("", `Sir. <ref onclick="bcv(59,1,1)">1:1</ref>`, "eng", 59, 1)
+	if !strings.Contains(sir, "87,1,1") || strings.Contains(sir, "59,1,1") {
+		t.Fatalf("sirach = %s", sir)
+	}
+	rom := prepareVerseCommentary("", `Rom <ref onclick="bcv(44,8,9)">8:9</ref>`, "eng", 44, 16)
+	if !strings.Contains(rom, "45,8,9") || strings.Contains(rom, "44,8,9") {
+		t.Fatalf("romans = %s", rom)
+	}
+	psa := prepareVerseCommentary("", `Psa <ref onclick="bcv(44,88,20)">88:20</ref>`, "eng", 44, 1)
+	if strings.Contains(psa, "19,88,20") {
+		t.Fatalf("psalm verse = %s", psa)
+	}
+	ecc := prepareVerseCommentary("", `Ecc <ref onclick="bcv(40,9,12)">9:12</ref> Ecc <ref onclick="bcv(44,38,8)">38:8</ref>`, "eng", 40, 1)
+	if !strings.Contains(ecc, "87,9,12") || !strings.Contains(ecc, "87,38,8") || strings.Contains(ecc, "21,9,12") {
+		t.Fatalf("sirach = %s", ecc)
+	}
+	jud := prepareVerseCommentary("", `Jud <ref onclick="bcv(44,1,1)">1:1</ref> Jud <ref onclick="bcv(40,13,10)">13:10</ref> Jud <ref onclick="bcv(49,17,2)">17:2</ref>`, "eng", 44, 1)
+	if !strings.Contains(jud, "65,1,1") || !strings.Contains(jud, "80,13,10") || !strings.Contains(jud, "7,17,2") || strings.Contains(jud, "7,13,10") {
+		t.Fatalf("jud = %s", jud)
+	}
+	patr := prepareVerseCommentary("", `Test. of Twelve Patriarchs, Jud <ref onclick="bcv(55,21,8)">21:8</ref> See Test. Jud <ref onclick="bcv(65,1,25)">1:25</ref>`, "eng", 55, 2)
+	if strings.Contains(patr, "7,21,8") || strings.Contains(patr, "65,21,8") || strings.Contains(patr, "65,1,25") || !strings.Contains(patr, "Jud 1:25") {
+		t.Fatalf("patriarchs = %s", patr)
+	}
+	maccSplit := prepareVerseCommentary("", `<ref onclick="bcv(44,3,4)">4</ref> Macc. <ref onclick="bcv(44,3,15)">3:15</ref> <ref onclick="bcv(43,6,1)">1</ref> Macc. <ref onclick="bcv(43,6,27)">6:27-37</ref>`, "eng", 44, 1)
+	if !strings.Contains(maccSplit, "84,3,15") || !strings.Contains(maccSplit, "81,6,27") || strings.Contains(maccSplit, "44,3,15") || strings.Contains(maccSplit, "43,6,27") {
+		t.Fatalf("split maccabees = %s", maccSplit)
+	}
+	sol := prepareVerseCommentary("", `Ps. Sol. <ref onclick="bcv(50,9,9)">9:9</ref> Ps. Sol. <ref onclick="bcv(50,8,39)">8:39</ref> Ps. Sol. <ref onclick="bcv(50,3,13)">3:13-16</ref>`, "eng", 50, 2)
+	if !strings.Contains(sol, "90,9,9") || strings.Contains(sol, "50,9,9") || strings.Contains(sol, "90,8,39") || strings.Contains(sol, "50,3,13") || strings.Contains(sol, "90,3,13") || !strings.Contains(sol, "Ps. Sol. 3:13-16") {
+		t.Fatalf("psalms of solomon = %s", sol)
+	}
+	bar := prepareVerseCommentary("", `Baruch <ref onclick="bcv(44,4,18)">4:18</ref> Apoc. Baruch <ref onclick="bcv(43,13,32)">13:32</ref> Tob. <ref onclick="bcv(44,7,17)">7:17</ref>`, "eng", 43, 7)
+	if !strings.Contains(bar, "70,4,18") || strings.Contains(bar, "44,4,18") || strings.Contains(bar, "43,13,32") || strings.Contains(bar, "44,7,17") || !strings.Contains(bar, "Baruch 13:32") || !strings.Contains(bar, "Tob. 7:17") {
+		t.Fatalf("out of range = %s", bar)
+	}
+	wisd := prepareVerseCommentary("", `Wisd. <ref onclick="bcv(41,14,25)">14:25</ref> 4 Esd. <ref onclick="bcv(52,7,28)">7:28</ref>`, "eng", 41, 7)
+	if !strings.Contains(wisd, "89,14,25") || !strings.Contains(wisd, "77,7,28") {
+		t.Fatalf("wisdom = %s", wisd)
+	}
+	glued := prepareVerseCommentary("", `2Co <ref onclick="bcv(45,4,16)">4:16</ref> 2Jo <ref onclick="bcv(40,1,1)">1:1</ref> 4 Kings <ref onclick="bcv(59,9,28)">9:28</ref> 3 Kings <ref onclick="bcv(66,22,34)">22:34</ref> 2Ch <ref onclick="bcv(40,4,35)">4:35</ref> 1 P. <ref onclick="bcv(45,2,13)">2:13</ref> 1 Esd. <ref onclick="bcv(44,1,5)">1:5</ref> 3 Esd. <ref onclick="bcv(58,4,53)">4:53</ref> 1 C. <ref onclick="bcv(45,1,2)">1:2</ref>`, "eng", 45, 8)
+	if !strings.Contains(glued, "47,4,16") || !strings.Contains(glued, "63,1,1") || !strings.Contains(glued, "12,9,28") || !strings.Contains(glued, "11,22,34") || strings.Contains(glued, "14,4,35") || strings.Contains(glued, "45,4,16") || !strings.Contains(glued, "60,2,13") || !strings.Contains(glued, "76,1,5") || !strings.Contains(glued, "76,4,53") || !strings.Contains(glued, "46,1,2") || strings.Contains(glued, "45,2,13") || strings.Contains(glued, "44,1,5") {
+		t.Fatalf("glued names = %s", glued)
+	}
+	ibid := prepareVerseCommentary("", `<ref onclick="bcv(66,19,7)">19:7</ref> ib. <ref onclick="bcv(40,21,2)">21:2</ref> <ref onclick="bcv(62,1,5)">1:5</ref> ib. <ref onclick="bcv(43,3,9)">3:9</ref> <ref onclick="bcv(19,23,1)">23:1</ref> ib. <ref onclick="bcv(40,88,20)">88:20</ref>`, "eng", 40, 1)
+	if !strings.Contains(ibid, "66,21,2") || !strings.Contains(ibid, "62,3,9") || strings.Contains(ibid, "40,21,2") || strings.Contains(ibid, "43,3,9") || strings.Contains(ibid, "19,88,20") {
+		t.Fatalf("ibid = %s", ibid)
+	}
+	gosp := prepareVerseCommentary("", `<ref onclick="bcv(62,1,1)">1:1</ref> with Gosp. <ref onclick="bcv(62,1,1)">1:1</ref> Gosp. <ref onclick="bcv(62,3,17)">3:17</ref>`, "eng", 62, 1)
+	if !strings.Contains(gosp, "62,1,1") || !strings.Contains(gosp, "43,1,1") || !strings.Contains(gosp, "43,3,17") || strings.Contains(gosp, "62,3,17") {
+		t.Fatalf("gospel = %s", gosp)
+	}
+	other := prepareVerseCommentary("", `Gosp. <ref onclick="bcv(40,5,3)">5:3</ref>`, "eng", 40, 5)
+	if strings.Contains(other, "43,5,3") || !strings.Contains(other, "40,5,3") {
+		t.Fatalf("other gospel = %s", other)
+	}
+	classic := prepareVerseCommentary("", `Tertull. c. <ref onclick="bcv(41,4,7)">4:7</ref>. Hor. Epist. <ref onclick="bcv(40,1,16)">1:16</ref>. Euseb. Hist. Ecc <ref onclick="bcv(40,5,16)">5:16</ref>. Pausanias, v. <ref onclick="bcv(43,6,7)">7</ref>, <ref onclick="bcv(43,6,3)">3</ref>. Cicero, <i>in Verrem</i>, v. <ref onclick="bcv(43,11,39)">39</ref>.`, "eng", 42, 4)
+	if strings.Contains(classic, "41,4,7") || strings.Contains(classic, "40,1,16") || strings.Contains(classic, "40,5,16") || strings.Contains(classic, "43,6,7") || strings.Contains(classic, "43,11,39") || !strings.Contains(classic, "Tertull. c. 4:7") || !strings.Contains(classic, "Hor. Epist. 1:16") || !strings.Contains(classic, "Pausanias, v. 7, 3") {
+		t.Fatalf("classical = %s", classic)
+	}
+	jos := prepareVerseCommentary("", `Jos. B. J. v. <ref onclick="bcv(42,19,6)">6</ref>. <ref onclick="bcv(42,19,2)">2</ref>. Jos. Antt. v. <ref onclick="bcv(42,10,1)">1</ref>. <ref onclick="bcv(42,10,4)">4</ref>. Jos. B. J. <ref onclick="bcv(58,2,17)">2:17</ref>. Jos. B. J. ii. 21. 5),-of observation (<ref onclick="bcv(7,16,27)">Judg 16:27</ref>`, "eng", 42, 19)
+	if strings.Contains(jos, "42,19,6") || strings.Contains(jos, "42,19,2") || strings.Contains(jos, "42,10,1") || strings.Contains(jos, "58,2,17") || !strings.Contains(jos, "Jos. B. J. v. 6. 2") || !strings.Contains(jos, "Jos. Antt. v. 1. 4") || !strings.Contains(jos, "7,16,27") {
+		t.Fatalf("josephus = %s", jos)
+	}
+	vol := prepareVerseCommentary("", `Herod. v. <ref onclick="bcv(43,3,21)">21</ref>. Xen. Anab. v. <ref onclick="bcv(42,1,6)">6</ref>. <ref onclick="bcv(42,1,16)">16</ref>. Herod., v. <ref onclick="bcv(43,4,12)">12</ref>. Strom, v. <ref onclick="bcv(60,2,8)">8</ref>. Jude v. <ref onclick="bcv(45,16,24)">24</ref>.`, "eng", 43, 3)
+	if strings.Contains(vol, "43,3,21") || strings.Contains(vol, "42,1,6") || strings.Contains(vol, "42,1,16") || strings.Contains(vol, "45,16,24") || strings.Contains(vol, "43,4,12") || strings.Contains(vol, "60,2,8") || !strings.Contains(vol, "Herod. v. 21") || !strings.Contains(vol, "Xen. Anab. v. 6. 16") || !strings.Contains(vol, "Herod., v. 12") || !strings.Contains(vol, "65,1,24") {
+		t.Fatalf("volume = %s", vol)
+	}
+	more := prepareVerseCommentary("", `Josephus (B. J., v. <ref onclick="bcv(40,27,11)">11</ref>. Joseph., <i>Ant.</i>, ii., v. <ref onclick="bcv(42,8,2)">2</ref>. Euseb. H. E. v. <ref onclick="bcv(44,5,1)">1</ref>. Pliny, v. <ref onclick="bcv(44,11,18)">18</ref>. Diod. Sic. v. <ref onclick="bcv(44,28,12)">12</ref>. See Enoch v. <ref onclick="bcv(65,1,4)">4</ref>, quoted on ver. <ref onclick="bcv(65,1,15)">15</ref>.`, "eng", 40, 27)
+	if strings.Contains(more, "40,27,11") || strings.Contains(more, "42,8,2") || strings.Contains(more, "44,5,1") || strings.Contains(more, "44,11,18") || strings.Contains(more, "44,28,12") || strings.Contains(more, "65,1,4") || !strings.Contains(more, "B. J., v. 11") || !strings.Contains(more, "ii., v. 2") || !strings.Contains(more, "H. E. v. 1") || !strings.Contains(more, "Diod. Sic. v. 12") || !strings.Contains(more, "65,1,15") {
+		t.Fatalf("more volumes = %s", more)
 	}
 }

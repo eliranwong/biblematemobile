@@ -20,7 +20,7 @@ BibleMate AI Desktop 专为长时间、舒适的英文、中文、希伯来文�
 
 BibleMate AI Desktop 直接将专业字体内置于应用程序中，无需额外安装系统字体即可清晰显示圣经希伯来文与通用希腊文：
 
-- **希伯来文**：`SILEOT`（`sileot.ttf` / `sileotsr.ttf`）—— 完整支持元音符号（niqqud）、重音吟诵符号，以及在 `ORB`、`OIB`、`OPB`、`ODB`、`OLB` 与词典中的从右到左（`RTL`）排版。
+- **希伯来文**：`SILEOT`（`sileot.ttf` / `sileotsr.ttf`）—— 完整支持元音符号（niqqud）、重音吟诵符号，以及在 `AHGB`、`AHGB-Int`、`AHGB-Par`、`AHGB-Dis`、`AHGB-Lin` 与词典中的从右到左（`RTL`）排版。
 - **希腊文**：`KoineGreek`（`KoineGreek.ttf`）—— 完整支持多音节希腊文重音、气息符号与下标 iota。
 - **界面与正文**：`Nunito`（`nunito-v16-latin-regular.woff2`）搭配清晰的开源无衬线与中日韩字体回退。
 

@@ -273,8 +273,8 @@ func ResolveBibleAudioLabelWithCustom(ctx context.Context, dataDir, customDir, t
 	switch bible {
 	case "Podcast":
 		return "Bible Podcast (English)"
-	case "ORB", "OIB", "OPB", "ODB", "OLB", "OHGB", "OHGBi":
-		return "OHGB (Hebrew & Greek; slow; verse-by-verse)"
+	case "AHGB", "AHGB-Int", "AHGB-Par", "AHGB-Dis", "AHGB-Lin", "ORB", "OIB", "OPB", "ODB", "OLB", "OHGB", "OHGBi":
+		return "AHGB (Hebrew & Greek; slow; verse-by-verse)"
 	case "LXX-int":
 		bible = "LXX"
 	case "LXX-int-a":

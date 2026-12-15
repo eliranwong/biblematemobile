@@ -1,7 +1,7 @@
 <template>
   <div class="column full-height no-wrap">
     <div class="row items-center q-gutter-xs q-pa-xs bm-minimal-hide" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
-      <q-input v-if="tab.title === 'Chronology'" v-model="filter" dense outlined class="col" style="min-width: 110px; max-width: 280px" :placeholder="store.t('Filter year, event, or reference')" enterkeyhint="search" @update:model-value="load" @keydown.enter.prevent="load" />
+      <q-input v-if="tab.title === 'Chronology'" v-model="filter" dense outlined class="col" style="min-width: 110px; max-width: 280px" :placeholder="store.t('Filter year, event, or reference')" enterkeyhint="search" @update:model-value="load(true)" @keydown.enter.prevent="load(true)" />
       <q-btn v-if="tab.title === 'Chronology'" flat dense round icon="content_copy" :title="store.t('Copy')" @click="copyChronology">
         <q-tooltip>{{ store.t('Copy') }}</q-tooltip>
       </q-btn>
@@ -235,22 +235,15 @@
     <!-- Audio / Podcast Player Bar -->
     <div v-if="tab.title === 'Audio' || tab.title === 'Podcast'" class="column q-px-md q-pt-sm q-pb-xs" style="border-bottom: 1px solid rgba(128,128,128,0.2)">
       <div class="row items-center q-gutter-sm">
-        <audio ref="audioPlayerEl" controls class="col" :src="resolvedTrackURL" @loadedmetadata="applyRate()" @ended="onTrackEnded" @play="isPlaying = true" @pause="isPlaying = false" @error="onAudioError" />
+        <div class="bm-audio-host col">
+          <audio ref="audioPlayerEl" controls class="bm-audio" :src="resolvedTrackURL" @loadedmetadata="applyRate()" @ended="onTrackEnded" @play="isPlaying = true" @pause="isPlaying = false" @error="onAudioError" />
+        </div>
         <span v-if="clipLabel" class="text-caption text-secondary">{{ clipLabel }}</span>
-        <q-select
-          v-model="mediaRate"
-          :options="mediaRates"
-          dense
-          outlined
-          options-dense
-          style="width: 88px"
-          @update:model-value="chooseRate"
-        />
         <q-toggle v-model="loopMedia" dense :label="store.t('Loop')" @update:model-value="saveLoop" />
       </div>
     </div>
 
-    <q-scroll-area class="col q-pa-md">
+    <q-scroll-area ref="readerScroll" class="col q-pa-md">
       <!-- Chronology -->
       <div v-if="tab.title === 'Chronology'" class="bm-chronology">
         <q-timeline v-if="chronology.length" color="primary" side="right">
@@ -367,6 +360,7 @@
           <q-btn flat dense no-caps icon="translate" :label="store.t('Morphology')" @click="openVerseTool('Morphology')" />
           <q-btn flat dense no-caps icon="compare" :label="store.t('Verse Comparison')" @click="openComparison" />
           <q-btn flat dense no-caps icon="dashboard" :label="store.t('Verse Deep Dive')" @click="openVerseTool('MultiTool', { query: 'Verse Deep Dive', label: store.t('Verse Deep Dive') })" />
+          <q-btn flat dense no-caps icon="list_alt" :label="store.t('Chapter Indexes')" @click="openVerseTool('ChapterIndex', { label: store.t('Chapter Indexes') })" />
           <q-btn flat dense no-caps icon="edit_note" :label="store.t('Verse Note')" @click="openVerseTool('Notes', { label: `${store.bookName(props.tab.b)} ${props.tab.c}:${props.tab.v || 1} ${store.t('Verse Note')}` })" />
         </div>
       </div>
@@ -436,12 +430,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { bindAudioPlayer, claimAudioPlayer, resolveAudioSrc, unbindAudioPlayer } from '../../composables/audioPlayback'
+import { attachAudioRateMenu, audioRates, savedAudioRate } from '../../composables/audioRate'
 import { useQuasar } from 'quasar'
 import { marked } from 'marked'
 import { callGo } from '../../bridge/wails'
 import { useAudioDownload } from '../../composables/useAudioDownload'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { activeTranslation, bookListLabel, bookMatches, labeledBibleOptions, verseComparisonBibles } from '../../utils/bibleOptions'
+import { activeTranslation, bookListLabel, bookMatches, labeledBibleOptions, renameBible, verseComparisonBibles } from '../../utils/bibleOptions'
 
 interface AudioTrack {
   verse: number
@@ -481,6 +476,7 @@ const bookTimeline: Record<number, number> = {
   61: 19, 62: 19, 63: 19, 64: 19, 65: 19, 66: 19,
 }
 const bookHost = ref<HTMLElement | null>(null)
+const readerScroll = ref<{ setScrollPosition?: (axis: 'vertical' | 'horizontal', offset: number, duration?: number) => void } | null>(null)
 const studyHost = ref<HTMLElement | null>(null)
 const selectedBook = ref('')
 const filteredBookTitles = ref<string[]>([])
@@ -785,12 +781,12 @@ function filterAudio(val: string, update: (fn: () => void) => void) {
 watch(audioVersions, (codes) => {
   filteredAudio.value = labeledBibleOptions(codes, store.resources.bible_names)
 }, { immediate: true })
-const originalReaders = new Set(['ORB', 'OIB', 'OPB', 'ODB', 'OLB'])
+const originalReaders = new Set(['AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin'])
 function defaultAudioVersion() {
   const installed = store.resources.audio || []
   const asked = props.tab.bible || ''
   if (asked && installed.includes(asked) && !originalReaders.has(asked)) return asked
-  if (originalReaders.has(store.currentBible) && installed.includes('OHGB')) return 'OHGB'
+  if (originalReaders.has(renameBible(store.currentBible)) && installed.includes('AHGB')) return 'AHGB'
   const windowBible = store.windowBible()
   if (installed.includes(windowBible)) return windowBible
   if (installed.includes('NET')) return 'NET'
@@ -813,8 +809,7 @@ const currentTrackIndex = ref(-1)
 const clipIndex = ref(0)
 const isPlaying = ref(false)
 const loopMedia = ref(props.tab.title === 'Podcast' ? store.settings.loop_podcast !== false : store.settings.loop_audio !== false)
-const mediaRates = [0.75, 1, 1.25, 1.5, 2]
-const mediaRate = ref(mediaRates.includes(Number(store.settings.media_rate)) ? Number(store.settings.media_rate) : 1)
+const mediaRate = ref(savedAudioRate(store.settings.media_rate))
 const audioPlayerEl = ref<HTMLAudioElement | null>(null)
 
 const timelinePeriods = computed(() =>
@@ -947,9 +942,14 @@ async function onTrackEnded() {
 }
 
 function applyRate(rate?: number) {
-  const next = typeof rate === 'number' && mediaRates.includes(rate) ? rate : mediaRate.value
+  const next = typeof rate === 'number' && audioRates.some((item) => Math.abs(item - rate) < 0.001)
+    ? rate
+    : savedAudioRate(store.settings.media_rate)
   mediaRate.value = next
-  if (audioPlayerEl.value) audioPlayerEl.value.playbackRate = next
+  if (audioPlayerEl.value) {
+    audioPlayerEl.value.defaultPlaybackRate = next
+    audioPlayerEl.value.playbackRate = next
+  }
 }
 
 function chooseRate(rate: number) {
@@ -1198,10 +1198,14 @@ async function loadBookContent() {
   if (!selectedBook.value || !selectedChapter.value) return
   htmlContent.value = await callGo<string>('GetBookContent', selectedBook.value, selectedChapter.value)
   rememberBook()
+  scrollBookTop()
 }
 
 function scrollBookTop() {
-  void nextTick(() => bookHost.value?.scrollIntoView({ block: 'start' }))
+  void nextTick(() => {
+    readerScroll.value?.setScrollPosition?.('vertical', 0, 0)
+    bookHost.value?.scrollIntoView({ block: 'start' })
+  })
 }
 
 async function openLinkedBook(book: string, chapter: string) {
@@ -1248,7 +1252,7 @@ watch(bookHost, (el, prev) => {
   if (el) (el as HTMLElement & { __bmOpenBook?: (book: string, chapter: string) => void }).__bmOpenBook = openLinkedBook
 }, { immediate: true })
 
-async function load() {
+async function load(scroll = false) {
   switch (props.tab.title) {
     case 'Chronology':
       chronology.value = (await callGo<any[]>('GetChronology', filter.value)) || []
@@ -1313,7 +1317,7 @@ async function load() {
         isPlaying.value = false
         const target = props.tab.bible || store.currentBible
         const installed = store.resources.audio || []
-        const mapped = target === 'LXX-int' ? 'LXX' : target === 'LXX-int-a' ? 'LXX-a' : ['ORB', 'OIB', 'OPB', 'ODB', 'OLB'].includes(target) ? 'OHGB' : target
+        const mapped = target === 'LXX-int' ? 'LXX' : target === 'LXX-int-a' ? 'LXX-a' : originalReaders.has(renameBible(target)) ? 'AHGB' : target
         if (!installed.includes(mapped)) {
           void promptAudioDownload(target, true)
         }
@@ -1339,6 +1343,7 @@ async function load() {
       break
     }
   }
+  if (scroll && props.tab.title !== 'Audio' && props.tab.title !== 'Podcast' && props.tab.title !== 'Books') scrollBookTop()
 }
 
 function focusAnalysis() {
@@ -1499,9 +1504,10 @@ async function exportChronology(fmt: 'txt' | 'xlsx') {
 
 watch(
   () => [props.tab.title, props.tab.b, props.tab.c, props.tab.v, props.tab.query, store.settings.dark_mode],
-  () => {
+  (next, prev) => {
     if (props.tab.title === 'Audio' || props.tab.title === 'Podcast') return
-    load()
+    const scroll = !prev || next[0] !== prev[0] || next[1] !== prev[1] || next[2] !== prev[2] || next[3] !== prev[3] || next[4] !== prev[4]
+    load(scroll)
   }
 )
 watch(selectedAudio, (version) => {
@@ -1537,6 +1543,10 @@ watch(
     }
   }
 )
+watch(audioPlayerEl, (el) => {
+  if (!el) return
+  attachAudioRateMenu(el, mediaRate.value, (next) => chooseRate(next), store.t('Playback Speed'))
+})
 onMounted(() => {
   filteredBibleBooks.value = bibleBooks.value
   if (props.tab.title === 'Audio' || props.tab.title === 'Podcast') {
@@ -1544,6 +1554,7 @@ onMounted(() => {
       audioPlayerEl.value?.pause()
       isPlaying.value = false
     })
+    if (audioPlayerEl.value) attachAudioRateMenu(audioPlayerEl.value, mediaRate.value, (next) => chooseRate(next), store.t('Playback Speed'))
   }
   load()
 })

@@ -5,6 +5,7 @@ import "testing"
 func TestDrawerLabels(t *testing.T) {
 	cases := map[string]string{
 		"Bible Translation": "聖經譯本",
+		"More Bibles":       "更多聖經",
 		"Cross-references":  "經文串珠",
 		"BibleMate Agents":  "BibleMate 智能助手",
 		"Study Tools":       "研經工具",
@@ -17,6 +18,9 @@ func TestDrawerLabels(t *testing.T) {
 			t.Fatalf("eng %s = %s", key, got)
 		}
 	}
+	if got := Get("sc", "More Bibles"); got != "更多圣经" {
+		t.Fatalf("sc More Bibles = %s", got)
+	}
 	if got := Get("sc", "Bible Translation"); got != "圣经译本" {
 		t.Fatalf("sc Bible Translation = %s", got)
 	}
@@ -28,6 +32,9 @@ func TestDrawerLabels(t *testing.T) {
 	}
 	if got := Get("tc", "Move tab left"); got != "標籤頁左移" {
 		t.Fatalf("move left = %s", got)
+	}
+	if got := Get("tc", "OK"); got != "確定" || Get("sc", "OK") != "确定" || Get("eng", "OK") != "OK" {
+		t.Fatalf("ok tc=%s sc=%s", Get("tc", "OK"), Get("sc", "OK"))
 	}
 	if got := Get("sc", "Forward"); got != "前进" {
 		t.Fatalf("forward = %s", got)
@@ -47,6 +54,11 @@ func TestDrawerLabels(t *testing.T) {
 		"Hebrew Lexicon":                      {"希伯來文詞典", "希伯来文词典"},
 		"Greek Lexicon":                       {"希臘文詞典", "希腊文词典"},
 		"Hover Tooltip":                       {"懸停提示", "悬停提示"},
+		"Septuagint pairing":                  {"七十士譯本對應", "七十士译本对应"},
+		"Mapped words":                        {"對應用詞", "对应用词"},
+		"Reverse Interlinear":                 {"反向逐詞對照", "反向逐词对照"},
+		"Larger Interlinear":                  {"較大逐詞對照", "较大逐词对照"},
+		"Hebrew and Septuagint":               {"希伯來文與七十士譯本", "希伯来文与七十士译本"},
 		"Show Tabs":                           {"顯示分頁", "显示分页"},
 		"Check for library updates at launch": {"啟動時檢查資料更新", "启动时检查资料更新"},
 		"Check for app updates at launch":     {"啟動時檢查程式更新", "启动时检查程序更新"},

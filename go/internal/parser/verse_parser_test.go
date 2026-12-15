@@ -9,12 +9,145 @@ import (
 	_ "modernc.org/sqlite"
 )
 
+func TestMistypedCitesOpenTheBook(t *testing.T) {
+	p := NewVerseParser("eng")
+	isa := p.ParseText("Comment. in lsa. lxv. 13. and lsa. xl. 31.")
+	if !strings.Contains(isa, "bcv(23,65,13)") || !strings.Contains(isa, "bcv(23,40,31)") || strings.Contains(isa, "lsa.") {
+		t.Fatalf("isaiah typos = %s", isa)
+	}
+	homily := p.ParseText("in lsa. Homil. 1. fol. 101. Hieronymul in lsa. xvii. fol. 39.")
+	if strings.Contains(homily, "bcv(") {
+		t.Fatalf("homily or folio was linked: %s", homily)
+	}
+	dent := p.ParseText("Targum Jon. in Dent. vi. 5.")
+	if !strings.Contains(dent, "bcv(5,6,5)") {
+		t.Fatalf("dent = %s", dent)
+	}
+	kings := p.ParseText("Dissert. ad 1. Reg. xx. 33. Comment in 1. Reg. xv. 6.")
+	if !strings.Contains(kings, "bcv(11,20,33)") || !strings.Contains(kings, "bcv(11,15,6)") || strings.Contains(kings, "bcv(9,") {
+		t.Fatalf("1. Reg = %s", kings)
+	}
+	samuel := p.ParseText("Kimchi in 1 Reg. vi. 7.")
+	if !strings.Contains(samuel, "bcv(9,6,7)") || strings.Contains(samuel, "bcv(11,6,7)") {
+		t.Fatalf("1 Reg = %s", samuel)
+	}
+	zach := p.ParseText("Comment. in Zach. xiv. 16. Zach. 8:20.")
+	if !strings.Contains(zach, "bcv(38,14,16)") || !strings.Contains(zach, "bcv(38,8,20)") {
+		t.Fatalf("zach = %s", zach)
+	}
+	person := p.ParseText("the quarto of Zach. Schürer (1620).")
+	if strings.Contains(person, "bcv(38,") {
+		t.Fatalf("publisher = %s", person)
+	}
+	pasl := p.ParseText("Hieron. in Pasl. cxlvii. 9.")
+	if !strings.Contains(pasl, "bcv(19,147,9)") {
+		t.Fatalf("pasl = %s", pasl)
+	}
+	exek := p.ParseText("Jarchi in Exek. xliv. 22.")
+	if !strings.Contains(exek, "bcv(26,44,22)") {
+		t.Fatalf("exek = %s", exek)
+	}
+}
+
 func TestQueryTooShort(t *testing.T) {
 	if !QueryTooShort("") || !QueryTooShort("a") || !QueryTooShort(" ") {
 		t.Fatal("a single English letter is too short")
 	}
 	if QueryTooShort("א") || QueryTooShort("神") || QueryTooShort("love") {
 		t.Fatal("a Hebrew letter, a Chinese character, or a word is a real query")
+	}
+}
+
+func TestParseTextLinksDottedChapters(t *testing.T) {
+	got := NewVerseParser("eng").ParseText("see also Matt. 1:1-17. and Ps. 44; Gen. 49. Ex. 24. 1 Cor. 15. Ex. 15. 11. Act. 4. Sc. 2. Ep. 87. No. 5.")
+	for _, want := range []string{"bcv(40,1,1)", "bcv(19,44,1)", "bcv(1,49,1)", "bcv(2,24,1)", "bcv(46,15,1)", "bcv(2,15,11)"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "bcv(44,") || strings.Contains(got, "bcv(49,") || strings.Contains(got, ">No. 5</ref>") || strings.Contains(got, "bcv(2,15,1)") {
+		t.Fatalf("chapter-only false link: %s", got)
+	}
+	split := NewVerseParser("eng").ParseText(`<i>Acts. 1 </i><i>Tim.</i> continues. Acts. 2.`)
+	if strings.Contains(split, "bcv(44,1,1)") || !strings.Contains(split, "bcv(44,2,1)") {
+		t.Fatalf("Acts. 1 Tim. = %s", split)
+	}
+}
+
+func TestParseTextLinksLukeAndEstherAbbreviations(t *testing.T) {
+	got := NewVerseParser("eng").ParseText("genealogy (Lu. 3) and the publican, Lu. 18. knew him, Lu. 24:16. feast Est. 1 and Est. 8. col. 557. Cicero, Phil. 2:40.")
+	for _, want := range []string{"bcv(42,3,1)", "bcv(42,18,1)", "bcv(42,24,16)", "bcv(17,1,1)", "bcv(17,8,1)"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "bcv(51,557") || strings.Contains(got, "bcv(50,2,40)") {
+		t.Fatalf("column or Cicero: %s", got)
+	}
+}
+
+func TestParseTextLinksJohnAbbreviation(t *testing.T) {
+	got := NewVerseParser("eng").ParseText("to the passover (Jn. 2), with Nicodemus (Jn. 3). cf. Jn. 24. 1 Jn. 2:28.")
+	for _, want := range []string{"bcv(43,2,1)", "bcv(43,3,1)", "bcv(62,2,28)"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "bcv(43,24") {
+		t.Fatalf("John 24: %s", got)
+	}
+}
+
+func TestParseTextLinksPlainChapterAbbreviations(t *testing.T) {
+	got := NewVerseParser("eng").ParseText("Texts from Psa 22 and Isa 53. Act 15. Rev 20 and 21. Meyer (Exo 2). Dio Cass. Lev 23. year of Rom 747. reff. Act 3 Macc. Isa 53:4.")
+	for _, want := range []string{"bcv(19,22,1)", "bcv(23,53,1)", "bcv(44,15,1)", "bcv(66,20,1)", "bcv(23,53,4)"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "bcv(2,") || strings.Contains(got, "bcv(3,") || strings.Contains(got, "bcv(45,747") || strings.Contains(got, "bcv(44,3,") {
+		t.Fatalf("plain chapter false link: %s", got)
+	}
+}
+
+func TestParseTextLinksDottedPeriodVerses(t *testing.T) {
+	got := NewVerseParser("eng").ParseText("Ex. 15. 11. Esth. 1. 13. 1 Co. 3. 9. Isa. 1. 1. Num. 6. 2. Rev. 1. 20. Ps. 91. 5, 6. Cant. 3. 8. Qu. in Gen. 25. 13. Lev. 1. 2. 3. Deut. 99. 2. fol. 14. 2. Act. 2. 15. Ep. 4. 1.")
+	for _, want := range []string{"bcv(2,15,11)", "bcv(17,1,13)", "bcv(46,3,9)", "bcv(23,1,1)", "bcv(4,6,2)", "bcv(66,1,20)", "bcv(19,91,5)", "bcv(22,3,8)", "bcv(1,25,13)"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "bcv(3,1,2)") || strings.Contains(got, "bcv(5,99") || strings.Contains(got, ">fol. 14. 2</ref>") || strings.Contains(got, "bcv(44,2,15)") || strings.Contains(got, "bcv(49,4,1)") {
+		t.Fatalf("period verse false link: %s", got)
+	}
+	space := NewVerseParser("eng").ParseText(`Kimchi in Joel 2. 28. Mark 1. 3. Aben Ezra in Num 11. 25. Targum in 2 Chron 15. 16. is 1. 2 stays.`)
+	for _, want := range []string{"bcv(29,2,28)", "bcv(41,1,3)", "bcv(4,11,25)", "bcv(14,15,16)"} {
+		if !strings.Contains(space, want) {
+			t.Fatalf("missing %s in %s", want, space)
+		}
+	}
+	if strings.Contains(space, ">is 1. 2</ref>") {
+		t.Fatalf("ordinary words opened: %s", space)
+	}
+	abbrev := NewVerseParser("eng").ParseText(`Baal Hatturim in Numb. 26. 10. in Psal. 85. 11. in Hos. 11. 4. in Obad. 1. 19. Comment. in 1 Chron. 15. 27. Targum in 2 Chron. 15. 16. Targum Jon. in Deut. 27. 4. Sacerdot. Hebr. 1. 2. c. 11. In Titum 1. 12.`)
+	for _, want := range []string{"bcv(4,26,10)", "bcv(19,85,11)", "bcv(28,11,4)", "bcv(31,1,19)", "bcv(13,15,27)", "bcv(14,15,16)", "bcv(5,27,4)"} {
+		if !strings.Contains(abbrev, want) {
+			t.Fatalf("missing %s in %s", want, abbrev)
+		}
+	}
+	if strings.Contains(abbrev, "bcv(58,1,2)") || strings.Contains(abbrev, ">Titum 1. 12</ref>") {
+		t.Fatalf("a book title opened as a verse: %s", abbrev)
+	}
+	macc := NewVerseParser("eng").ParseText(`see 1 Maccab. 5. 3. Ben Gersom in Jud. 11. 26. De Bello Jud. 1. 3. c. 35. Kimchi in 1 Reg. 3. 1.`)
+	if !strings.Contains(macc, "bcv(81,5,3)") || !strings.Contains(macc, "bcv(7,11,26)") {
+		t.Fatalf("maccabees or judges: %s", macc)
+	}
+	if strings.Contains(macc, "bcv(65,1,3)") || strings.Contains(macc, "bcv(7,1,3)") || strings.Contains(macc, "bcv(9,3,1)") || strings.Contains(macc, "bcv(11,3,1)") {
+		t.Fatalf("josephus or 1 reg opened the wrong book: %s", macc)
+	}
+	kings := NewVerseParser("eng").ParseText(`or 1 Ki. 3. 1. and 2 Ki. 1. 8.`)
+	if !strings.Contains(kings, "bcv(11,3,1)") || !strings.Contains(kings, "bcv(12,1,8)") {
+		t.Fatalf("kings abbreviations: %s", kings)
 	}
 }
 
@@ -202,6 +335,26 @@ func TestParseTextLinksRomanBookNumbers(t *testing.T) {
 	if strings.Contains(p.ParseText(`I Have 3 friends.`), "bcv(") {
 		t.Fatal("I Have was treated as a book")
 	}
+	dotted := p.ParseText(`The Chronicler also relates (II. Chron 32:23). I. Chron 21:1. II. Chron 22:16.`)
+	if !strings.Contains(dotted, `bcv(14,32,23)`) || !strings.Contains(dotted, `>II. Chron 32:23</ref>`) {
+		t.Fatalf("2 Chronicles: %s", dotted)
+	}
+	if !strings.Contains(dotted, `bcv(13,21,1)`) || !strings.Contains(dotted, `>I. Chron 21:1</ref>`) {
+		t.Fatalf("1 Chronicles: %s", dotted)
+	}
+	if strings.Contains(dotted, "bcv(14,22,16)") {
+		t.Fatalf("2 Chronicles 22 has no verse 16: %s", dotted)
+	}
+	heb := p.ParseText(`Hebrew 10:19. Hebrew 4:14-16. Hebrews 10:19. Hebrew 14:1.`)
+	if !strings.Contains(heb, `bcv(58,10,19)`) || !strings.Contains(heb, `>Hebrew 10:19</ref>`) || !strings.Contains(heb, `>Hebrews 10:19</ref>`) {
+		t.Fatalf("Hebrews: %s", heb)
+	}
+	if !strings.Contains(heb, `bcv(58,4,14)`) || !strings.Contains(heb, `>Hebrew 4:14-16</ref>`) {
+		t.Fatalf("Hebrews range: %s", heb)
+	}
+	if strings.Contains(heb, "bcv(58,14,") {
+		t.Fatalf("Hebrews has 13 chapters: %s", heb)
+	}
 }
 
 func TestParseTextLinksVulgateKings(t *testing.T) {
@@ -237,8 +390,22 @@ func TestParseTextLinksOneChapterBooks(t *testing.T) {
 	if !strings.Contains(colon, `bcv(65,1,14)`) || strings.Contains(colon, `>Jude 1</ref>`) {
 		t.Fatalf("colon form = %s", colon)
 	}
-	if strings.Contains(p.ParseText(`John 3 ends the story.`), "bcv(") {
-		t.Fatal("John 3 is a chapter, not a one-chapter verse")
+	chapter := p.ParseText(`John 3 ends the story.`)
+	if !strings.Contains(chapter, `bcv(43,3,1)`) || strings.Contains(chapter, `bcv(43,1,3)`) {
+		t.Fatalf("John 3 is a chapter, not a one-chapter verse: %s", chapter)
+	}
+}
+
+func TestParseTextLinksEpistleOfJeremiahAbbrev(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`Ep. Jer 66. Ep. Jerem. 70. ep. Jerem. 9. Jer. 1:1. Ep. Jer 73. Ep. Jer 74 stays.`)
+	for _, want := range []string{`bcv(79,1,66)`, `bcv(79,1,70)`, `bcv(79,1,9)`, `bcv(79,1,73)`, `bcv(24,1,1)`} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, `bcv(79,1,74)`) || strings.Contains(got, `bcv(24,66,`) {
+		t.Fatalf("wrong book: %s", got)
 	}
 }
 
@@ -317,7 +484,7 @@ func TestParseTextLinksLooseAbbreviations(t *testing.T) {
 			t.Fatalf("missing %s in %s", want, got)
 		}
 	}
-	for _, plain := range []string{"chap. 4:6", "cf. 16:1", "This is 1.2", "Dan 924.1", "Ps. 101:15", "March 15", "left 16:30"} {
+	for _, plain := range []string{"chap. 4:6", "cf. 16:1", "This is 1.2", "Dan 924.1", "March 15", "left 16:30"} {
 		out := p.ParseText(plain)
 		if strings.Contains(out, "bcv(") {
 			t.Fatalf("%s should stay plain: %s", plain, out)
@@ -336,18 +503,46 @@ func TestParseTextLinksJnoAndDottedNumbers(t *testing.T) {
 	if strings.Contains(got, `bcv(3,5,22)`) {
 		t.Fatalf("Leviticus 5:22 was linked: %s", got)
 	}
+	full := p.ParseText(`1. Samuel 2:30. 1. Timothy 1:13. 1. Peter 1:2. 2. Corinthians 11:5. 1. Timothy 6:12. Philipp. 3:20. Samuel 2:30. Hebr. 8:23.`)
+	for _, want := range []string{
+		`bcv(9,2,30)`, `>1. Samuel 2:30</ref>`,
+		`bcv(54,1,13)`, `>1. Timothy 1:13</ref>`,
+		`bcv(60,1,2)`, `>1. Peter 1:2</ref>`,
+		`bcv(47,11,5)`, `>2. Corinthians 11:5</ref>`,
+		`bcv(54,6,12)`, `>1. Timothy 6:12</ref>`,
+		`bcv(50,3,20)`, `>Philipp. 3:20</ref>`,
+	} {
+		if !strings.Contains(full, want) {
+			t.Fatalf("missing %s in %s", want, full)
+		}
+	}
+	if strings.Contains(full, `bcv(9,2,30)">Samuel`) || strings.Contains(full, "bcv(58,8,23)") || strings.Contains(full, "bcv(23,8,23)") {
+		t.Fatalf("an ambiguous name was linked: %s", full)
+	}
 }
 
 func TestParseTextLinksSirachEzraAndSolomon(t *testing.T) {
 	p := NewVerseParser("eng")
-	got := p.ParseText(`Eccles. 48:18. Eccles. 2:20. Ps. Sol. 17:27. Ps. Sol. 9:19 stays. 4 Esr. 6:26. 2 Esr. 7:43 stays.`)
-	for _, want := range []string{`bcv(87,48,18)`, `bcv(21,2,20)`, `bcv(90,17,27)`, `bcv(77,6,26)`} {
+	got := p.ParseText(`Eccles. 48:18. Eccles. 2:20. Ps. Sol. 17:27. Ps.-Sol. 16:7. Pss.-Sol 13:3. Ps. Sol. 9:19 stays. 4 Esr. 6:26. 2 Esr. 7:43 stays.`)
+	for _, want := range []string{`bcv(87,48,18)`, `bcv(21,2,20)`, `bcv(90,17,27)`, `bcv(90,16,7)`, `bcv(90,13,3)`, `bcv(77,6,26)`} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %s in %s", want, got)
 		}
 	}
+	four := p.ParseText(`4 Esdr. 7:43 [2 Esdras 7:43]. 4 Esdras 2:11. 4 Esd. 7:43.`)
+	for _, want := range []string{`bcv(77,7,43)`, `bcv(77,2,11)`, `>4 Esdr. 7:43</ref>`, `>4 Esdras 2:11</ref>`, `>4 Esd. 7:43</ref>`} {
+		if !strings.Contains(four, want) {
+			t.Fatalf("missing %s in %s", want, four)
+		}
+	}
 	if strings.Contains(got, `bcv(90,9,19)`) || strings.Contains(got, `bcv(77,7,43)`) {
 		t.Fatalf("ambiguous cite was linked: %s", got)
+	}
+	short := p.ParseText(`Cantic. i. 11. Cantic. iv. 12. Sirac. 9:10.`)
+	for _, want := range []string{`bcv(22,1,11)`, `bcv(22,4,12)`, `bcv(87,9,10)`} {
+		if !strings.Contains(short, want) {
+			t.Fatalf("missing %s in %s", want, short)
+		}
 	}
 	refs := p.ExtractAllReferences("Ecc 50:25; 4 Ezra 3:21", false)
 	if len(refs) < 2 || refs[0].Book != 87 || refs[0].Chapter != 50 || refs[1].Book != 77 || refs[1].Chapter != 3 {
@@ -532,7 +727,6 @@ func TestParseTextLinksRomanChapters(t *testing.T) {
 	}
 	for _, plain := range []string{
 		"cf. v. 24",
-		"Heb. v. 8",
 		"Philo, Quaest. in Gen. ii. 22",
 		"Seneca in Ep. vi. 5",
 		"Test. of the Twelve Patriarchs, Lev. iv. 1",
@@ -540,11 +734,312 @@ func TestParseTextLinksRomanChapters(t *testing.T) {
 		"Hist. Rom. vi. 22. 6",
 		"Phil. ii. 42",
 		"more privileged than he. V. 12",
+		"Drechsler ( Isaiah ii. 166-169)",
+		"Hupfeld (Ps. iv. 450)",
+		"Fletcher's Piscatory Eclogues. Ec iv. 5",
+		"Mk v. 48",
+		"1 Apol. i. 14",
+		"2 Clem. vii. 6",
+		"Mk v 9",
+		"Hist. Eccl. II 1",
 	} {
 		out := p.ParseText(plain)
 		if strings.Contains(out, "bcv(") {
 			t.Fatalf("%s should stay plain: %s", plain, out)
 		}
+	}
+	full := p.ParseText(`2 Esdras vi. 56, 57. (1 John v. 4). Titus i. 5. Tobit i. 21-25, Vulg.`)
+	for _, want := range []string{
+		`bcv(77,6,56)`, `>2 Esdras vi. 56</ref>`,
+		`bcv(62,5,4)`, `>1 John v. 4</ref>`,
+		`bcv(56,1,5)`, `>Titus i. 5</ref>`,
+		`bcv(88,1,21)`, `>Tobit i. 21-25</ref>`,
+	} {
+		if !strings.Contains(full, want) {
+			t.Fatalf("missing %s in %s", want, full)
+		}
+	}
+	if strings.Contains(full, `bcv(43,5,4)`) || strings.Contains(full, `bcv(15,6,56)`) {
+		t.Fatalf("full name opened the wrong book: %s", full)
+	}
+	short := p.ParseText(`Ps. ii. 8. anticipated from Mk v. 9. Mt v. 14. Lk v. 23. Mk. v. 33.`)
+	for _, want := range []string{
+		`bcv(19,2,8)`, `>Ps. ii. 8</ref>`,
+		`bcv(41,5,9)`, `>Mk v. 9</ref>`,
+		`bcv(40,5,14)`, `>Mt v. 14</ref>`,
+		`bcv(42,5,23)`, `>Lk v. 23</ref>`,
+		`bcv(41,5,33)`, `>Mk. v. 33</ref>`,
+	} {
+		if !strings.Contains(short, want) {
+			t.Fatalf("missing %s in %s", want, short)
+		}
+	}
+	numbered := p.ParseText(`1 Chron. xx. 3. 2 Sam. viii. 18. 1 Pet. v. 10.`)
+	for _, want := range []string{
+		`bcv(13,20,3)`, `>1 Chron. xx. 3</ref>`,
+		`bcv(10,8,18)`, `>2 Sam. viii. 18</ref>`,
+		`bcv(60,5,10)`, `>1 Pet. v. 10</ref>`,
+	} {
+		if !strings.Contains(numbered, want) {
+			t.Fatalf("missing %s in %s", want, numbered)
+		}
+	}
+	space := p.ParseText(`not inhabited Jer xvii 6. in Psal. xvi 5. in Zech. xii 10.`)
+	for _, want := range []string{
+		`bcv(24,17,6)`, `>Jer xvii 6</ref>`,
+		`bcv(19,16,5)`, `>Psal. xvi 5</ref>`,
+		`bcv(38,12,10)`, `>Zech. xii 10</ref>`,
+	} {
+		if !strings.Contains(space, want) {
+			t.Fatalf("missing %s in %s", want, space)
+		}
+	}
+}
+
+func TestParseTextLinksSingleRomanChapters(t *testing.T) {
+	got := NewVerseParser("eng").ParseText("Comment. in Hos. i. 1; Comment. in Mic. v. 2; Jarchi in Isa. v. 6; Targum in Cant. i. 1; Matt. i. 17; Heb. v. 8.")
+	for _, want := range []string{"bcv(28,1,1)", "bcv(33,5,2)", "bcv(23,5,6)", "bcv(22,1,1)", "bcv(40,1,17)", "bcv(58,5,8)"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	for _, plain := range []string{
+		"De Bello Jud. I. 6. c. 5.",
+		"a teacher of wisdom. V. 23",
+		"cf. v. 24",
+	} {
+		out := NewVerseParser("eng").ParseText(plain)
+		if strings.Contains(out, "bcv(") {
+			t.Fatalf("%s should stay plain: %s", plain, out)
+		}
+	}
+}
+
+func TestParseTextMapsHebrewPsalmVerses(t *testing.T) {
+	plain := NewVerseParser("eng")
+	english := plain.ParseText("Ps. 77:21 and Psalm 54:8 and Ps 23:1.")
+	if strings.Contains(english, "bcv(19,77,") || strings.Contains(english, "bcv(19,54,") {
+		t.Fatalf("english numbering should leave the Hebrew verses plain: %s", english)
+	}
+	if !strings.Contains(english, "bcv(19,23,1)") {
+		t.Fatalf("Psalm 23:1 = %s", english)
+	}
+	p := NewVerseParser("eng")
+	p.HebrewPsalms = true
+	got := p.ParseText("see Ps. 77:21 and Psalm 54:8 and Ps 51:21 and Ps 60:14 and Psalm 1:7 and Ps. 73:36 and Ps 23:1.")
+	for _, want := range []string{"bcv(19,77,20)", "bcv(19,54,6)", "bcv(19,51,19)", "bcv(19,60,12)", "bcv(19,23,1)"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "bcv(19,1,") || strings.Contains(got, "bcv(19,73,") || strings.Contains(got, "bcv(19,77,21)") || strings.Contains(got, "bcv(19,54,8)") {
+		t.Fatalf("wrong psalm link: %s", got)
+	}
+	if !strings.Contains(got, ">Ps. 77:21</ref>") || !strings.Contains(got, ">Psalm 54:8</ref>") {
+		t.Fatalf("label should keep the Hebrew number: %s", got)
+	}
+}
+
+func TestParseTextLinksEsdrasAsEzra(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`Esdr. 8:28. Esdr. 7:6. Esdr. 3:8. 1 Esdr. 1:10. 2Esdr. 7:20.`)
+	for _, want := range []string{
+		`bcv(15,8,28)`, `>Esdr. 8:28</ref>`,
+		`bcv(15,7,6)`, `>Esdr. 7:6</ref>`,
+		`bcv(15,3,8)`, `>Esdr. 3:8</ref>`,
+		`bcv(76,1,10)`, `>1 Esdr. 1:10</ref>`,
+		`bcv(77,7,20)`, `>2Esdr. 7:20</ref>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	late := p.ParseText("Esdr. 4:31. Esdr. 8:44. Ezra 8:44.")
+	if !strings.Contains(late, `bcv(76,4,31)`) || !strings.Contains(late, `>Esdr. 4:31</ref>`) || !strings.Contains(late, `bcv(76,8,44)`) || !strings.Contains(late, `>Esdr. 8:44</ref>`) {
+		t.Fatalf("1 Esdras = %s", late)
+	}
+	if strings.Contains(late, "bcv(15,4,31)") || strings.Contains(late, "bcv(15,8,44)") || strings.Contains(p.ParseText("Ezra 8:44."), "bcv(") {
+		t.Fatal("Ezra was given a verse it does not have")
+	}
+	apocalypse := p.ParseText("Esdras 14:38. Esd. 16:38. Esdr. 14:44. 2 Esdras 16:78. 4 Esdras 14:22. Esdras 7:43. Esd. 8:28. Esdras 14:49. Esdr. 14:49.")
+	for _, want := range []string{
+		`bcv(77,14,38)`, `>Esdras 14:38</ref>`,
+		`bcv(77,16,38)`, `>Esd. 16:38</ref>`,
+		`bcv(77,14,44)`, `>Esdr. 14:44</ref>`,
+		`bcv(77,16,78)`, `>2 Esdras 16:78</ref>`,
+		`bcv(77,14,22)`, `>4 Esdras 14:22</ref>`,
+	} {
+		if !strings.Contains(apocalypse, want) {
+			t.Fatalf("missing %s in %s", want, apocalypse)
+		}
+	}
+	if strings.Contains(apocalypse, "bcv(77,7,43)") || strings.Contains(apocalypse, "bcv(15,8,28)") || strings.Contains(apocalypse, "bcv(77,14,49)") || strings.Contains(apocalypse, "bcv(15,14,") {
+		t.Fatalf("ambiguous Esdras citation was linked: %s", apocalypse)
+	}
+}
+
+func TestParseTextStopsAtLastDeuterocanonVerse(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`Tobit 14:15. Sirach 51:30. Wisdom 19:22. Baruch 5:9. Judith 16:25. 1 Maccabees 16:24. 2 Maccabees 15:39. 1 Esdras 9:55. 2 Esdras 16:78. Prayer of Manasseh 1:15.`)
+	for _, want := range []string{
+		`bcv(88,14,15)`, `bcv(87,51,30)`, `bcv(89,19,22)`, `bcv(70,5,9)`,
+		`bcv(80,16,25)`, `bcv(81,16,24)`, `bcv(82,15,39)`, `bcv(76,9,55)`,
+		`bcv(77,16,78)`, `bcv(85,1,15)`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	for _, plain := range []string{
+		"Tobit 14:16.", "Sirach 51:31.", "Wisdom 19:23.", "Baruch 5:10.",
+		"Judith 16:26.", "1 Maccabees 16:25.", "2 Maccabees 15:40.",
+		"1 Esdras 9:56.", "2 Esdras 16:79.", "Prayer of Manasseh 1:16.",
+	} {
+		if strings.Contains(p.ParseText(plain), "bcv(") {
+			t.Fatalf("verse past the book was linked: %s -> %s", plain, p.ParseText(plain))
+		}
+	}
+}
+
+func TestParseTextLinksMaccabeesLate(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`Macc. 18:8. Macc. 17:1. 4 Macc. 18:8. 1 Macc. 4:16. 3 Macc. 7:23. Odes 14:1.`)
+	for _, want := range []string{
+		`bcv(84,18,8)`, `>Macc. 18:8</ref>`,
+		`bcv(84,17,1)`, `>Macc. 17:1</ref>`,
+		`bcv(84,18,8)`, `>4 Macc. 18:8</ref>`,
+		`bcv(81,4,16)`, `>1 Macc. 4:16</ref>`,
+		`bcv(83,7,23)`, `>3 Macc. 7:23</ref>`,
+		`bcv(91,14,1)`, `>Odes 14:1</ref>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	for _, plain := range []string{"Macc. 4:16.", "Macc. 18:25.", "3 Macc. 8:1.", "4 Macc. 19:1.", "4 Macc. 18:25.", "Odes 15:1."} {
+		if strings.Contains(p.ParseText(plain), "bcv(") {
+			t.Fatalf("macc cite was linked: %s -> %s", plain, p.ParseText(plain))
+		}
+	}
+}
+
+func TestParseTextLinksHebrewChapterBridge(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`Isaiah 8:23. Isa. 9:22. Mal. 3:22. Malachi 3:18. Daniel 3:31. Daniel 3:98. Daniel 3:30. Isaiah 9:1.`)
+	for _, want := range []string{
+		`bcv(23,9,1)`, `>Isaiah 8:23</ref>`,
+		`bcv(23,10,1)`, `>Isa. 9:22</ref>`,
+		`bcv(39,4,4)`, `>Mal. 3:22</ref>`,
+		`bcv(39,3,18)`, `>Malachi 3:18</ref>`,
+		`bcv(27,4,1)`, `>Daniel 3:31</ref>`,
+		`bcv(27,4,1)`, `>Daniel 3:98</ref>`,
+		`bcv(27,3,30)`, `>Daniel 3:30</ref>`,
+		`bcv(23,9,1)`, `>Isaiah 9:1</ref>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	for _, plain := range []string{"Malachi 3:25.", "Daniel 3:34."} {
+		if strings.Contains(p.ParseText(plain), "bcv(") {
+			t.Fatalf("cite was linked: %s -> %s", plain, p.ParseText(plain))
+		}
+	}
+}
+
+func TestParseTextLinksSeptuagintJeremiah(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`Jeremiah 38:34. Jeremiah 38:31. Jeremiah 38:35. Jeremiah 27:26. Jeremiah 39:37. Jeremiah 43:23. Jeremiah 47:10. Jeremiah 31:31.`)
+	for _, want := range []string{
+		`bcv(24,31,34)`, `>Jeremiah 38:34</ref>`,
+		`bcv(24,31,31)`, `>Jeremiah 38:31</ref>`,
+		`bcv(24,31,37)`, `>Jeremiah 38:35</ref>`,
+		`bcv(24,50,26)`, `>Jeremiah 27:26</ref>`,
+		`bcv(24,32,37)`, `>Jeremiah 39:37</ref>`,
+		`bcv(24,36,23)`, `>Jeremiah 43:23</ref>`,
+		`bcv(24,40,10)`, `>Jeremiah 47:10</ref>`,
+		`bcv(24,31,31)`, `>Jeremiah 31:31</ref>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(p.ParseText("Jeremiah 38:99."), "bcv(") {
+		t.Fatal("Jeremiah 38:99 was linked")
+	}
+	eng := p.ParseText("Jeremiah 31:31.")
+	if strings.Contains(eng, "bcv(24,48,") {
+		t.Fatalf("English Jeremiah 31 was moved: %s", eng)
+	}
+}
+
+func TestParseTextLinksSeptuagintPsalms(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`Psalm 67:19. Ps. 15:10. Psalm 70:20. Psalm 117:22. Ps. 118:30. Psalm 101:27. Ps. 101:15. Psalm 21:20. Psalm 9:28. Psalm 23:1. Psalm 50:21.`)
+	for _, want := range []string{
+		`bcv(19,68,18)`, `>Psalm 67:19</ref>`,
+		`bcv(19,16,10)`, `>Ps. 15:10</ref>`,
+		`bcv(19,71,20)`, `>Psalm 70:20</ref>`,
+		`bcv(19,118,22)`, `>Psalm 117:22</ref>`,
+		`bcv(19,119,30)`, `>Ps. 118:30</ref>`,
+		`bcv(19,102,26)`, `>Psalm 101:27</ref>`,
+		`bcv(19,102,14)`, `>Ps. 101:15</ref>`,
+		`bcv(19,22,19)`, `>Psalm 21:20</ref>`,
+		`bcv(19,10,7)`, `>Psalm 9:28</ref>`,
+		`bcv(19,23,1)`, `>Psalm 23:1</ref>`,
+		`bcv(19,50,21)`, `>Psalm 50:21</ref>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	for _, plain := range []string{"Ps. 77:21.", "Psalm 54:8.", "Psalm 151:3.", "Psalm 9:40."} {
+		if strings.Contains(p.ParseText(plain), "bcv(19,") {
+			t.Fatalf("psalm cite was linked: %s -> %s", plain, p.ParseText(plain))
+		}
+	}
+}
+
+func TestParseTextLinksNumbAndJudgesRoman(t *testing.T) {
+	got := NewVerseParser("eng").ParseText("Baal Hatturim in Numb. xxv. 12. Numb. 25:12. Targum in Jud. vi. 38. Josephus (De Bell. Jud. iii. 10).")
+	for _, want := range []string{"bcv(4,25,12)", "bcv(7,6,38)"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "bcv(65,") || strings.Contains(got, "bcv(7,3,10)") {
+		t.Fatalf("Judges roman false link: %s", got)
+	}
+}
+
+func TestParseTextLinksDottedRegAndLuc(t *testing.T) {
+	got := NewVerseParser("eng").ParseText("1. Reg. xx. 33; 1. Reg. xv. 6; Luc. xxiv. 13; Hagg. ii. 23; Luc. 12. 49; 2 Reg. iv. 16.")
+	for _, want := range []string{"bcv(9,20,33)", "bcv(9,15,6)", "bcv(42,24,13)", "bcv(37,2,23)", "bcv(42,12,49)"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "bcv(10,4,16)") {
+		t.Fatalf("impossible 2 Reg verse linked: %s", got)
+	}
+}
+
+func TestParseTextLinksFullNameChapters(t *testing.T) {
+	got := NewVerseParser("eng").ParseText("converted on a single day Acts 2, and the parable of John 6 and Isaiah 140 years and John 3:16.")
+	for _, want := range []string{"bcv(44,2,1)", "bcv(43,6,1)", "bcv(43,3,16)"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "bcv(23,140") || strings.Contains(got, ">John 3</ref>") {
+		t.Fatalf("full name chapter false link: %s", got)
+	}
+}
+
+func TestParseTextKeepsEntityDashRange(t *testing.T) {
+	got := NewVerseParser("eng").ParseText("The words of Isaiah [Isa 40:29&ndash;31] and 2 Kings 18:15&#150;20.")
+	if !strings.Contains(got, `bcv(23,40,29)`) || !strings.Contains(got, "40:29–31") || !strings.Contains(got, `bcv(12,18,15)`) || !strings.Contains(got, "18:15–20") {
+		t.Fatalf("dash range: %s", got)
 	}
 }
 
@@ -673,6 +1168,227 @@ func TestApocryphaReference(t *testing.T) {
 	if strings.Contains(p.ParseText("the three children out of the fiery furnace"), "bcv(72,") {
 		t.Fatal("the three children in Daniel became the Song")
 	}
+	thayer := p.ParseText(`Song of the Three Children 32. Song of the Three 23. Song of the Three, 63. Song of the Three Children, verse 3. Song of the Three Holy Children 1:24. Prayer of Azar. 13. Bel and the Dragon, 33. Bel and the Dragon, verse 36. Bel and the Dragon, vv. 10-15.`)
+	for _, want := range []string{
+		`bcv(72,1,32)`, `>Song of the Three Children 32</ref>`,
+		`bcv(72,1,23)`, `>Song of the Three 23</ref>`,
+		`bcv(72,1,63)`, `>Song of the Three, 63</ref>`,
+		`bcv(72,1,3)`, `>Song of the Three Children, verse 3</ref>`,
+		`bcv(72,1,24)`, `>Song of the Three Holy Children 1:24</ref>`,
+		`bcv(72,1,13)`, `>Prayer of Azar. 13</ref>`,
+		`bcv(73,1,33)`, `>Bel and the Dragon, 33</ref>`,
+		`bcv(73,1,36)`, `>Bel and the Dragon, verse 36</ref>`,
+		`bcv(73,1,10)`, `>Bel and the Dragon, vv. 10-15</ref>`,
+	} {
+		if !strings.Contains(thayer, want) {
+			t.Fatalf("missing %s in %s", want, thayer)
+		}
+	}
+	for _, plain := range []string{
+		"The Song of the Three Children is a noble expansion.",
+		"The History of Bel and the Dragon is another book.",
+		"Song of the Three 99.",
+		"Bel and the Dragon 50.",
+		"Song of the Three Holy Children 2:5.",
+	} {
+		if strings.Contains(p.ParseText(plain), "bcv(") {
+			t.Fatalf("plain title was linked: %s", plain)
+		}
+	}
+}
+
+func TestParseTextLinksSusannaAndManasses(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`Hist. Susanna, verse 42. History of Susanna, verse 56. Story of Susanna, verses 55. Susanna, verse 33. Prayer of Manasses 6. Prayer of Manasses, 7. Or. Man. 4. Prayer of Manasseh 1:7.`)
+	for _, want := range []string{
+		`bcv(75,1,42)`, `>Hist. Susanna, verse 42</ref>`,
+		`bcv(75,1,56)`, `>History of Susanna, verse 56</ref>`,
+		`bcv(75,1,55)`, `>Story of Susanna, verses 55</ref>`,
+		`bcv(75,1,33)`, `>Susanna, verse 33</ref>`,
+		`bcv(85,1,6)`, `>Prayer of Manasses 6</ref>`,
+		`bcv(85,1,7)`, `>Prayer of Manasses, 7</ref>`,
+		`bcv(85,1,4)`, `>Or. Man. 4</ref>`,
+		`bcv(85,1,7)`, `>Prayer of Manasseh 1:7</ref>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Count(got, `bcv(85,1,7)`) != 2 {
+		t.Fatalf("manasseh verses = %s", got)
+	}
+	for _, plain := range []string{
+		"The History of Susanna is another title.",
+		"Hist. Susanna, Genesis stays.",
+		"Susanna, verse 99.",
+		"Prayer of Manasses 30.",
+		"Or. Man. Prayer of the king.",
+	} {
+		if strings.Contains(p.ParseText(plain), "bcv(") {
+			t.Fatalf("plain title was linked: %s", plain)
+		}
+	}
+}
+
+func TestParseTextLinksEzraJamesAndJohn(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`Ez. 36:25. Ez. 2:26. Ez. 10:23. Ja. 1:27. Ja. 5:15. Jo. 4:22. Jo. 1:32. 1 Jo. 5:4. Ezk. 20:8. Joel 2:1.`)
+	for _, want := range []string{
+		`bcv(26,36,25)`, `>Ez. 36:25</ref>`,
+		`bcv(15,2,26)`, `>Ez. 2:26</ref>`,
+		`bcv(15,10,23)`, `>Ez. 10:23</ref>`,
+		`bcv(59,1,27)`, `>Ja. 1:27</ref>`,
+		`bcv(59,5,15)`, `>Ja. 5:15</ref>`,
+		`bcv(43,4,22)`, `>Jo. 4:22</ref>`,
+		`bcv(43,1,32)`, `>Jo. 1:32</ref>`,
+		`bcv(62,5,4)`, `>1 Jo. 5:4</ref>`,
+		`bcv(26,20,8)`, `>Ezk. 20:8</ref>`,
+		`bcv(29,2,1)`, `>Joel 2:1</ref>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	for _, plain := range []string{"Ez. 49:1.", "Ja. 6:1.", "Jo. 22:1."} {
+		if strings.Contains(p.ParseText(plain), "bcv(") {
+			t.Fatalf("plain cite was linked: %s", plain)
+		}
+	}
+}
+
+func TestParseTextLinksPhilipAsPhilippians(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`Philip. 3:12. Philip. 3:21. Philip. 4:13. Philippians 4:13. Phi. 1:1.`)
+	for _, want := range []string{
+		`bcv(50,3,12)`, `>Philip. 3:12</ref>`,
+		`bcv(50,3,21)`, `>Philip. 3:21</ref>`,
+		`bcv(50,4,13)`, `>Philip. 4:13</ref>`,
+		`bcv(50,4,13)`, `>Philippians 4:13</ref>`,
+		`bcv(50,1,1)`, `>Phi. 1:1</ref>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+}
+
+func TestParseTextLinksJudAsJudges(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`Jud 9:20. Jud 18:31. Jud 21:19. Jud 1:13. Judges 7:1. Jude 1:13. Judith 8:1.`)
+	for _, want := range []string{
+		`bcv(7,9,20)`, `>Jud 9:20</ref>`,
+		`bcv(7,18,31)`, `>Jud 18:31</ref>`,
+		`bcv(7,21,19)`, `>Jud 21:19</ref>`,
+		`bcv(65,1,13)`, `>Jud 1:13</ref>`,
+		`bcv(7,7,1)`, `>Judges 7:1</ref>`,
+		`bcv(65,1,13)`, `>Jude 1:13</ref>`,
+		`bcv(80,8,1)`, `>Judith 8:1</ref>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	for _, plain := range []string{"Jud 50:20.", "Antiqu. Jud. 50:20.", "the Testament says Jud 5:1.", "Pt. 5:2.", "Ti 3:2.", "Ti 1:11."} {
+		if strings.Contains(p.ParseText(plain), "bcv(") {
+			t.Fatalf("linked a citation that stays text: %s -> %s", plain, p.ParseText(plain))
+		}
+	}
+}
+
+func TestParseTextLinksFullPairNames(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`Timothy 6:16. Peter 5:4. Thessalonians 5:23. Samuel 31:13. Kings 23:4. Chronicles 36:8. Corinthians 15:42. 1 Timothy 4:12. 2 Timothy 1:7. 2 Samuel 1:1. 1 Kings 8:44. 1 Chronicles 29:1. 2 Corinthians 13:14.`)
+	for _, want := range []string{
+		`bcv(54,6,16)`, `>Timothy 6:16</ref>`,
+		`bcv(60,5,4)`, `>Peter 5:4</ref>`,
+		`bcv(52,5,23)`, `>Thessalonians 5:23</ref>`,
+		`bcv(9,31,13)`, `>Samuel 31:13</ref>`,
+		`bcv(12,23,4)`, `>Kings 23:4</ref>`,
+		`bcv(14,36,8)`, `>Chronicles 36:8</ref>`,
+		`bcv(46,15,42)`, `>Corinthians 15:42</ref>`,
+		`bcv(54,4,12)`, `>1 Timothy 4:12</ref>`,
+		`bcv(55,1,7)`, `>2 Timothy 1:7</ref>`,
+		`bcv(10,1,1)`, `>2 Samuel 1:1</ref>`,
+		`bcv(11,8,44)`, `>1 Kings 8:44</ref>`,
+		`bcv(13,29,1)`, `>1 Chronicles 29:1</ref>`,
+		`bcv(47,13,14)`, `>2 Corinthians 13:14</ref>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	pe := p.ParseText(`Pe 4:13. 1 Pe 1:2. 2 Pe 3:18. Pet. 5:4.`)
+	for _, want := range []string{`bcv(60,4,13)`, `bcv(60,1,2)`, `bcv(61,3,18)`, `bcv(60,5,4)`} {
+		if !strings.Contains(pe, want) {
+			t.Fatalf("missing %s in %s", want, pe)
+		}
+	}
+	for _, plain := range []string{"Timothy 4:12.", "Peter 3:12.", "Thessalonians 1:8.", "Samuel 2:30.", "Kings 8:44.", "Chronicles 29:1.", "Corinthians 6:14.", "Pe 1:22.", "Pe 2:19."} {
+		if strings.Contains(p.ParseText(plain), "bcv(") {
+			t.Fatalf("shared chapter was linked: %s", plain)
+		}
+	}
+}
+
+func TestParseTextLinksPairedLetters(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`Tim. 5:18. Pet. 5:12. Thess. 5:23. Thess. 4:16. 1 Tim. 4:12. 2 Tim. 1:7.`)
+	for _, want := range []string{
+		`bcv(54,5,18)`, `>Tim. 5:18</ref>`,
+		`bcv(60,5,12)`, `>Pet. 5:12</ref>`,
+		`bcv(52,5,23)`, `>Thess. 5:23</ref>`,
+		`bcv(52,4,16)`, `>Thess. 4:16</ref>`,
+		`bcv(54,4,12)`, `>1 Tim. 4:12</ref>`,
+		`bcv(55,1,7)`, `>2 Tim. 1:7</ref>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	for _, plain := range []string{"Tim. 4:12.", "Pet. 1:2.", "Thess. 2:1.", "Thess. 6:14.", "Pet. 8:9.", "Apoc. Pet. 1:2."} {
+		if strings.Contains(p.ParseText(plain), "bcv(") {
+			t.Fatalf("ambiguous cite was linked: %s", plain)
+		}
+	}
+}
+
+func TestParseTextLinksJoelFour(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`Joel 4:13. Joel. 4:18. Joel 3:14. Joe 3:13.`)
+	for _, want := range []string{
+		`bcv(29,3,13)`, `>Joel 4:13</ref>`,
+		`bcv(29,3,18)`, `>Joel. 4:18</ref>`,
+		`bcv(29,3,14)`, `>Joel 3:14</ref>`,
+		`bcv(29,3,13)`, `>Joe 3:13</ref>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(p.ParseText("Joel 4:22."), "bcv(") {
+		t.Fatal("Joel 4:22 was linked")
+	}
+}
+
+func TestParseTextLinksBaruchSix(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`Baruch 6:27. Bar. 6:40. Baruch 1:19. Bar. 5:4. Baruch 6:73.`)
+	for _, want := range []string{
+		`bcv(79,1,27)`, `>Baruch 6:27</ref>`,
+		`bcv(79,1,40)`, `>Bar. 6:40</ref>`,
+		`bcv(70,1,19)`, `>Baruch 1:19</ref>`,
+		`bcv(70,5,4)`, `>Bar. 5:4</ref>`,
+		`bcv(79,1,73)`, `>Baruch 6:73</ref>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	for _, plain := range []string{"Baruch 6:99.", "Baruch 6:74.", "3 Baruch 6:1."} {
+		if strings.Contains(p.ParseText(plain), "bcv(79,") {
+			t.Fatalf("Baruch 6 was linked too far: %s", plain)
+		}
+	}
 }
 
 func TestCommentaryTargets(t *testing.T) {
@@ -739,9 +1455,9 @@ func TestQereSpanCloses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := home + "/biblemate/data/original/ORB.bible"
+	path := home + "/biblemate/data/original/AHGB.bible"
 	if _, err := os.Stat(path); err != nil {
-		t.Skip("ORB is not installed")
+		t.Skip("AHGB is not installed")
 	}
 	conn, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
 	if err != nil {
@@ -893,5 +1609,25 @@ func TestAddBibleWordTooltips(t *testing.T) {
 	}
 	if out2 != `<grk id="w050393" data-word="w050393" class="tooltip-word c10398 G1510">Ἦν</grk>` {
 		t.Fatalf("expected merged class attribute, got %s", out2)
+	}
+}
+
+func TestParseTextLinksCrossBookDash(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`Harley 5537. 1 Jn. 5:14-2 Jn. 5 missing. Rom. 8:1-2 stays a range. (1 Kings 16:29-2 Kings 10). (2 Cor. 1:22-2 Cor. 2:4). 1 John 5:14-2 John 5 missing. (1 Chr. 10:1-2 Chr. 36).`)
+	for _, want := range []string{
+		`bcv(62,5,14)`, `>1 Jn. 5:14</ref>`, `bcv(63,1,5)`, `>2 Jn. 5</ref>`,
+		`>Rom. 8:1-2</ref>`,
+		`bcv(11,16,29)`, `>1 Kings 16:29</ref>`, `bcv(12,10,1)`, `>2 Kings 10</ref>`,
+		`bcv(47,1,22)`, `>2 Cor. 1:22</ref>`, `bcv(47,2,4)`, `>2 Cor. 2:4</ref>`,
+		`>1 John 5:14</ref>`, `>2 John 5</ref>`,
+		`bcv(13,10,1)`, `>1 Chr. 10:1</ref>`, `bcv(14,36,1)`, `>2 Chr. 36</ref>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, `bcv(43,5,1)`) || strings.Contains(got, `>1 Kings 16:29-2</ref>`) {
+		t.Fatalf("cross book swallowed the next number: %s", got)
 	}
 }
