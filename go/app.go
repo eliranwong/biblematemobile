@@ -319,11 +319,14 @@ func (a *App) GetResources() map[string]any {
 		podcastList = append(podcastList, k)
 	}
 	sort.Strings(podcastList)
+	lxxClauses, lxxClausesA := a.cfg.LXXClauseLists()
 
 	return map[string]any{
 		"bibles":           bibles,
 		"bible_names":      bibleNames,
 		"clauses":          a.cfg.GetClauseVersionList(custom),
+		"clauses_lxx":      lxxClauses,
+		"clauses_lxx_a":    lxxClausesA,
 		"commentaries":     comms,
 		"commentary_names": commNames,
 		"lexicons":         a.cfg.GetLexiconList(custom),
@@ -357,12 +360,25 @@ func (a *App) GetLXXHebrewPairs(book, chapter, minConf int) []db.LXXPair {
 }
 
 // GetReverseInterlinear returns the original form for each tagged word in a translation chapter.
-// Bibles stored under data/original, and the original-language readers, return nothing.
+// AHGB, ARLXX, and ARLXX-a instead return the English gloss. Other original-folder Bibles return nothing.
 func (a *App) GetReverseInterlinear(bible string, book, chapter int) []db.RevGloss {
+	bible = config.RenameBible(bible)
+	custom := a.cfg.IsCustomAuthorized()
+	switch bible {
+	case "AHGB":
+		prefix := "wh"
+		if book > 39 {
+			prefix = "w"
+		}
+		return glossOrEmpty(db.ReverseInterlinearGlosses(a.cfg.ResolveDB("morphology.sqlite", custom), book, chapter, prefix, "Translation", ""))
+	case "ARLXX":
+		return glossOrEmpty(db.ReverseInterlinearGlosses(a.cfg.ResolveDB("morphologyLXX.sqlite", custom), book, chapter, "wl", "RefinedTranslation", "main"))
+	case "ARLXX-a":
+		return glossOrEmpty(db.ReverseInterlinearGlosses(a.cfg.ResolveDB("morphologyLXX.sqlite", custom), book, chapter, "wl", "RefinedTranslation", "alternate"))
+	}
 	if !a.reverseInterlinearBible(bible) {
 		return []db.RevGloss{}
 	}
-	custom := a.cfg.IsCustomAuthorized()
 	words := db.ReverseInterlinearWords(
 		a.cfg.ResolveDB("morphology.sqlite", custom),
 		a.cfg.ResolveDB("morphologyLXX.sqlite", custom),
@@ -374,11 +390,16 @@ func (a *App) GetReverseInterlinear(bible string, book, chapter int) []db.RevGlo
 	return words
 }
 
+func glossOrEmpty(words []db.RevGloss) []db.RevGloss {
+	if words == nil {
+		return []db.RevGloss{}
+	}
+	return words
+}
+
 func (a *App) reverseInterlinearBible(bible string) bool {
 	bible = config.RenameBible(bible)
-	switch bible {
-	case "AHGB", "AHGB-Int", "AHGB-Par", "AHGB-Dis", "AHGB-Lin", "BHS5", "OGNT",
-		"LXX", "LXX-a", "LXX-int", "LXX-int-a":
+	if config.IsOriginalReader(bible) || config.IsSeptuagintReader(bible) || bible == "BHS5" || bible == "OGNT" {
 		return false
 	}
 	path := a.cfg.GetBiblePath(bible, a.cfg.IsCustomAuthorized())
@@ -452,6 +473,25 @@ func (a *App) GetBibleChapterHTML(bible string, b, c int) string {
 		p1 := a.cfg.GetClausePath(t1Mod, custom)
 		p2 := a.cfg.GetClausePath(t2Mod, custom)
 		content = db.InjectOriginalParallelClauses(content, p1, p2, b, c)
+	}
+	if (bible == "ARLXX-Par" || bible == "ARLXX-Par-a") && strings.Contains(content, "<trans1></trans1><trans2></trans2>") {
+		t1, t2 := s.ArlxxParTrans1, s.ArlxxParTrans2
+		if t1 == "" {
+			t1 = "ABT-LXX-L"
+		}
+		if t2 == "" {
+			t2 = "ABT-LXX"
+		}
+		if bible == "ARLXX-Par-a" {
+			t1, t2 = s.ArlxxParATrans1, s.ArlxxParATrans2
+			if t1 == "" {
+				t1 = "ABT-LXX-L-a"
+			}
+			if t2 == "" {
+				t2 = "ABT-LXX-a"
+			}
+		}
+		content = db.InjectLXXParallelClauses(content, a.cfg.GetLXXClausePath(t1), a.cfg.GetLXXClausePath(t2), b, c)
 	}
 	content = parser.AddBibleWordTooltips(content, bible)
 
@@ -1518,12 +1558,11 @@ type AudioTrack struct {
 }
 
 func (a *App) GetAudioFiles(version string, b, c int) []AudioTrack {
+	version = config.RenameBible(version)
 	if config.IsOriginalReader(version) {
 		version = "AHGB"
-	} else if version == "LXX-int" {
-		version = "LXX"
-	} else if version == "LXX-int-a" {
-		version = "LXX-a"
+	} else if audio := config.SeptuagintAudioModule(version); audio != "" {
+		version = audio
 	}
 	var dir string
 	if version == "BHS5" || version == "OGNT" {

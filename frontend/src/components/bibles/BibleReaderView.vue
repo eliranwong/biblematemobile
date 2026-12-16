@@ -149,8 +149,8 @@
       <div
         v-if="htmlContent"
         :class="[tab.id + '_chapter', 'bm-chapter']"
-        :data-bm-original="['AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin', 'LXX', 'LXX-a', 'LXX-int', 'LXX-int-a'].includes(tab.bible || '') ? '1' : '0'"
-        :data-bm-heb="tab.b < 40 && !(tab.bible || '').startsWith('LXX') ? '1' : '0'"
+        :data-bm-original="isOriginalChapterBible(tab.bible || '') ? '1' : '0'"
+        :data-bm-heb="tab.b < 40 && !isLXXBible(tab.bible || '') ? '1' : '0'"
         :data-bm-bible="tab.bible || store.settings.primary_bible || 'NET'"
         :data-bm-book="tab.b"
         :data-bm-chapter="tab.c"
@@ -175,7 +175,7 @@ import { TabItem, useAppStore } from '../../stores/appStore'
 import { requestVerseMenu, scrollToVerse, selectionForSearch } from '../../composables/useBibleEvents'
 import { setupSyncScrollForActiveTabs } from '../../composables/useSyncScroll'
 import BibleSelector from '../common/BibleSelector.vue'
-import { originalBibleOrder, readerTitle, searchableBible } from '../../utils/bibleOptions'
+import { isOriginalChapterBible, originalBibleOrder, readerTitle, searchableBible } from '../../utils/bibleOptions'
 import { decorateLXXWords, decorateReverseInterlinear, isLXXAlternate, isLXXBible, lxxMinConf, setLXXPairs, type LXXMappedVerse, type LXXPair, type RevGloss } from '../../composables/lxxHighlight'
 
 const props = defineProps<{
@@ -289,7 +289,7 @@ async function loadChapter() {
   if (store.settings.reverse_interlinear === true) {
     const forms = (await callGo<RevGloss[]>('GetReverseInterlinear', bible, props.tab.b, props.tab.c)) || []
     if (gen !== chapterLoad) return
-    decorateReverseInterlinear(revRoot, forms, true)
+    decorateReverseInterlinear(revRoot, forms, true, bible)
   } else {
     decorateReverseInterlinear(revRoot, [], false)
   }
@@ -599,6 +599,10 @@ watch(
     store.settings.opb_nt_trans2,
     store.settings.odb_ot_trans,
     store.settings.odb_nt_trans,
+    store.settings.arlxx_par_trans1,
+    store.settings.arlxx_par_trans2,
+    store.settings.arlxx_par_a_trans1,
+    store.settings.arlxx_par_a_trans2,
     store.settings.lxx_pair_min_conf,
     store.settings.lxx_show_mapped_words,
     store.settings.reverse_interlinear,

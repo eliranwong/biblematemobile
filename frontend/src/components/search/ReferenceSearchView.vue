@@ -77,8 +77,8 @@
     <q-scroll-area v-if="tab.title === 'API'" class="col q-pa-md">
       <div v-if="detailHtml" class="bm-study-html" v-html="detailHtml" />
     </q-scroll-area>
-    <div v-else class="row col no-wrap" style="min-height: 0">
-      <div v-show="showEntries" class="column" style="width: 280px; min-width: 200px; min-height: 0; border-right: 1px solid rgba(128,128,128,0.25)">
+    <div v-else class="row col no-wrap bm-entry-pane" :class="{ 'bm-entries-open': showEntries }" style="min-height: 0">
+      <div v-show="showEntries" class="column bm-entry-list" style="width: 280px; min-width: 200px; min-height: 0; border-right: 1px solid rgba(128,128,128,0.25)">
         <q-scroll-area class="col">
           <div v-if="query.trim() && items.length" class="text-caption text-grey q-px-sm q-pt-xs">{{ items.length }} {{ store.t('results') }}</div>
           <q-list dense separator>
@@ -606,6 +606,7 @@ async function search() {
       const hits = found.hits || []
       items.value = hits.map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path }))
       noteSimilar(!!found.similar && hits.length > 0)
+      if (found.similar && hits.length > 0) showEntries.value = true
       if (hits.length > 0 && !found.similar) {
         const wanted = prefer.toUpperCase()
         const pick = (wanted && items.value.find((item) => item.key.toUpperCase().startsWith(wanted))) || items.value[0]
@@ -640,6 +641,7 @@ async function search() {
       const hits = found.hits || []
       items.value = hits.map((h) => ({ key: h.path, label: h.title ? `${h.title} · ${h.path}` : h.path }))
       noteSimilar(!!found.similar && hits.length > 0)
+      if (found.similar && hits.length > 0) showEntries.value = true
       if (hits.length > 0 && !found.similar) await selectItem(items.value[0])
       break
     }
@@ -665,6 +667,7 @@ async function search() {
         await selectItem(items.value[0])
       } else {
         noteSimilar(!!found.similar && hits.length > 0)
+        if (found.similar && hits.length > 0) showEntries.value = true
       }
       break
     }
@@ -680,6 +683,7 @@ async function search() {
         items.value = hits.map((h) => ({ key: h.path, label: h.path, extra: h.title }))
         namesSimilar = items.value.length > 0
         noteSimilar(namesSimilar)
+        if (namesSimilar) showEntries.value = true
       }
       if (items.value.length > 0 && !namesSimilar) await selectItem(items.value[0])
       break
@@ -701,6 +705,7 @@ async function search() {
       const list = found.entries || []
       items.value = list.map((e) => ({ key: `${e.tool}.${e.number}`, label: `${e.tool}.${e.number} ${e.topic}`, extra: e.passages }))
       noteSimilar(!!found.similar && list.length > 0)
+      if (found.similar && list.length > 0) showEntries.value = true
       if (items.value.length > 0 && !found.similar) await selectItem(items.value[0])
       break
     }

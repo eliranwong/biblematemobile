@@ -19,6 +19,7 @@ BibleMate AI Desktop is built around a distraction-free, highly flexible **two-p
 ## Left Drawer
 
 Click the hamburger/drawer icon in the top-left corner to open the **Left Drawer**, which organizes every capability into clear groups:
+- **Bibles**: The primary and secondary translations, then the original-language groups left on in Settings. **AHGB Bibles** starts on. **ARLXX Bibles** and **ARLXX-a Bibles** start off. **More Bibles** opens the full list.
 - **Study Tools**: Book Indexes, Chapter Indexes, Verse Indexes, Book Analysis, Chapter Summary, Cross-references, Treasury, Commentary, Morphology, Chapter Comparison, Verse Comparison, Bible Timelines, Bible Chronology, Bible Audio, Bible Podcast, Bible Reading Plan, Books, Notes, Notepad, and Multi-Tool Workspace.
 - **Search & Reference**: Verses, Parallels, Promises, Topics, Relationships, Characters, Names, Maps, Journey, Locations, Dictionaries, Encyclopedias, and Lexicons.
 - **AI**: BibleMate Agents.

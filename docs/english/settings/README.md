@@ -21,8 +21,11 @@ Changes in the Settings dialog take effect after clicking **Save** (theme colors
 | **Bible Grid** | `simple_bible_menu` | `false` | Use a three-step Book → Chapter → Verse grid menu, ideal for mobile screens. |
 | **Bible Compare** | `compare_chapter_in_bible_area` | `false` | Open **Chapter Comparison** in the Bible Area instead of the Tool Area. |
 | **Hover Tooltip** | `hover_tooltip` | `true` | Show a short original-language / Strong's note when the pointer rests on a word. |
-| **Reverse Interlinear** | `reverse_interlinear` | `false` | On a translation, show the original `FormattedWord` as a superscript after each tagged `wh`, `wl`, or `w` word, in the same style as an AHGB-Int gloss. Bibles in `~/biblemate/data/original/` stay unchanged. When **Mapped words** is also on, the order is the translation, this word, then the partner. |
-| **Larger Interlinear** | `bigger_interlinear` | `false` | Show the reverse interlinear word and the mapped partner at the same size as the translated word, each after a space. The reverse interlinear word is not a superscript. |
+| **Reverse Interlinear** | `reverse_interlinear` | `false` | On a translation, show the original `FormattedWord` as a superscript after each tagged `wh`, `wl`, or `w` word. On **AHGB**, **ARLXX**, and **ARLXX-a**, show an English gloss the same way: `Translation` from `morphology.sqlite` for AHGB, and `RefinedTranslation` from `morphologyLXX.sqlite` for ARLXX and ARLXX-a. A word with an empty gloss stays plain. The other editions in `~/biblemate/data/original/` stay unchanged. When **Mapped words** is also on, the order on a translation is the translation, this word, then the partner. |
+| **Larger Interlinear** | `bigger_interlinear` | `false` | Show the reverse interlinear word, the English gloss on AHGB, ARLXX, and ARLXX-a, and the mapped partner at the same size as the word they follow, each after a space. None of them is a superscript. On those three readers the gloss matches the Hebrew or Greek word. |
+| **AHGB Bibles** | `show_ahgb_bibles` | `true` | Show AHGB, AHGB-Int, AHGB-Par, AHGB-Dis, and AHGB-Lin in the left menu. |
+| **ARLXX Bibles** | `show_arlxx_bibles` | `false` | Show ARLXX, ARLXX-Int, and ARLXX-Par in the left menu. |
+| **ARLXX-a Bibles** | `show_arlxx_a_bibles` | `false` | Show ARLXX-a, ARLXX-Int-a, and ARLXX-Par-a in the left menu. |
 | **Note marks** | `notes` | `true` | Place a mark beside a verse that has a saved note. |
 | **Show Tabs** | `show_tabs` | `true` | Show the Bible and tool tab bars. Disable for a minimal single-tab view. |
 | **Keep Audio** | `keep_audio_playing` | `false` | Keep **Bible Audio** and **Bible Podcast** (including inside **Multi-Tool Workspace**) playing when switching to other tabs in the Tool Area, until another recording starts. |
@@ -85,6 +88,10 @@ Notes can sync two-way through Google Drive using your own Google Cloud OAuth de
 | **AHGB-Par NT Translation 2** | `opb_nt_trans2` | `"NET"` | Second New Testament clause-level translation for **AHGB-Par**. |
 | **AHGB-Dis OT Translation** | `odb_ot_trans` | `"NET"` | Old Testament translation shown in **AHGB-Dis** (Original Discourse Bible). |
 | **AHGB-Dis NT Translation** | `odb_nt_trans` | `"NET"` | New Testament translation shown in **AHGB-Dis**. |
+| **ARLXX-Par Translation 1** | `arlxx_par_trans1` | `"ABT-LXX-L"` | First clause translation for **ARLXX-Par**, chosen from `~/biblemate/data/clauses_lxx`. |
+| **ARLXX-Par Translation 2** | `arlxx_par_trans2` | `"ABT-LXX"` | Second clause translation for **ARLXX-Par**. |
+| **ARLXX-Par-a Translation 1** | `arlxx_par_a_trans1` | `"ABT-LXX-L-a"` | First clause translation for **ARLXX-Par-a**. |
+| **ARLXX-Par-a Translation 2** | `arlxx_par_a_trans2` | `"ABT-LXX-a"` | Second clause translation for **ARLXX-Par-a**. |
 
 ---
 

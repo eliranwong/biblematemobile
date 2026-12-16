@@ -190,7 +190,7 @@ func lxxMappedVerse(conn *sql.DB, table string, book, chapter, verse int, fromLX
 // LXXBible reports a Septuagint edition, including the English ones.
 func LXXBible(name string) bool {
 	n := strings.ToUpper(strings.TrimSpace(name))
-	return strings.HasPrefix(n, "LXX") || strings.HasPrefix(n, "ABT-LXX")
+	return strings.HasPrefix(n, "ARLXX") || strings.HasPrefix(n, "LXX") || strings.HasPrefix(n, "ABT-LXX")
 }
 
 // LXXAlternate reports an alternate Septuagint edition. Those names end in -a.

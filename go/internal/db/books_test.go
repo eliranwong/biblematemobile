@@ -2384,8 +2384,15 @@ func TestRomanChapterCitesOpen(t *testing.T) {
 			t.Fatalf("missing %s in %s", want, kings)
 		}
 	}
-	if strings.Contains(kings, "[10,4,16]") {
-		t.Fatalf("2 Samuel 4 has no verse 16: %s", kings)
+	if strings.Contains(kings, "[10,4,16]") || !strings.Contains(kings, "[12,4,16]") {
+		t.Fatalf("2 Reg. iv. 16 should open 2 Kings: %s", kings)
+	}
+	judges := linkRomanChapterCites(`Jarchi in Jud. v. 10. Targum in Jud. v. 19. Jud. i. 13. De Bell. Jud. iii. 10. Test. xii, Jud. iii. 10. Judith, Jud. viii. 2. Jud. l. 5. c. 2.`)
+	if !strings.Contains(judges, "[7,5,10]") || !strings.Contains(judges, "[7,5,19]") || !strings.Contains(judges, "[65,1,13]") {
+		t.Fatalf("Jud. should open Judges past chapter 1: %s", judges)
+	}
+	if strings.Contains(judges, "[7,3,10]") || strings.Contains(judges, "[7,8,2]") || strings.Contains(judges, "[7,50,") || strings.Contains(judges, "[65,5,") {
+		t.Fatalf("classical or Jude chapter was moved: %s", judges)
 	}
 	apoc := linkRomanChapterCites(`Cod. Apoc. V.T. p. 547. Apoc. i. 5.`)
 	if strings.Contains(apoc, "[66,5,1]") || strings.Contains(apoc, ">Apoc. V.</ref>") {

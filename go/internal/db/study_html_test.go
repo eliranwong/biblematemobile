@@ -7,6 +7,45 @@ import (
 	"testing"
 )
 
+func TestChinesePlainStudyCiteOpens(t *testing.T) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := home + "/biblemate/data/data/exlb3.data"
+	if _, err := os.Stat(path); err != nil {
+		t.Skip(err)
+	}
+	plain := FetchDataEntry(path, "exlbt_tc", "HIT669")
+	if !strings.Contains(plain, `[45,11,36]`) || strings.Contains(plain, "羅馬書 11:36</a>") || strings.Count(plain, `[66,1,6]`) != 1 {
+		t.Fatalf("romans: %s", plain[max(0, strings.Index(plain, "羅馬書")-40):])
+	}
+	phlm := FetchDataEntry(path, "exlbt_tc", "HIT4")
+	if !strings.Contains(phlm, `[57,1,1]`) || strings.Contains(phlm, "腓利門書 1:1</a>") {
+		t.Fatalf("philemon missing")
+	}
+	matthew := FetchDataEntry(path, "exlbt_tc", "TOR98")
+	if !strings.Contains(matthew, `[40,24,3]`) || strings.Contains(matthew, "太 24:3</u>") {
+		t.Fatalf("matthew missing")
+	}
+	kings := FetchDataEntry(path, "exlbl_tc", "BL1022")
+	if !strings.Contains(kings, `[12,6,24]`) || !strings.Contains(kings, ">王下6:24-7</ref>") {
+		t.Fatalf("kings range")
+	}
+	macc := FetchDataEntry(path, "exlbl_tc", "BL792")
+	if !strings.Contains(macc, `[81,9,73]`) || strings.Contains(macc, "瑪加伯上 9:73。") && !strings.Contains(macc, ">瑪加伯上 9:73</ref>") {
+		t.Fatalf("maccabees")
+	}
+	joshua := FetchDataEntry(path, "exlbt_tc", "HIT941")
+	if !strings.Contains(joshua, `[6,18,11]`) || !strings.Contains(joshua, ">書 18:11-19:48</ref>") || strings.Contains(joshua, "書 18:11-19</ref>") {
+		t.Fatalf("joshua range")
+	}
+	english := FetchDataEntry(path, "exlbt", "HIT955")
+	if strings.Contains(english, `bcv(45,11,36)`) && strings.Contains(english, "羅馬書") {
+		t.Fatalf("english article was parsed as Chinese")
+	}
+}
+
 func TestLexiconKeepsOriginalWordSpaces(t *testing.T) {
 	got := PrepareStudyHTML(`especially neg. <heb> </heb><heb>לֹא</heb> <grk> </grk><img src="a.png"/>`)
 	if strings.Contains(got, "<heb> </heb>") || strings.Contains(got, "<grk> </grk>") || !strings.Contains(got, "<heb>&nbsp;</heb>") || !strings.Contains(got, "<grk>&nbsp;</grk>") {

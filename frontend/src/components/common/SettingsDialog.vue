@@ -138,6 +138,18 @@
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Bible Audio and the Bible Podcast keep playing until another recording starts.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
+            <q-toggle v-model="store.settings.show_ahgb_bibles" :label="store.t('AHGB Bibles')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="280px">{{ store.t('Show AHGB, AHGB-Int, AHGB-Par, AHGB-Dis, and AHGB-Lin in the left menu.') }}</q-tooltip>
+          </div>
+          <div class="bm-span-4">
+            <q-toggle v-model="store.settings.show_arlxx_bibles" :label="store.t('ARLXX Bibles')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="280px">{{ store.t('Show ARLXX, ARLXX-Int, and ARLXX-Par in the left menu.') }}</q-tooltip>
+          </div>
+          <div class="bm-span-4">
+            <q-toggle v-model="store.settings.show_arlxx_a_bibles" :label="store.t('ARLXX-a Bibles')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="280px">{{ store.t('Show ARLXX-a, ARLXX-Int-a, and ARLXX-Par-a in the left menu.') }}</q-tooltip>
+          </div>
+          <div class="bm-span-4">
             <q-toggle v-model="store.settings.notes" :label="store.t('Note Markers')" />
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Place a mark beside a verse that has a saved note.') }}</q-tooltip>
           </div>
@@ -147,7 +159,7 @@
           </div>
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.reverse_interlinear" :label="store.t('Reverse Interlinear')" />
-            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="280px">{{ store.t('On a translation, show the original word as a superscript after each tagged word. Bibles in the original folder stay unchanged. When Mapped words is also on, the order is the translation, this word, then the partner.') }}</q-tooltip>
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="280px">{{ store.t('On a translation, show the original word as a superscript after each tagged word. On AHGB, ARLXX, and ARLXX-a, show the English gloss the same way. When Mapped words is also on, the order is the translation, this word, then the partner.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.bigger_interlinear" :label="store.t('Larger Interlinear')" />
@@ -272,6 +284,18 @@
           </div>
           <div class="bm-span-6">
             <q-select v-model="store.settings.odb_nt_trans" :options="translationBibles" outlined dense :label="store.t('AHGB-Dis NT Translation')" />
+          </div>
+          <div class="bm-span-6">
+            <q-select v-model="store.settings.arlxx_par_trans1" :options="store.resources.clauses_lxx" outlined dense :label="store.t('ARLXX-Par Translation 1')" />
+          </div>
+          <div class="bm-span-6">
+            <q-select v-model="store.settings.arlxx_par_trans2" :options="store.resources.clauses_lxx" outlined dense :label="store.t('ARLXX-Par Translation 2')" />
+          </div>
+          <div class="bm-span-6">
+            <q-select v-model="store.settings.arlxx_par_a_trans1" :options="store.resources.clauses_lxx_a" outlined dense :label="store.t('ARLXX-Par-a Translation 1')" />
+          </div>
+          <div class="bm-span-6">
+            <q-select v-model="store.settings.arlxx_par_a_trans2" :options="store.resources.clauses_lxx_a" outlined dense :label="store.t('ARLXX-Par-a Translation 2')" />
           </div>
           <div class="bm-span-6">
             <q-input

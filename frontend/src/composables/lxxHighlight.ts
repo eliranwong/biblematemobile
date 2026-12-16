@@ -1,4 +1,4 @@
-import { isOriginalTextBible } from '../utils/bibleOptions'
+import { isOriginalTextBible, isSeptuagintReader, renameBible } from '../utils/bibleOptions'
 
 export interface LXXPair {
   hebrew: number
@@ -37,7 +37,7 @@ export function lxxMinConf(value: unknown) {
 
 export function isLXXBible(name: string) {
   const n = (name || '').toUpperCase()
-  return n.startsWith('LXX') || n.startsWith('ABT-LXX')
+  return isSeptuagintReader(name) || n.startsWith('LXX') || n.startsWith('ABT-LXX')
 }
 
 export function isLXXAlternate(name: string) {
@@ -143,33 +143,43 @@ export interface RevGloss {
   word: string
 }
 
-export function decorateReverseInterlinear(root: ParentNode | null, words: RevGloss[] | null, show: boolean) {
+const originalGlossBibles = new Set(['AHGB', 'ARLXX', 'ARLXX-a'])
+
+export function decorateReverseInterlinear(root: ParentNode | null, words: RevGloss[] | null, show: boolean, onlyBible?: string) {
   if (!root) return
-  root.querySelectorAll('gloss.bm-rev').forEach((node) => node.remove())
-  if (!show || !words?.length) return
+  if (!onlyBible) root.querySelectorAll('gloss.bm-rev').forEach((node) => node.remove())
+  if (!show) return
   const forms = new Map<string, string>()
-  for (const item of words) {
+  for (const item of words || []) {
     const text = (item.word || '').trim()
     if (item.id && text) forms.set(item.id, text)
   }
-  const scopes: Element[] = []
+  const scopes: { el: Element; english: boolean }[] = []
+  const wanted = onlyBible ? renameBible(onlyBible) : ''
   const consider = (el: Element) => {
     if (!el.classList.contains('bm-chapter')) return
-    if (el.getAttribute('data-bm-original') === '1') return
-    if (isOriginalTextBible(el.getAttribute('data-bm-bible') || '')) return
-    scopes.push(el)
+    const named = renameBible(el.getAttribute('data-bm-bible') || '')
+    if (wanted && named !== wanted) return
+    const english = originalGlossBibles.has(named)
+    if (!english) {
+      if (el.getAttribute('data-bm-original') === '1') return
+      if (isOriginalTextBible(named)) return
+    }
+    scopes.push({ el, english })
   }
   if (root instanceof Element) consider(root)
   root.querySelectorAll('.bm-chapter').forEach((el) => consider(el))
   for (const scope of scopes) {
-    scope.querySelectorAll('[id^="w"]').forEach((node) => {
+    scope.el.querySelectorAll('gloss.bm-rev').forEach((node) => node.remove())
+    if (!forms.size) continue
+    scope.el.querySelectorAll('[id^="w"]').forEach((node) => {
       const el = node as HTMLElement
       const tagged = reverseWordId(el.id)
       if (!tagged) return
       const form = forms.get(tagged.id)
       if (!form) return
       const gloss = document.createElement('gloss')
-      gloss.className = 'bm-rev ' + (tagged.hebrew ? 'bm-rev-heb' : 'bm-rev-grk')
+      gloss.className = scope.english ? 'bm-rev bm-rev-en' : 'bm-rev ' + (tagged.hebrew ? 'bm-rev-heb' : 'bm-rev-grk')
       gloss.textContent = form
       el.insertAdjacentElement('afterend', gloss)
     })

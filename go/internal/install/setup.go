@@ -137,10 +137,9 @@ func ResolveBibleAudioLabel(bible string) string {
 		return "Bible Podcast (English)"
 	case "AHGB", "AHGB-Int", "AHGB-Par", "AHGB-Dis", "AHGB-Lin", "ORB", "OIB", "OPB", "ODB", "OLB", "OHGB", "OHGBi":
 		return "AHGB (Hebrew & Greek; slow; verse-by-verse)"
-	case "LXX-int":
-		bible = "LXX"
-	case "LXX-int-a":
-		bible = "LXX-a"
+	}
+	if mod := septuagintAudioModule(bible); mod != "" {
+		bible = mod
 	}
 	for _, item := range audioCatalog {
 		if item.Module == bible {
@@ -148,6 +147,17 @@ func ResolveBibleAudioLabel(bible string) string {
 		}
 	}
 	return "NET (American accent; verse-by-verse)"
+}
+
+func septuagintAudioModule(abb string) string {
+	switch strings.TrimSpace(abb) {
+	case "ARLXX", "ARLXX-Int", "ARLXX-Par", "LXX", "LXX-int", "LXX-Int":
+		return "LXX"
+	case "ARLXX-a", "ARLXX-Int-a", "ARLXX-Par-a", "LXX-a", "LXX-int-a", "LXX-Int-a":
+		return "LXX-a"
+	default:
+		return ""
+	}
 }
 
 // EstimateAudio calculates the download size, required space, and free disk space.

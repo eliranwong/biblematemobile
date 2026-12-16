@@ -189,6 +189,9 @@ func TestLXXMorphologyVerse(t *testing.T) {
 	if got := LXXMorphSource([]string{"LXX-a"}); got != "alternate" {
 		t.Fatalf("alternate source = %s", got)
 	}
+	if got := LXXMorphSource([]string{"ARLXX-a"}); got != "alternate" {
+		t.Fatalf("ARLXX alternate source = %s", got)
+	}
 	if got := LXXMorphSource([]string{"LXX", "LXX-a"}); got != "main" {
 		t.Fatalf("mixed source = %s", got)
 	}

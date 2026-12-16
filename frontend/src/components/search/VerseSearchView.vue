@@ -815,8 +815,10 @@ function ensureSeptuagintBible() {
   const open = store.activeTab1?.bible || ''
   const pick = isLXXBible(open) && installed.includes(open)
     ? open
-    : installed.includes('LXX')
-      ? 'LXX'
+    : installed.includes('ARLXX')
+      ? 'ARLXX'
+      : installed.includes('LXX')
+        ? 'LXX'
       : installed.find((name) => isLXXBible(name)) || ''
   if (pick) selectedBibles.value = [pick]
 }

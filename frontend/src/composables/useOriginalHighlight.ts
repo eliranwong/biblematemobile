@@ -27,23 +27,51 @@ function paint(selector: string, color: string) {
   })
 }
 
+// clauseSelector joins a clause class to its clause panel.
+// AHGB uses c and ch. The Septuagint uses cl, and the panel id is c plus the same number.
+function clauseSelector(token: string) {
+  const marked = /^(cl|ch|c)(\d+)$/.exec(token)
+  if (!marked) return ''
+  if (marked[1] === 'cl') return `.cl${marked[2]}, #c${marked[2]}`
+  return `.${marked[1]}${marked[2]}`
+}
+
+function clauseArgument(cl: string) {
+  if (!cl) return ''
+  if (/^l\d+$/.test(cl)) return `.c${cl}, #c${cl.slice(1)}`
+  return `.c${cl}`
+}
+
+function highlightTarget(target: EventTarget | null) {
+  const node = target as HTMLElement | null
+  if (!node?.closest) return null
+  const word = node.closest('heb[id], grk[id], en[id], zh[id], eng[class]') as HTMLElement | null
+  if (word) return word
+  return node.closest('cl[id]') as HTMLElement | null
+}
+
 export function initOriginalHighlightListeners() {
   const store = useAppStore()
 
   const applyHighlight = (el: HTMLElement, active: boolean) => {
     const dark = !!store.settings.dark_mode
+    if (el.tagName === 'CL') {
+      const n = /^c(\d+)$/.exec(el.id || '')
+      paint(n ? `.cl${n[1]}, #c${n[1]}` : '', active ? (dark ? '#d48f28' : 'PAPAYAWHIP') : '')
+      return
+    }
     let id = ''
     if (el.id && el.id.startsWith('w')) id = el.id.slice(1)
     let cl = ''
     let sn = ''
     let heb = ''
     el.classList.forEach((c) => {
-      if (!cl && /^ch?\d+$/.test(c)) cl = c.slice(1)
+      if (!cl && /^(?:cl|ch|c)\d+$/.test(c)) cl = c
       else if (!sn && /^GE?\d+$/.test(c)) sn = c.slice(1)
       else if (!heb && /^[HL]\d+$/.test(c)) heb = c
     })
     const strong = active ? (dark ? '#5d85fc' : '#E7EDFF') : ''
-    paint(cl ? `.c${cl}` : '', active ? (dark ? '#d48f28' : 'PAPAYAWHIP') : '')
+    paint(clauseSelector(cl), active ? (dark ? '#d48f28' : 'PAPAYAWHIP') : '')
     paint(sn ? `.G${sn}` : '', strong)
     paint(heb ? `.${heb}` : '', strong)
     const wordColor = active ? (dark ? '#5a64b0' : '#C9CFFF') : ''
@@ -54,14 +82,14 @@ export function initOriginalHighlightListeners() {
   const w = window as any
   w.hl1 = (id: string, cl: string, sn: string) => {
     const dark = !!store.settings.dark_mode
-    paint(cl ? `.c${cl}` : '', dark ? '#d48f28' : 'PAPAYAWHIP')
+    paint(clauseArgument(cl), dark ? '#d48f28' : 'PAPAYAWHIP')
     paint(sn ? `.G${sn}` : '', dark ? '#5d85fc' : '#E7EDFF')
     const wordColor = dark ? '#5a64b0' : '#C9CFFF'
     paint(id ? wordSelector(id) : '', wordColor)
     paintPartners(id, wordColor)
   }
   w.hl0 = (id: string, cl: string, sn: string) => {
-    paint(cl ? `.c${cl}` : '', '')
+    paint(clauseArgument(cl), '')
     paint(sn ? `.G${sn}` : '', '')
     paint(id ? wordSelector(id) : '', '')
     paintPartners(id, '')
@@ -86,14 +114,14 @@ export function initOriginalHighlightListeners() {
   })
 
   document.addEventListener('mouseover', (e) => {
-    const el = (e.target as HTMLElement)?.closest?.('heb[id], grk[id], en[id], zh[id], eng[class]') as HTMLElement | null
+    const el = highlightTarget(e.target)
     if (!el || el.hasAttribute('onmouseover')) return
     if (e.relatedTarget && el.contains(e.relatedTarget as Node)) return
     applyHighlight(el, true)
   })
 
   document.addEventListener('mouseout', (e) => {
-    const el = (e.target as HTMLElement)?.closest?.('heb[id], grk[id], en[id], zh[id], eng[class]') as HTMLElement | null
+    const el = highlightTarget(e.target)
     if (!el || el.hasAttribute('onmouseout')) return
     if (e.relatedTarget && el.contains(e.relatedTarget as Node)) return
     applyHighlight(el, false)

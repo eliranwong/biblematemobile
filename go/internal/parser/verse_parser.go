@@ -134,7 +134,7 @@ func loadBooks() {
 			"三童歌": 72, "以斯帖記補編": 78, "以斯帖记补编": 78, "以斯拉續篇上卷": 76, "以斯拉续篇上卷": 76, "以斯拉續篇下卷": 77, "以斯拉续篇下卷": 77,
 			"便西拉智訓": 87, "便西拉智训": 87, "多比傳": 88, "多比传": 88, "巴錄書": 70, "巴录书": 70, "所羅門智訓": 89, "所罗门智训": 89, "所羅門詩篇": 90, "所罗门诗篇": 90,
 			"比勒與大龍": 73, "比勒与大龙": 73, "猶滴傳": 80, "犹滴传": 80, "瑪拿西禱言": 85, "玛拿西祷言": 85, "耶利米書信": 79, "耶利米书信": 79, "蘇撒拿傳": 75, "苏撒拿传": 75,
-			"馬加比一書": 81, "马加比一书": 81, "馬加比二書": 82, "马加比二书": 82, "馬加比三書": 83, "马加比三书": 83, "馬加比四書": 84, "马加比四书": 84,
+			"馬加比一書": 81, "马加比一书": 81, "馬加比二書": 82, "马加比二书": 82, "馬加比三書": 83, "马加比三书": 83, "馬加比四書": 84, "马加比四书": 84, "瑪加伯上": 81, "玛加伯上": 81, "瑪加伯下": 82, "玛加伯下": 82,
 		}
 		for k, v := range extra {
 			if _, exists := bookAlias[k]; !exists {
@@ -839,6 +839,26 @@ func sirachAbbrev(name string, book, chapter int) int {
 	return book
 }
 
+// regBeyondSamuel reads 2 Reg. iv. 16 as 2 Kings. Gill cites that verse from
+// Romans 9:9, and 2 Samuel 4 ends at verse 12. 1 Reg. 17:39 stays 1 Samuel,
+// because 1 Kings 17 has no verse 39. 2 Reg. 32:30 stays text.
+func regBeyondSamuel(bookText string, book, chapter, verse int) int {
+	if book != 9 && book != 10 {
+		return book
+	}
+	if !strings.Contains(strings.ToLower(bookText), "reg") {
+		return book
+	}
+	if realVerse(book, chapter, verse) {
+		return book
+	}
+	kings := book + 2
+	if realVerse(kings, chapter, verse) {
+		return kings
+	}
+	return book
+}
+
 // ezraAbbrev reads Ez. 36:25 as Ezekiel. Ezra has ten chapters, so a higher
 // chapter is Ezekiel. Ez. 2:26 stays Ezra, which is the list of those who returned.
 func ezraAbbrev(name string, book, chapter int) int {
@@ -1302,9 +1322,9 @@ var dottedPeriodVerseRe = regexp.MustCompile(`(?i)\b((?:[1-3]\s+)?[A-Za-z]{2,12}
 // solomonPsalmRe matches Ps. Sol. 17:27 and Ps.-Sol. 16:7. The installed Septuagint has that book.
 var solomonPsalmRe = regexp.MustCompile(`(?i)\b((?:Pss|Ps)\.?\s*[-–]?\s*Sol\.?)\s+(\d{1,3}):(\d{1,3})`)
 
-// hanVerseRe matches 創世記 1:1 and 约 3:16. The book list has those names.
+// hanVerseRe matches 創世記 1:1, 约 3:16, and a range into the next chapter such as 書 18:11-19:48.
 // A full-width colon is the same mark.
-var hanVerseRe = regexp.MustCompile(`(\p{Han}{1,12})\s*(\d{1,3})[:：](\d{1,3})(?:\s*[-–－]\s*(\d{1,3}))?`)
+var hanVerseRe = regexp.MustCompile(`(\p{Han}{1,12})\s*(\d{1,3})[:：](\d{1,3})(?:\s*[-–－]\s*(\d{1,3})(?:[:：](\d{1,3}))?)?`)
 
 // hanOneChapterRe matches 門 12, 猶 14, and 約二 7. Only a one-chapter book is linked.
 var hanOneChapterRe = regexp.MustCompile(`(\p{Han}{1,12})\s*(\d{1,3})(?:\s*[-–－]\s*(\d{1,3}))?`)
@@ -1860,6 +1880,20 @@ func linkHanVerses(content string) string {
 		if len(m) > 9 && m[8] >= 0 {
 			end, _ = strconv.Atoi(content[m[8]:m[9]])
 		}
+		if len(m) > 11 && m[10] >= 0 {
+			// 書 18:11-19:48 continues into the next chapter. 19 is not verse 19.
+			endChapter := end
+			endVerse, _ := strconv.Atoi(content[m[10]:m[11]])
+			chapters := GetChaptersCount(book)
+			limit := GetVersesCount(book, endChapter)
+			if limit <= 0 {
+				limit = 176
+			}
+			if endChapter < chapter || (chapters > 0 && endChapter > chapters) || endVerse < 1 || endVerse > limit {
+				m[1] = m[7]
+			}
+			end = 0
+		}
 		ref, ok := looseVerseRef(bookName, chapter, verse, end, false, false)
 		if !ok || ref.Book != book {
 			continue
@@ -2038,10 +2072,11 @@ func hanBook(name string) (int, string) {
 
 // romanChapterCiteRe matches an old citation such as Eph. iii. 8, Isa. liv. 10,
 // Hos. i. 1, Mic. v. 2, or a full name such as 1 John v. 4. The period after
-// the book name is optional. A one-letter chapter is only the lowercase i, v,
-// or x those notes use. An uppercase V. is the word verse, as in "wisdom. V. 23".
+// the book name is optional. A one-letter chapter is the lowercase i, v, x, l,
+// or c those notes use, so Gen. l. 26 is Genesis 50. An uppercase V. is the
+// word verse, as in "wisdom. V. 23".
 // A page such as Isaiah ii. 166 stays text because that chapter has no such verse.
-var romanChapterCiteRe = regexp.MustCompile(`(?i)\b((?:(?:[1-4]\.\s+|[1-4]\s*))?[A-Za-z]{2,16})\.?\s+((?-i:[ivx])|[ivxlcdm]{2,8})(?:\.\s*|\s+)(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?`)
+var romanChapterCiteRe = regexp.MustCompile(`(?i)\b((?:(?:[1-4]\.\s+|[1-4]\s*))?[A-Za-z]{2,16})\.?\s+((?-i:[ivxlc])|[ivxlcdm]{2,8})(?:\.\s*|\s+)(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?`)
 
 // apocRomanRe matches "Apoc. i. 5" and "Apoc. v. 6" before the general roman
 // pass. "Cod. Apoc. V.T." has no verse number, and "Hor. Apoc. iv. 367" is a page.
@@ -2063,7 +2098,8 @@ var romanDeRe = regexp.MustCompile(`(?i)\bde\s+$`)
 
 var romanCiteSignal = map[string]bool{
 	"cf": true, "cp": true, "comp": true, "see": true, "ver": true, "vv": true,
-	"ch": true, "chap": true, "v": true, "viz": true,
+	"ch": true, "chap": true, "v": true, "viz": true, "in": true,
+	"vid": true, "on": true, "targ": true, "vers": true,
 }
 
 // numberedKingsRe matches "1 K. 19:8" and "2 K. 1:8". The letter is Kings.
@@ -2245,9 +2281,6 @@ func linkRomanChapterCites(content string) string {
 		if !romanBookName(bookText) || chapter < 1 {
 			continue
 		}
-		if m[1] < len(content) && romanSectionTailRe.MatchString(content[m[1]:]) && !bookFollowsSectionDigit(content, m[1]) {
-			continue
-		}
 		before := content[max(0, m[0]-80):m[0]]
 		if classicalRomanContext(before) {
 			continue
@@ -2287,7 +2320,7 @@ func romanBookName(bookText string) bool {
 	}
 	// Ps. ii. 8 and Mk v. 9. Ordinary words and Ec iv (an eclogue) stay text.
 	switch key {
-	case "ps", "mt", "mk", "lk", "jn":
+	case "ps", "mt", "mk", "lk", "jn", "ex":
 		return true
 	}
 	return false
@@ -2836,6 +2869,7 @@ func looseVerseRef(bookText string, chapter, verse, end int, rejectWord bool, he
 	book = sirachAbbrev(bookText, book, chapter)
 	book = ezraAbbrev(bookText, book, chapter)
 	book = pairAbbrev(bookText, book, chapter)
+	book = regBeyondSamuel(bookText, book, chapter, verse)
 	if book == 0 || TextlessBook(book) {
 		return VerseRef{}, false
 	}
@@ -2910,6 +2944,8 @@ func looseVerseRef(bookText string, chapter, verse, end int, rejectWord bool, he
 	} else if end > limit {
 		// 2Sa. 12:23-40 names a real verse and then runs past the chapter.
 		// The full name 2 Samuel 12:23-40 already opens verse 23.
+	} else if end == chapter+1 && end <= GetChaptersCount(book) {
+		// 王下6:24-7 names the next chapter, not verse 7.
 	} else if end > 0 {
 		return VerseRef{}, false
 	}

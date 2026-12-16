@@ -112,6 +112,8 @@ export const useAppStore = defineStore('app', {
       bibles: [] as string[],
       bible_names: {} as Record<string, string>,
       clauses: [] as string[],
+      clauses_lxx: [] as string[],
+      clauses_lxx_a: [] as string[],
       commentaries: [] as string[],
       commentary_names: {} as Record<string, string>,
       lexicons: [] as string[],

@@ -587,8 +587,18 @@ func WrapDiscourseTranslation(content string) string {
 	return content
 }
 
+// InjectLXXParallelClauses fills the two translation lines in ARLXX-Par.
+// The clause number is the panel id, such as c0, which is the Septuagint ClauseID.
+func InjectLXXParallelClauses(content, clauseDB1, clauseDB2 string, b, c int) string {
+	return injectParallelClauses(content, clauseDB1, clauseDB2, b, c, true)
+}
+
 // InjectOriginalParallelClauses fills <trans1></trans1><trans2></trans2> in OPB.bible.
 func InjectOriginalParallelClauses(content, clauseDB1, clauseDB2 string, b, c int) string {
+	return injectParallelClauses(content, clauseDB1, clauseDB2, b, c, false)
+}
+
+func injectParallelClauses(content, clauseDB1, clauseDB2 string, b, c int, lxx bool) string {
 	if !strings.Contains(content, "<trans1></trans1><trans2></trans2>") {
 		return content
 	}
@@ -598,7 +608,7 @@ func InjectOriginalParallelClauses(content, clauseDB1, clauseDB2 string, b, c in
 		m2 = loadClauseMap(clauseDB2, b, c)
 	}
 	cidRe := ntClauseIDRe
-	if b < 40 {
+	if !lxx && b < 40 {
 		cidRe = otClauseIDRe
 	}
 	return clBlockRe.ReplaceAllStringFunc(content, func(block string) string {

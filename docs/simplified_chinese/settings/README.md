@@ -21,8 +21,11 @@
 | **圣经网格** | `simple_bible_menu` | `false` | 使用书卷 → 篇章 → 节三步骤网格菜单，适合移动设备屏幕。 |
 | **主区对比** | `compare_chapter_in_bible_area` | `false` | 在圣经区域而非工具区域开启**整章对照**。 |
 | **悬停提示** | `hover_tooltip` | `true` | 鼠标停留在字词上时显示简短的原文／Strong's 编号说明。 |
-| **反向逐词对照** | `reverse_interlinear` | `false` | 在译本里，于每个已标记的 `wh`、`wl` 或 `w` 词后，以上标显示形态学资料里的 `FormattedWord`，样式与 AHGB-Int 的注解相同。`~/biblemate/data/original/` 里的圣经维持不变。若同时打开**对应用词**，顺序是译文、这个词形、然后对应词。 |
-| **较大逐词对照** | `bigger_interlinear` | `false` | 反向逐词对照的词和对应词都与译文同样大小，各跟在一个空格之后。反向逐词对照的词不再是上标。 |
+| **反向逐词对照** | `reverse_interlinear` | `false` | 在译本里，于每个已标记的 `wh`、`wl` 或 `w` 词后，以上标显示形态学资料里的 `FormattedWord`。在 **AHGB**、**ARLXX** 和 **ARLXX-a** 里，以同样方式显示英文释义：AHGB 用 `morphology.sqlite` 的 `Translation`，ARLXX 与 ARLXX-a 用 `morphologyLXX.sqlite` 的 `RefinedTranslation`。释义是空白的词保持原样。`~/biblemate/data/original/` 里的其他版本维持不变。若同时打开**对应用词**，译本上的顺序是译文、这个词形、然后对应词。 |
+| **较大逐词对照** | `bigger_interlinear` | `false` | 反向逐词对照的词、AHGB／ARLXX／ARLXX-a 的英文释义，以及对应用词，都与它们所跟随的词同样大小，各跟在一个空格之后，不再是上标。在这三个读本里，释义与希伯来文或希腊文单词同样大小。 |
+| **AHGB 圣经** | `show_ahgb_bibles` | `true` | 在左侧菜单显示 AHGB、AHGB-Int、AHGB-Par、AHGB-Dis 和 AHGB-Lin。 |
+| **ARLXX 圣经** | `show_arlxx_bibles` | `false` | 在左侧菜单显示 ARLXX、ARLXX-Int 和 ARLXX-Par。 |
+| **ARLXX-a 圣经** | `show_arlxx_a_bibles` | `false` | 在左侧菜单显示 ARLXX-a、ARLXX-Int-a 和 ARLXX-Par-a。 |
 | **笔记标记** | `notes` | `true` | 在已有保存笔记的经节旁显示标记。 |
 | **显示标签页** | `show_tabs` | `true` | 显示圣经区与工具区的标签页栏；关闭可呈现极简的单页视图。 |
 | **继续播放** | `keep_audio_playing` | `false` | 切换工具区标签页时，让**圣经语音**与**圣经广播**（包含**多工具工作区**内的播放）继续播放，直到开始另一段录音。 |
@@ -85,6 +88,10 @@
 | **AHGB-Par 新约译本 2** | `opb_nt_trans2` | `"NET"` | **AHGB-Par** 第二套新约分句译本。 |
 | **AHGB-Dis 旧约译本** | `odb_ot_trans` | `"NET"` | **AHGB-Dis**（原文话语分析圣经）使用的旧约译本。 |
 | **AHGB-Dis 新约译本** | `odb_nt_trans` | `"NET"` | **AHGB-Dis** 使用的新约译本。 |
+| **ARLXX-Par 译文 1** | `arlxx_par_trans1` | `"ABT-LXX-L"` | **ARLXX-Par** 的第一套分句译文，选自 `~/biblemate/data/clauses_lxx`。 |
+| **ARLXX-Par 译文 2** | `arlxx_par_trans2` | `"ABT-LXX"` | **ARLXX-Par** 的第二套分句译文。 |
+| **ARLXX-Par-a 译文 1** | `arlxx_par_a_trans1` | `"ABT-LXX-L-a"` | **ARLXX-Par-a** 的第一套分句译文。 |
+| **ARLXX-Par-a 译文 2** | `arlxx_par_a_trans2` | `"ABT-LXX-a"` | **ARLXX-Par-a** 的第二套分句译文。 |
 
 ---
 

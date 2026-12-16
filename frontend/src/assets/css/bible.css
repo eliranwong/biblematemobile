@@ -578,6 +578,12 @@ gloss.bm-rev-grk {
   direction: ltr;
   unicode-bidi: isolate;
 }
+gloss.bm-rev-en {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: inherit;
+  margin-inline-start: 0.2em;
+}
 
 wsbl, wphono {
   direction: ltr;
@@ -1142,6 +1148,12 @@ body.bm-bigger-interlinear gloss.bm-rev {
   line-height: inherit;
   margin-left: 0.25em;
 }
+body.bm-bigger-interlinear .bm-chapter[data-bm-original="1"] gloss.bm-rev-en {
+  font-size: 1.6rem;
+  line-height: 1.35em;
+  margin-left: 0;
+  margin-inline-start: 0.35em;
+}
 body.bm-bigger-interlinear .bm-lxx-partner,
 body.bm-bigger-interlinear .bm-lxx-partner.is-hebrew,
 body.bm-bigger-interlinear .bm-chapter:not([data-bm-original="1"]) .bm-lxx-partner.is-hebrew {
@@ -1191,4 +1203,15 @@ body.bm-bigger-interlinear .bm-chapter:not([data-bm-original="1"]) .bm-lxx-partn
 }
 .bm-lxx-missing {
   opacity: 0.45;
+}
+@media (max-width: 767px) {
+  .bm-entry-pane.bm-entries-open > .bm-entry-list {
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
+    border-right: 0;
+  }
+  .bm-entry-pane.bm-entries-open > .bm-entry-list + * {
+    display: none;
+  }
 }

@@ -436,7 +436,7 @@ import { marked } from 'marked'
 import { callGo } from '../../bridge/wails'
 import { useAudioDownload } from '../../composables/useAudioDownload'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { activeTranslation, bookListLabel, bookMatches, labeledBibleOptions, renameBible, verseComparisonBibles } from '../../utils/bibleOptions'
+import { activeTranslation, bookListLabel, bookMatches, labeledBibleOptions, renameBible, septuagintAudioModule, verseComparisonBibles } from '../../utils/bibleOptions'
 
 interface AudioTrack {
   verse: number
@@ -1317,7 +1317,8 @@ async function load(scroll = false) {
         isPlaying.value = false
         const target = props.tab.bible || store.currentBible
         const installed = store.resources.audio || []
-        const mapped = target === 'LXX-int' ? 'LXX' : target === 'LXX-int-a' ? 'LXX-a' : originalReaders.has(renameBible(target)) ? 'AHGB' : target
+        const named = renameBible(target)
+        const mapped = septuagintAudioModule(named) || (originalReaders.has(named) ? 'AHGB' : target)
         if (!installed.includes(mapped)) {
           void promptAudioDownload(target, true)
         }

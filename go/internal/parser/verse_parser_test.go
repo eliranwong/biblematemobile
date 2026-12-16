@@ -692,6 +692,10 @@ func TestParseTextLinksChineseBooks(t *testing.T) {
 	if len(wideJump) != 1 || wideJump[0] != [3]int{43, 3, 16} {
 		t.Fatalf("fullwidth jump = %+v", wideJump)
 	}
+	cross := p.ParseText(`書 18:11-19:48。士 9:23-41。書 18:11-99:1 stays. 王下6:24-7。瑪加伯上 9:73。`)
+	if !strings.Contains(cross, `>書 18:11-19:48</ref>`) || !strings.Contains(cross, `bcv(6,18,11)`) || !strings.Contains(cross, `>士 9:23-41</ref>`) || !strings.Contains(cross, `bcv(7,9,23)`) || strings.Contains(cross, `書 18:11-19</ref>`) || strings.Contains(cross, `書 18:11-99:1</ref>`) || !strings.Contains(cross, `>書 18:11</ref>-99:1`) || !strings.Contains(cross, `>王下6:24-7</ref>`) || !strings.Contains(cross, `bcv(12,6,24)`) || !strings.Contains(cross, `>瑪加伯上 9:73</ref>`) || !strings.Contains(cross, `bcv(81,9,73)`) {
+		t.Fatalf("cross chapter = %s", cross)
+	}
 	for _, check := range []struct {
 		q    string
 		want [3]int
@@ -719,8 +723,8 @@ func TestParseTextLinksChineseBooks(t *testing.T) {
 
 func TestParseTextLinksRomanChapters(t *testing.T) {
 	p := NewVerseParser("eng")
-	got := p.ParseText(`Robinson on Eph. iii. 8. comp. Isa. liv. 10. in Col. ii. 5. Hab. ii. 11.`)
-	for _, want := range []string{`bcv(49,3,8)`, `bcv(23,54,10)`, `bcv(51,2,5)`, `bcv(35,2,11)`} {
+	got := p.ParseText(`Robinson on Eph. iii. 8. comp. Isa. liv. 10. in Col. ii. 5. Hab. ii. 11. Vid. Jarchium in. Psal. lxviii. 14. Vid. Beckium in Targ. 1 Chron. xviii. 15. vid. 2 Sam. viii. 18. See Hammond on. Phil. iv. 10.`)
+	for _, want := range []string{`bcv(49,3,8)`, `bcv(23,54,10)`, `bcv(51,2,5)`, `bcv(35,2,11)`, `bcv(19,68,14)`, `bcv(13,18,15)`, `bcv(10,8,18)`, `bcv(50,4,10)`} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %s in %s", want, got)
 		}
@@ -742,6 +746,8 @@ func TestParseTextLinksRomanChapters(t *testing.T) {
 		"2 Clem. vii. 6",
 		"Mk v 9",
 		"Hist. Eccl. II 1",
+		"Vid. Plin. l. 8. c. 22.",
+		"Vid. Herodot. l. 2.",
 	} {
 		out := p.ParseText(plain)
 		if strings.Contains(out, "bcv(") {
@@ -792,6 +798,29 @@ func TestParseTextLinksRomanChapters(t *testing.T) {
 	} {
 		if !strings.Contains(space, want) {
 			t.Fatalf("missing %s in %s", want, space)
+		}
+	}
+}
+
+func TestParseTextLinksRomanFiftyAndFollowingVerse(t *testing.T) {
+	p := NewVerseParser("eng")
+	got := p.ParseText(`Targum in Isa. xvi. 1. 5. Targ. Hieros. in Ex. xii. 42. Targum Jon. in Gen. l. 26. Targum in Psal. l. 3. Arab. vers. Deut. i. 44. Targum Jon. in Deut. iii. 4. 14.`)
+	for _, want := range []string{
+		`bcv(23,16,1)`, `bcv(2,12,42)`, `bcv(1,50,26)`, `bcv(19,50,3)`, `bcv(5,1,44)`, `bcv(5,3,4)`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	for _, plain := range []string{
+		"Quaest. is Gen. l. 1. p. 54.",
+		"De Bello Jud. l. 5. c. 2.",
+		"Hist. Eccl. l. 3. c. 4.",
+		"Hist. Rom. vi. 22. 6",
+	} {
+		out := p.ParseText(plain)
+		if strings.Contains(out, "bcv(") {
+			t.Fatalf("%s should stay plain: %s", plain, out)
 		}
 	}
 }
@@ -1014,13 +1043,13 @@ func TestParseTextLinksNumbAndJudgesRoman(t *testing.T) {
 
 func TestParseTextLinksDottedRegAndLuc(t *testing.T) {
 	got := NewVerseParser("eng").ParseText("1. Reg. xx. 33; 1. Reg. xv. 6; Luc. xxiv. 13; Hagg. ii. 23; Luc. 12. 49; 2 Reg. iv. 16.")
-	for _, want := range []string{"bcv(9,20,33)", "bcv(9,15,6)", "bcv(42,24,13)", "bcv(37,2,23)", "bcv(42,12,49)"} {
+	for _, want := range []string{"bcv(11,20,33)", "bcv(11,15,6)", "bcv(42,24,13)", "bcv(37,2,23)", "bcv(42,12,49)", "bcv(12,4,16)"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %s in %s", want, got)
 		}
 	}
-	if strings.Contains(got, "bcv(10,4,16)") {
-		t.Fatalf("impossible 2 Reg verse linked: %s", got)
+	if strings.Contains(got, "bcv(10,4,16)") || strings.Contains(got, "bcv(9,20,33)") {
+		t.Fatalf("Regum opened the wrong book: %s", got)
 	}
 }
 

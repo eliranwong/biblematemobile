@@ -124,28 +124,46 @@ const bibleTargetArea = ref<1 | 2>(1)
 
 type DrawerBibleMode = { id: string; label: string; icon: string; literal?: boolean; tip?: string; tipLiteral?: boolean }
 
-const originalModes = [
+const ahgbModes = [
   { id: 'AHGB', icon: 'auto_stories' },
   { id: 'AHGB-Int', icon: 'view_agenda' },
   { id: 'AHGB-Par', icon: 'view_column' },
   { id: 'AHGB-Dis', icon: 'account_tree' },
   { id: 'AHGB-Lin', icon: 'translate' },
 ]
+const arlxxModes = [
+  { id: 'ARLXX', icon: 'auto_stories' },
+  { id: 'ARLXX-Int', icon: 'view_agenda' },
+  { id: 'ARLXX-Par', icon: 'view_column' },
+]
+const arlxxAModes = [
+  { id: 'ARLXX-a', icon: 'auto_stories' },
+  { id: 'ARLXX-Int-a', icon: 'view_agenda' },
+  { id: 'ARLXX-Par-a', icon: 'view_column' },
+]
 
 function versionMode(id: string, code: string, icon: string, names: Record<string, string>): DrawerBibleMode {
   return { id, label: code, icon, literal: true, tip: bibleFullName(code, names) || code, tipLiteral: true }
+}
+
+function menuGroupOn(key: string) {
+  if (key === 'show_ahgb_bibles') return store.settings[key] !== false
+  return store.settings[key] === true
 }
 
 const bibleModes = computed((): DrawerBibleMode[] => {
   const names = store.resources.bible_names || {}
   const primary = renameBible(bibleCode(store.settings.primary_bible) || 'NET')
   const secondary = renameBible(bibleCode(store.settings.secondary_bible) || 'KJV')
-  return [
+  const modes: DrawerBibleMode[] = [
     versionMode('primary', primary, 'menu_book', names),
     versionMode('secondary', secondary, 'vertical_split', names),
-    ...originalModes.map((mode) => versionMode(mode.id, mode.id, mode.icon, names)),
-    { id: 'more', label: 'More Bibles', icon: 'view_module' },
   ]
+  if (menuGroupOn('show_ahgb_bibles')) modes.push(...ahgbModes.map((mode) => versionMode(mode.id, mode.id, mode.icon, names)))
+  if (menuGroupOn('show_arlxx_bibles')) modes.push(...arlxxModes.map((mode) => versionMode(mode.id, mode.id, mode.icon, names)))
+  if (menuGroupOn('show_arlxx_a_bibles')) modes.push(...arlxxAModes.map((mode) => versionMode(mode.id, mode.id, mode.icon, names)))
+  modes.push({ id: 'more', label: 'More Bibles', icon: 'view_module' })
+  return modes
 })
 
 const studyTools = [

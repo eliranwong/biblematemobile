@@ -58,8 +58,8 @@
       </q-expansion-item>
       <div v-if="!outline.length" class="text-grey text-center q-pa-lg">{{ store.t('No outline for this collection.') }}</div>
     </q-scroll-area>
-    <div v-else class="row col no-wrap" style="min-height: 0">
-      <div v-show="showEntries" class="column" style="width: 280px; min-width: 200px; min-height: 0; border-right: 1px solid rgba(128,128,128,0.25)">
+    <div v-else class="row col no-wrap bm-entry-pane" :class="{ 'bm-entries-open': showEntries }" style="min-height: 0">
+      <div v-show="showEntries" class="column bm-entry-list" style="width: 280px; min-width: 200px; min-height: 0; border-right: 1px solid rgba(128,128,128,0.25)">
         <div v-if="meaningHits" class="text-caption text-secondary q-px-sm q-pt-xs">{{ store.t('Similar articles') }}</div>
         <q-virtual-scroll class="col" :items="filteredTopics" :virtual-scroll-item-size="42" v-slot="{ item }">
           <q-item clickable dense :active="item.key === activeKey" active-class="bg-primary text-white" @click="openTopic(item)">
@@ -280,6 +280,19 @@ function restoreLast() {
   if (!query.value.trim() && lastQuery.value) query.value = lastQuery.value
 }
 
+function clearOpened() {
+  activeKey.value = ''
+  topicTitle.value = ''
+  verses.value = []
+  filter.value = ''
+  limited.value = false
+  fullBookCounts.value = {}
+  fullChapterCounts.value = {}
+  bookFilter.value = null
+  chapterFilter.value = null
+  showChart.value = false
+}
+
 function plainTopic(raw: string) {
   return raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 }
@@ -298,6 +311,10 @@ async function applyQuery() {
   const local = titleMatches(typed)
   if (local.length) {
     if (local.length === 1) await openTopic(local[0])
+    else {
+      showEntries.value = true
+      clearOpened()
+    }
     return
   }
   searching.value = true
@@ -316,6 +333,8 @@ async function applyQuery() {
     }
     meaningHits.value = hits
     if (found.similar) {
+      showEntries.value = true
+      clearOpened()
       $q.notify({ message: store.t("We couldn't find an exact match. Please select one of these topics:"), type: 'info' })
       return
     }

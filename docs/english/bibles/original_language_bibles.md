@@ -13,8 +13,9 @@ BibleMate AI Desktop offers **five distinct original-language Bible modes** buil
 | **`AHGB-Par`** | **Original Parallel Bible** | Comparing original clauses directly against 2 OT + 2 NT English/Chinese translations side by side |
 | **`AHGB-Dis`** | **Original Discourse Bible** | Tracing syntax, main verbs, and embedded speech/quotations in discourse analysis |
 | **`AHGB-Lin`** | **Original Linguistic Bible** | Interactive clause-level (`c1` / `°°`) highlighting for grammatical and structural diagramming |
-| **`LXX` / `LXX-a`** | **Septuagint (Greek OT + Apocrypha)** | Left-to-right reading of the Greek Septuagint (main and alternate editions) with `wl` word tooltips and audio |
-| **`LXX-int` / `LXX-int-a`** | **Septuagint Interlinear** | Word-by-word Greek-English Septuagint interlinear aligned with `MorphologyLXX` |
+| **`ARLXX` / `ARLXX-a`** | **Accord Rahlfs Septuagint** | Left-to-right Greek Septuagint, main and alternate. Older names `LXX` and `LXX-a` still open these files. Verse audio still uses the `LXX` and `LXX-a` libraries. |
+| **`ARLXX-Int` / `ARLXX-Int-a`** | **Septuagint Interlinear** | Word-by-word Greek Septuagint interlinear. Older names `LXX-int` and `LXX-int-a` still open these files. |
+| **`ARLXX-Par` / `ARLXX-Par-a`** | **Septuagint Parallel** | Each clause can show two translations from `~/biblemate/data/clauses_lxx`. The defaults are `ABT-LXX-L` with `ABT-LXX`, and `ABT-LXX-L-a` with `ABT-LXX-a`. |
 | **`ABT-LXX` / `ABT-LXX-a`** | **English LXX Translation** | English translation aligned with `wl` tags for mutual highlighting and verse audio |
 
 ---
@@ -73,3 +74,13 @@ Across all five original-language modes:
    - Turn on **Mapped words** in Settings to write that partner beside the word. A word with no partner at your pairing score, such as אֵת or the Greek ὁ in Genesis 1:1, is marked with a dotted underline.
    - **Verse Comparison** draws the pairs in order, including one Hebrew word that translates into more than one Greek word. It follows the mapped verse, so Psalm 10:1 is set beside Septuagint Psalm 9:22, and Jeremiah 9:1 beside Septuagint Jeremiah 8:23.
    - How close a pair must be is **Septuagint pairing** in Settings. The range is 30–97 and the default is 50. A higher number keeps only the closer pairs. The same number is used for highlighting, the tooltip, the word written beside a word, and verse comparison.
+
+## Left menu
+
+**AHGB Bibles** starts on and lists AHGB, AHGB-Int, AHGB-Par, AHGB-Dis, and AHGB-Lin. **ARLXX Bibles** and **ARLXX-a Bibles** start off. Turn one on and save to list ARLXX, ARLXX-Int, and ARLXX-Par, or ARLXX-a, ARLXX-Int-a, and ARLXX-Par-a. **More Bibles** still opens every installed reader.
+
+## Reverse Interlinear on these readers
+
+With **Reverse Interlinear** on, AHGB shows the `Translation` gloss from `morphology.sqlite` after each Hebrew or Greek word. ARLXX and ARLXX-a show `RefinedTranslation` from `morphologyLXX.sqlite`. The gloss is a superscript. **Larger Interlinear** makes it the same size as the original word, after a space. A word whose gloss is empty, such as אֵת or ὁ, stays plain. AHGB-Int, AHGB-Par, AHGB-Dis, AHGB-Lin, and the Septuagint interlinear and parallel editions are not changed by this switch.
+
+In ARLXX-Par and ARLXX-Par-a, a word marked `cl` and the clause panel with the same number highlight together.

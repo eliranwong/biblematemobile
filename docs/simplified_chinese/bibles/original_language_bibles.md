@@ -13,8 +13,9 @@ BibleMate AI Desktop 提供**五种独特的原文圣经模式**，基于 **BHS5
 | **`AHGB-Par`** | **原文平行圣经 (Original Parallel Bible)** | 将原文子句与 2 部旧约＋2 部新约中英文译本直接并排对照 |
 | **`AHGB-Dis`** | **原语篇分析圣经 (Original Discourse Bible)** | 在语篇分析中追踪句法、主要动词与引语／对话结构 |
 | **`AHGB-Lin`** | **原文语言学圣经 (Original Linguistic Bible)** | 交互式子句（`c1` / `°°`）高亮，适合语法与结构图解 |
-| **`LXX` / `LXX-a`** | **七十士译本（希腊文旧约与次经）** | 从左到右阅读希腊文七十士译本（主本与异文版），支持 `wl` 悬停提示与音频 |
-| **`LXX-int` / `LXX-int-a`** | **七十士译本逐字直译** | 希腊文－英文七十士译本逐词对照，与 `MorphologyLXX` 联动 |
+| **`ARLXX` / `ARLXX-a`** | **拉尔弗斯七十士译本** | 从左到右阅读希腊文七十士译本的主本与异文。旧名称 `LXX` 和 `LXX-a` 仍会打开这些文件。经文语音仍使用 `LXX` 和 `LXX-a` 资料库。 |
+| **`ARLXX-Int` / `ARLXX-Int-a`** | **七十士译本逐词对照** | 希腊文七十士译本的逐词对照。旧名称 `LXX-int` 和 `LXX-int-a` 仍会打开这些文件。 |
+| **`ARLXX-Par` / `ARLXX-Par-a`** | **七十士译本平行本** | 每个子句可显示两套译文，资料来自 `~/biblemate/data/clauses_lxx`。默认是 `ABT-LXX-L` 与 `ABT-LXX`，异文是 `ABT-LXX-L-a` 与 `ABT-LXX-a`。 |
 | **`ABT-LXX` / `ABT-LXX-a`** | **七十士译本英文译本** | 与 `wl` 标记对齐的英文译本，支持双向高亮与经文音频 |
 
 ---
@@ -73,3 +74,13 @@ BibleMate AI Desktop 提供**五种独特的原文圣经模式**，基于 **BHS5
    - 在设置中打开**对应用词**后，对应的词会写在单词旁边。按你设定的对应分数找不到伙伴的词，例如创世记 1:1 的 אֵת 和希腊文 ὁ，会以虚线底线标出。
    - **单节译本对照**会按顺序画出这些配对，包括一个希伯来文单词对上多个希腊文单词的情况。它会跟着对应的经节走，所以诗篇 10:1 会放在七十士译本诗篇 9:22 旁边，耶利米书 9:1 会放在七十士译本耶利米书 8:23 旁边。
    - 一对词必须多接近，由设置里的**七十士译本对应**决定。范围是 30–97，默认是 50。数字越高，只保留越接近的配对。高亮、提示框、写在单词旁边的词，以及单节对照，都使用同一个数字。
+
+## 左侧菜单
+
+**AHGB 圣经**默认打开，列出 AHGB、AHGB-Int、AHGB-Par、AHGB-Dis 和 AHGB-Lin。**ARLXX 圣经**和 **ARLXX-a 圣经**默认关闭。打开并保存后，才会列出 ARLXX、ARLXX-Int、ARLXX-Par，或 ARLXX-a、ARLXX-Int-a、ARLXX-Par-a。**更多圣经**仍然可以打开每一个已安装的读本。
+
+## 这些读本上的反向逐词对照
+
+打开**反向逐词对照**后，AHGB 在每个希伯来文或希腊文单词后显示 `morphology.sqlite` 的 `Translation` 释义。ARLXX 和 ARLXX-a 显示 `morphologyLXX.sqlite` 的 `RefinedTranslation`。释义是上标。**较大逐词对照**会让释义与原文单词同样大小，并跟在一个空格之后。释义是空白的词，例如 אֵת 或 ὁ，保持原样。AHGB-Int、AHGB-Par、AHGB-Dis、AHGB-Lin，以及七十士译本的逐词对照和平行本，不受这个开关影响。
+
+在 ARLXX-Par 和 ARLXX-Par-a 里，标成 `cl` 的单词会和同一个编号的子句栏一起高亮。

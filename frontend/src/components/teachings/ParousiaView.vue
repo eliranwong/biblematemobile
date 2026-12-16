@@ -81,7 +81,7 @@ const eng: Page = {
         { title: 'One Thousand Years', verses: ['Rev 20:6'] },
         { title: 'God\'s Earthly Reign in the OT', verses: ['Ps 72:8-14', 'Isa 2:2-4', 'Dan 2:28-45', 'Mic 4:1-3', 'Zech 14:5-17', 'Isa 11:1-10'] },
         { title: 'Co-reigning with Humanity', verses: ['Gen 1:26-28', 'Ps 8:4-6', 'Heb 2:6-10'] },
-        { title: 'Priestly Kingdom as Light to Nations', verses: ['Exod 19:6', 'Isa 42:6', 'Isa 49:6'] },
+        { title: 'Priestly Kingdom as Light to Nations (OT)', verses: ['Exod 19:6', 'Isa 42:6', 'Isa 49:6'] },
         { title: 'Royal Priesthood', verses: ['1 Pet 2:9', 'Rev 1:6', 'Rev 5:10', 'Exod 19:5-6', 'Gen 1:26-28', 'Matt 19:28', 'Luke 22:30', '2 Tim 2:12', 'Rev 20', 'Rev 20:4', 'Rev 22:5'] },
         { title: 'Adam Created to Rule', verses: ['Col 1:16', 'Ps 2', 'Ps 110'] },
         { title: 'Handed Over to the Saints', verses: ['Dan 7:27'] },
@@ -126,7 +126,7 @@ const zh: Page = {
         { title: '一千年', verses: ['啟 20:6'] },
         { title: '舊約中神在地上的統治', verses: ['詩 72:8-14', '賽 2:2-4', '但 2:28-45', '彌 4:1-3', '亞 14:5-17', '賽 11:1-10'] },
         { title: '與人類共同掌權', verses: ['創 1:26-28', '詩 8:4-6', '來 2:6-10'] },
-        { title: '作為列國之光的祭司國度', verses: ['出 19:6', '賽 42:6', '賽 49:6'] },
+        { title: '舊約中作為列國之光的祭司國度', verses: ['出 19:6', '賽 42:6', '賽 49:6'] },
         { title: '君尊的祭司', verses: ['彼前 2:9', '啟 1:6', '啟 5:10', '出 19:5-6', '創 1:26-28', '太 19:28', '路 22:30', '提後 2:12', '啟 20', '啟 20:4', '啟 22:5'] },
         { title: '亞當被造是為了統治', verses: ['西 1:16', '詩 2', '詩 110'] },
         { title: '移交給聖徒', verses: ['但 7:27'] },
@@ -137,7 +137,7 @@ const zh: Page = {
     { title: '第一階段：耶穌的復活', subtitle: '初熟的果子', icon: 'church', color: 'green', sections: [{ title: '耶穌的復活', verses: ['林前 15:23'] }] },
     { title: '前奏：災後', subtitle: '大災難在降臨之前', icon: 'warning', color: 'red', sections: [
       { title: '大災難', verses: ['約 16:33', '帖前 5:2-12', '帖後 2:9-10', '啟 13:10', '啟 14:12', '可 13:19-25', '太 24:21-29', '西 1:24', '啟 1:9'] },
-      { title: '第二次再來之前', verses: ['帖後 2:1-12', '帖後 2:3', '帖前 4:17', '約一 4:3', '約二 1:7', '啟 13:1 - 啟 17:18', '啟 7:1-8'] },
+      { title: '第二次再來之前', verses: ['帖後 2:1-12', '帖後 2:3', '帖前 4:17', '約一 4:3', '約二 1:7', '啟 13:1 - 啟 17:18', '啟 7:1-8, 9, 14'] },
     ] },
     { title: '第二階段：降臨', subtitle: '信徒復活與彌賽亞統治', icon: 'flight_land', color: 'primary', sections: [
       { title: '突然的降臨', verses: ['腓 3:20', '帖前 5:1-4'] },
@@ -147,7 +147,7 @@ const zh: Page = {
     { title: '第三階段：末期', subtitle: '最終的結局', icon: 'public', color: 'purple', sections: [
       { title: '所有人的普遍復活', verses: ['約 5:29', '啟 20:4-6', '啟 20:13'] },
       { title: '最後的審判', verses: ['羅 14:10', '林後 5:10'] },
-      { title: '萬物的轉變與更新', verses: ['羅 8:19-20'] },
+      { title: '萬物/被造界的轉變與更新', verses: ['羅 8:19-20'] },
     ] },
   ],
 }

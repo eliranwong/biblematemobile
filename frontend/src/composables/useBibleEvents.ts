@@ -61,9 +61,9 @@ function showClause(raw: string) {
     return
   }
   clearClauseMark()
-  root.querySelectorAll(`.ch${key}, .c${key}`).forEach((el) => el.classList.add('bm-clause-on'))
+  root.querySelectorAll(`.ch${key}, .cl${key}, .c${key}`).forEach((el) => el.classList.add('bm-clause-on'))
   const heading = clauseHeading(root, key)
-  const firstWord = root.querySelector(`.ch${key}, .c${key}`)
+  const firstWord = root.querySelector(`.ch${key}, .cl${key}, .c${key}`)
   const target = heading || firstWord
   if (heading) heading.classList.add('bm-clause-on')
   target?.scrollIntoView({ block: 'start', behavior: 'smooth' })

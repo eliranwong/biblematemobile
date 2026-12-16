@@ -143,6 +143,10 @@ type UserSettings struct {
 	OpbNtTrans2                string            `json:"opb_nt_trans2"`
 	OdbOtTrans                 string            `json:"odb_ot_trans"`
 	OdbNtTrans                 string            `json:"odb_nt_trans"`
+	ArlxxParTrans1             string            `json:"arlxx_par_trans1"`
+	ArlxxParTrans2             string            `json:"arlxx_par_trans2"`
+	ArlxxParATrans1            string            `json:"arlxx_par_a_trans1"`
+	ArlxxParATrans2            string            `json:"arlxx_par_a_trans2"`
 	VerseComparisonMode        string            `json:"verse_comparison_mode"`
 	VerseComparisonBibles      []string          `json:"verse_comparison_bibles"`
 	ChapterComparisonMode      string            `json:"chapter_comparison_mode"`
@@ -171,6 +175,9 @@ type UserSettings struct {
 	LxxShowMappedWords         bool              `json:"lxx_show_mapped_words"`
 	ReverseInterlinear         bool              `json:"reverse_interlinear"`
 	BiggerInterlinear          bool              `json:"bigger_interlinear"`
+	ShowAhgbBibles             bool              `json:"show_ahgb_bibles"`
+	ShowArlxxBibles            bool              `json:"show_arlxx_bibles"`
+	ShowArlxxABibles           bool              `json:"show_arlxx_a_bibles"`
 	Notes                      bool              `json:"notes"`
 	SearchCaseSensitivity      bool              `json:"search_case_sensitivity"`
 	SearchMode                 int               `json:"search_mode"`
@@ -235,6 +242,10 @@ func DefaultUserSettings() UserSettings {
 		OpbNtTrans2:             "NET",
 		OdbOtTrans:              "NET",
 		OdbNtTrans:              "NET",
+		ArlxxParTrans1:          "ABT-LXX-L",
+		ArlxxParTrans2:          "ABT-LXX",
+		ArlxxParATrans1:         "ABT-LXX-L-a",
+		ArlxxParATrans2:         "ABT-LXX-a",
 		VerseComparisonMode:     "default",
 		VerseComparisonBibles:   []string{},
 		ChapterComparisonMode:   "default",
@@ -256,6 +267,9 @@ func DefaultUserSettings() UserSettings {
 		LxxShowMappedWords:      false,
 		ReverseInterlinear:      false,
 		BiggerInterlinear:       false,
+		ShowAhgbBibles:          true,
+		ShowArlxxBibles:         false,
+		ShowArlxxABibles:        false,
 		Notes:                   true,
 		SearchMode:              1,
 		TopSimilarEntries:       5,
@@ -302,6 +316,7 @@ type Manager struct {
 	BiblesCustom       map[string]ResourceEntry
 	Clauses            map[string]string
 	ClausesCustom      map[string]string
+	ClausesLXX         map[string]string
 	Commentaries       map[string]ResourceEntry
 	CommentariesCustom map[string]ResourceEntry
 	Lexicons           map[string]string
@@ -341,6 +356,7 @@ func NewManagerWithBaseDir(userDir string) *Manager {
 		BiblesCustom:       map[string]ResourceEntry{},
 		Clauses:            map[string]string{},
 		ClausesCustom:      map[string]string{},
+		ClausesLXX:         map[string]string{},
 		Commentaries:       map[string]ResourceEntry{},
 		CommentariesCustom: map[string]ResourceEntry{},
 		Lexicons:           map[string]string{},
@@ -364,6 +380,7 @@ func (m *Manager) LoadSettings() {
 	defer m.mu.Unlock()
 	if raw, err := os.ReadFile(m.SettingsPath); err == nil {
 		_ = json.Unmarshal(raw, &m.Settings)
+		fillMissingMenuToggles(raw, &m.Settings)
 		sanitizeBibleFields(&m.Settings)
 	} else {
 		_ = m.saveSettingsLocked()
@@ -406,6 +423,18 @@ func RenameBible(abb string) string {
 		return "AHGB-Dis"
 	case "OLB":
 		return "AHGB-Lin"
+	case "LXX":
+		return "ARLXX"
+	case "LXX-a":
+		return "ARLXX-a"
+	case "LXX-int", "LXX-Int", "ARLXX-int":
+		return "ARLXX-Int"
+	case "LXX-int-a", "LXX-Int-a", "ARLXX-int-a":
+		return "ARLXX-Int-a"
+	case "ARLXX-par":
+		return "ARLXX-Par"
+	case "ARLXX-par-a":
+		return "ARLXX-Par-a"
 	default:
 		return strings.TrimSpace(abb)
 	}
@@ -421,17 +450,31 @@ func IsOriginalReader(abb string) bool {
 	}
 }
 
-// IsOriginalChapter reports a chapter whose HTML lives in data/original.
-func IsOriginalChapter(abb string) bool {
-	if IsOriginalReader(abb) {
-		return true
-	}
-	switch abb {
-	case "LXX", "LXX-a", "LXX-int", "LXX-int-a":
+// IsSeptuagintReader reports an Accord Rahlfs Septuagint file in data/original.
+func IsSeptuagintReader(abb string) bool {
+	switch RenameBible(abb) {
+	case "ARLXX", "ARLXX-a", "ARLXX-Int", "ARLXX-Int-a", "ARLXX-Par", "ARLXX-Par-a":
 		return true
 	default:
 		return false
 	}
+}
+
+// SeptuagintAudioModule is the verse-audio folder for a Septuagint reader.
+// The audio libraries are still named LXX and LXX-a.
+func SeptuagintAudioModule(abb string) string {
+	if !IsSeptuagintReader(abb) {
+		return ""
+	}
+	if strings.HasSuffix(strings.ToLower(RenameBible(abb)), "-a") {
+		return "LXX-a"
+	}
+	return "LXX"
+}
+
+// IsOriginalChapter reports a chapter whose HTML lives in data/original.
+func IsOriginalChapter(abb string) bool {
+	return IsOriginalReader(abb) || IsSeptuagintReader(abb)
 }
 
 func renameBibleList(list []string) []string {
@@ -457,6 +500,10 @@ func renameBibleLabel(label, code string) string {
 		{"OPB", "AHGB-Par"},
 		{"ODB", "AHGB-Dis"},
 		{"OLB", "AHGB-Lin"},
+		{"LXX-int-a", "ARLXX-Int-a"},
+		{"LXX-int", "ARLXX-Int"},
+		{"LXX-a", "ARLXX-a"},
+		{"LXX", "ARLXX"},
 	} {
 		if label == pair[0] || strings.HasPrefix(label, pair[0]+" ") {
 			return pair[1] + label[len(pair[0]):]
@@ -481,7 +528,40 @@ func fixBibleRow(row map[string]any) {
 	}
 }
 
+// fillMissingMenuToggles turns AHGB on when a saved file has no choice yet.
+// A bool that is absent unmarshals as false, which would hide that group.
+// ARLXX and ARLXX-a stay off until a saved true turns them on.
+func fillMissingMenuToggles(raw []byte, s *UserSettings) {
+	var present map[string]json.RawMessage
+	if json.Unmarshal(raw, &present) != nil {
+		return
+	}
+	if _, ok := present["show_ahgb_bibles"]; !ok {
+		s.ShowAhgbBibles = true
+	}
+}
+
 func sanitizeBibleFields(s *UserSettings) {
+	if s.ArlxxParTrans1 == "" && s.ArlxxParTrans2 == "" || s.ArlxxParTrans1 == "ABT-LXX" && s.ArlxxParTrans2 == "ABT-LXX-L" {
+		s.ArlxxParTrans1 = "ABT-LXX-L"
+		s.ArlxxParTrans2 = "ABT-LXX"
+	}
+	if s.ArlxxParTrans1 == "" {
+		s.ArlxxParTrans1 = "ABT-LXX-L"
+	}
+	if s.ArlxxParTrans2 == "" {
+		s.ArlxxParTrans2 = "ABT-LXX"
+	}
+	if s.ArlxxParATrans1 == "" && s.ArlxxParATrans2 == "" || s.ArlxxParATrans1 == "ABT-LXX-a" && s.ArlxxParATrans2 == "ABT-LXX-L-a" {
+		s.ArlxxParATrans1 = "ABT-LXX-L-a"
+		s.ArlxxParATrans2 = "ABT-LXX-a"
+	}
+	if s.ArlxxParATrans1 == "" {
+		s.ArlxxParATrans1 = "ABT-LXX-L-a"
+	}
+	if s.ArlxxParATrans2 == "" {
+		s.ArlxxParATrans2 = "ABT-LXX-a"
+	}
 	s.PrimaryBible = RenameBible(s.PrimaryBible)
 	s.SecondaryBible = RenameBible(s.SecondaryBible)
 	s.VerseComparisonBibles = renameBibleList(s.VerseComparisonBibles)
@@ -597,6 +677,7 @@ func (m *Manager) ScanResources() {
 	m.BiblesCustom = scanBibles(filepath.Join(m.CustomDir, "bibles"))
 	m.Clauses = scanExtMap(filepath.Join(m.DataDir, "clauses"), ".clause")
 	m.ClausesCustom = scanExtMap(filepath.Join(m.CustomDir, "clauses"), ".clause")
+	m.ClausesLXX = scanExtMap(filepath.Join(m.DataDir, "clauses_lxx"), ".clause")
 	m.Commentaries = scanCommentaries(filepath.Join(m.DataDir, "commentaries"))
 	m.CommentariesCustom = scanCommentaries(filepath.Join(m.CustomDir, "commentaries"))
 	m.Lexicons = scanExtMap(filepath.Join(m.DataDir, "lexicons"), ".lexicon")
@@ -718,7 +799,7 @@ func (m *Manager) GetBibleVersionList(custom bool) []string {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	set := map[string]bool{}
-	for _, orig := range []string{"AHGB", "AHGB-Int", "AHGB-Par", "AHGB-Dis", "AHGB-Lin", "LXX", "LXX-a", "LXX-int", "LXX-int-a"} {
+	for _, orig := range []string{"AHGB", "AHGB-Int", "AHGB-Par", "AHGB-Dis", "AHGB-Lin", "ARLXX", "ARLXX-a", "ARLXX-Int", "ARLXX-Int-a", "ARLXX-Par", "ARLXX-Par-a"} {
 		if _, err := os.Stat(m.GetOriginalDBPath(orig)); err == nil {
 			set[orig] = true
 		}
@@ -759,7 +840,7 @@ func (m *Manager) GetBiblePath(abb string, custom bool) string {
 			return p
 		}
 		return ""
-	case "LXX", "LXX-a", "LXX-int", "LXX-int-a":
+	case "ARLXX", "ARLXX-a", "ARLXX-Int", "ARLXX-Int-a", "ARLXX-Par", "ARLXX-Par-a":
 		p := m.GetOriginalDBPath(abb)
 		if _, err := os.Stat(p); err == nil {
 			return p
@@ -797,14 +878,18 @@ func (m *Manager) GetBibleVersionName(abb string, custom bool) string {
 		return title
 	}
 	switch abb {
-	case "LXX":
-		return "Septuagint (LXX)"
-	case "LXX-a":
-		return "Septuagint Alternate (LXX-a)"
-	case "LXX-int":
-		return "Septuagint Interlinear (LXX-int)"
-	case "LXX-int-a":
-		return "Septuagint Interlinear Alternate (LXX-int-a)"
+	case "ARLXX":
+		return "Accord Rahlfs Septuagint"
+	case "ARLXX-a":
+		return "Accord Rahlfs Septuagint [alternate]"
+	case "ARLXX-Int":
+		return "Accord Rahlfs Septuagint (Interlinear Edition)"
+	case "ARLXX-Int-a":
+		return "Accord Rahlfs Septuagint [alternate] (Interlinear Edition)"
+	case "ARLXX-Par":
+		return "Accord Rahlfs Septuagint (Parallel Edition)"
+	case "ARLXX-Par-a":
+		return "Accord Rahlfs Septuagint [alternate] (Parallel Edition)"
 	}
 	return abb
 }
@@ -827,6 +912,27 @@ func (m *Manager) GetClauseVersionList(custom bool) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+func (m *Manager) LXXClauseLists() (main []string, alternate []string) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for name := range m.ClausesLXX {
+		if strings.HasSuffix(strings.ToLower(name), "-a") {
+			alternate = append(alternate, name)
+		} else {
+			main = append(main, name)
+		}
+	}
+	sort.Strings(main)
+	sort.Strings(alternate)
+	return main, alternate
+}
+
+func (m *Manager) GetLXXClausePath(abb string) string {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.ClausesLXX[abb]
 }
 
 func (m *Manager) GetClausePath(abb string, custom bool) string {

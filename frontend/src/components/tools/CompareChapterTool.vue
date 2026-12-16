@@ -119,7 +119,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { activeTranslation, bookListLabel, bookMatches, chapterComparisonBibles, isOriginalTextBible, labeledBibleOptions, optionCode } from '../../utils/bibleOptions'
+import { activeTranslation, bookListLabel, bookMatches, chapterComparisonBibles, labeledBibleOptions, optionCode } from '../../utils/bibleOptions'
 import { wordDiff } from '../../utils/wordDiff'
 import { decorateLXXWords, decorateReverseInterlinear, lxxMinConf, setLXXPairs, type LXXPair, type RevGloss } from '../../composables/lxxHighlight'
 
@@ -245,13 +245,12 @@ async function load() {
 
 async function decorateCompareWords() {
   decorateLXXWords(compareRoot.value, store.settings.lxx_show_mapped_words === true)
-  const bible = selectedBibles.value.find((name) => !isOriginalTextBible(name)) || ''
-  if (!bible || store.settings.reverse_interlinear !== true) {
-    decorateReverseInterlinear(compareRoot.value, [], false)
-    return
-  }
-  const forms = (await callGo<RevGloss[]>('GetReverseInterlinear', bible, props.tab.b, props.tab.c)) || []
-  decorateReverseInterlinear(compareRoot.value, forms, true)
+  decorateReverseInterlinear(compareRoot.value, [], false)
+  if (store.settings.reverse_interlinear !== true) return
+  await Promise.all(selectedBibles.value.map(async (bible) => {
+    const forms = (await callGo<RevGloss[]>('GetReverseInterlinear', bible, props.tab.b, props.tab.c)) || []
+    decorateReverseInterlinear(compareRoot.value, forms, true, bible)
+  }))
 }
 
 function scrollToOpenVerse() {

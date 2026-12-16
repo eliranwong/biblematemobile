@@ -1,5 +1,5 @@
 export const originalBibleOrder = ['AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin']
-export const lxxBibleOrder = ['LXX', 'LXX-a', 'LXX-int', 'LXX-int-a']
+export const lxxBibleOrder = ['ARLXX', 'ARLXX-a', 'ARLXX-Int', 'ARLXX-Int-a', 'ARLXX-Par', 'ARLXX-Par-a']
 
 const legacyOriginal = new Set(['ORB', 'OIB', 'OPB', 'ODB', 'OLB', 'OHGB', 'OHGBi'])
 
@@ -26,13 +26,53 @@ export function renameBible(name: string) {
       return 'AHGB-Dis'
     case 'OLB':
       return 'AHGB-Lin'
+    case 'LXX':
+      return 'ARLXX'
+    case 'LXX-a':
+      return 'ARLXX-a'
+    case 'LXX-int':
+    case 'LXX-Int':
+    case 'ARLXX-int':
+      return 'ARLXX-Int'
+    case 'LXX-int-a':
+    case 'LXX-Int-a':
+    case 'ARLXX-int-a':
+      return 'ARLXX-Int-a'
+    case 'ARLXX-par':
+      return 'ARLXX-Par'
+    case 'ARLXX-par-a':
+      return 'ARLXX-Par-a'
     default:
       return name
   }
 }
 
+export function isSeptuagintReader(name: string) {
+  switch (renameBible(name)) {
+    case 'ARLXX':
+    case 'ARLXX-a':
+    case 'ARLXX-Int':
+    case 'ARLXX-Int-a':
+    case 'ARLXX-Par':
+    case 'ARLXX-Par-a':
+      return true
+    default:
+      return false
+  }
+}
+
+export function isOriginalChapterBible(name: string) {
+  const named = renameBible(name)
+  return originalBibleOrder.includes(named) || isSeptuagintReader(named)
+}
+
+export function septuagintAudioModule(name: string) {
+  if (!isSeptuagintReader(name)) return ''
+  return renameBible(name).toLowerCase().endsWith('-a') ? 'LXX-a' : 'LXX'
+}
+
 export function isOriginalTextBible(name: string) {
-  return originalTextBibles.has(name || '')
+  return originalTextBibles.has(renameBible(name || ''))
 }
 const originalGroupOrder = [...originalBibleOrder, ...lxxBibleOrder]
 
@@ -42,10 +82,12 @@ const originalBibleLabels: Record<string, string> = {
   'AHGB-Par': 'Accord Hebrew-Greek Bible (Parallel Edition)',
   'AHGB-Dis': 'Accord Hebrew-Greek Bible (Discourse Edition)',
   'AHGB-Lin': 'Accord Hebrew-Greek Bible (Linguistic Edition)',
-  LXX: 'Septuagint (LXX)',
-  'LXX-a': 'Septuagint Alternate (LXX-a)',
-  'LXX-int': 'Septuagint Interlinear (LXX-int)',
-  'LXX-int-a': 'Septuagint Interlinear Alternate (LXX-int-a)',
+  ARLXX: 'Accord Rahlfs Septuagint',
+  'ARLXX-a': 'Accord Rahlfs Septuagint [alternate]',
+  'ARLXX-Int': 'Accord Rahlfs Septuagint (Interlinear Edition)',
+  'ARLXX-Int-a': 'Accord Rahlfs Septuagint [alternate] (Interlinear Edition)',
+  'ARLXX-Par': 'Accord Rahlfs Septuagint (Parallel Edition)',
+  'ARLXX-Par-a': 'Accord Rahlfs Septuagint [alternate] (Parallel Edition)',
 }
 
 export function chapterComparisonBibles(opts: {

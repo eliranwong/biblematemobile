@@ -3422,6 +3422,64 @@ func verseInBook(b, c, v int) bool {
 	return max < 1 || v <= max
 }
 
+// regBeyondSamuel reads 2 Reg. iv. 16 as 2 Kings. Gill cites that verse from
+// Romans 9:9, and 2 Samuel 4 ends at verse 12. 1 Reg. 17:39 stays 1 Samuel.
+func regBeyondSamuel(name string, book, chapter, verse int) int {
+	if book != 9 && book != 10 {
+		return book
+	}
+	if !strings.EqualFold(strings.Trim(strings.TrimSpace(name), "."), "Reg") {
+		return book
+	}
+	if citationFits(book, chapter, verse) {
+		return book
+	}
+	kings := book + 2
+	if citationFits(kings, chapter, verse) {
+		return kings
+	}
+	return book
+}
+
+// judgesBeyondJude reads Jud. v. 19 as Judges. Gill cites that verse from
+// Matthew 6, and Jude has only one chapter. Jud. 1:13 stays Jude. A Josephus
+// line such as De Bell. Jud. iii. 10 stays text.
+func judgesBeyondJude(content string, at int, name string, book, chapter, verse int) int {
+	if book != 65 || chapter < 2 {
+		return book
+	}
+	if !strings.EqualFold(strings.Trim(strings.TrimSpace(name), "."), "Jud") {
+		return book
+	}
+	if judClassicalContext(content, at) {
+		return book
+	}
+	if citationFits(7, chapter, verse) {
+		return 7
+	}
+	return book
+}
+
+func judClassicalContext(content string, at int) bool {
+	from := at - 48
+	if from < 0 {
+		from = 0
+	}
+	pre := strings.ToLower(content[from:at])
+	return strings.Contains(pre, "test") || strings.Contains(pre, "patr") || strings.Contains(pre, "judith") || strings.Contains(pre, "bell")
+}
+
+func citationFits(book, chapter, verse int) bool {
+	if chapter < 1 || verse < 1 {
+		return false
+	}
+	if n := parser.GetChaptersCount(book); n > 0 && chapter > n {
+		return false
+	}
+	n := parser.GetVersesCount(book, chapter)
+	return n > 0 && verse <= n
+}
+
 // bcvElemRe matches a verse link through its closing tag. citeContRe matches
 // the same book continued as "to 7:28", "and 14:21", or ", 26:28". citeGapRe
 // matches the same book after a short note, such as "ff., 44:1". citeSpanRe
@@ -6271,8 +6329,27 @@ func FetchDataEntry(dbPath, table, path string) string {
 	_ = conn.QueryRow(fmt.Sprintf("SELECT content FROM %s WHERE path=? LIMIT 1", table), path).Scan(&content)
 	if strings.TrimSpace(content) != "" {
 		content = parser.NewVerseParser("eng").ParseText(content)
+		// A Traditional or Simplified article also contains plain citations
+		// such as 羅馬書 11:36. The English pass leaves those as text.
+		if lang := studyArticleLang(table); lang != "" {
+			content = parser.NewVerseParser(lang).ParseText(content)
+			// The stored line often kept only the closing tag, as in 羅馬書 11:36</a>.
+			content = strings.ReplaceAll(content, "</ref></a>", "</ref>")
+			content = strings.ReplaceAll(content, "</ref></u>", "</ref>")
+		}
 	}
 	return PrepareStudyHTML(content)
+}
+
+func studyArticleLang(table string) string {
+	switch {
+	case strings.HasSuffix(table, "_tc"):
+		return "tc"
+	case strings.HasSuffix(table, "_sc"):
+		return "sc"
+	default:
+		return ""
+	}
 }
 
 type StudyHit struct {
@@ -6753,13 +6830,17 @@ func linkRomanChapterCites(content string) string {
 			continue
 		}
 		chapter := romanChapterNumber(content[m[6]:m[7]])
-		if chapter < 1 || chapter > parser.GetChaptersCount(book) {
-			continue
-		}
 		verse := 1
 		hasVerse := m[8] >= 0
 		if hasVerse {
 			verse, _ = strconv.Atoi(content[m[8]:m[9]])
+		}
+		book = regBeyondSamuel(content[m[4]:m[5]], book, chapter, verse)
+		book = judgesBeyondJude(content, m[0], content[m[4]:m[5]], book, chapter, verse)
+		if chapter < 1 || chapter > parser.GetChaptersCount(book) {
+			continue
+		}
+		if hasVerse {
 			if !verseInBook(book, chapter, verse) {
 				continue
 			}

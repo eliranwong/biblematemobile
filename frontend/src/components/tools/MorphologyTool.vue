@@ -127,7 +127,7 @@ const searchBibles = computed(() => {
 })
 const lxxSearchBibles = computed(() => {
   const installed = store.resources.bibles || []
-  const preferred = ['LXX', 'LXX-a', 'LXX-int', 'LXX-int-a', 'ABT-LXX', 'ABT-LXX-a']
+  const preferred = ['ARLXX', 'ARLXX-a', 'ARLXX-Int', 'ARLXX-Int-a', 'ARLXX-Par', 'ARLXX-Par-a', 'ABT-LXX', 'ABT-LXX-a']
   const out: string[] = []
   const current = readerBible.value
   if (isLXXBible(current) && installed.includes(current)) out.push(current)
@@ -137,7 +137,7 @@ const lxxSearchBibles = computed(() => {
   for (const name of installed) {
     if (isLXXBible(name) && !out.includes(name)) out.push(name)
   }
-  return out.length ? out : ['LXX']
+  return out.length ? out : ['ARLXX']
 })
 
 function isHebrew(w: MorphWord) {
