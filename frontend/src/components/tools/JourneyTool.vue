@@ -151,7 +151,7 @@ const totalLabel = computed(() => {
 
 const chapterLabel = computed(() => {
   const { b, c } = store.currentBCV
-  if (!b || !c) return store.t('Add this chapter')
+  if (!(b > 0) || !(c >= 0)) return store.t('Add this chapter')
   return `${store.t('Add this chapter')}: ${store.bookName(b)} ${c}`
 })
 
@@ -249,7 +249,7 @@ function onEnter() {
 
 async function addChapter() {
   const { b, c } = store.currentBCV
-  if (!b || !c) return
+  if (!(b > 0) || !(c >= 0)) return
   const ref = `${store.bookName(b, true)} ${c}`
   loading.value = true
   try {

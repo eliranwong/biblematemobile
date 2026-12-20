@@ -2,6 +2,7 @@ package db
 
 import (
 	"fmt"
+	"html"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -126,12 +127,120 @@ func GetBibleChapter(dbPath string, b, c int) (string, error) {
 // Psalm 151 is stored as Psalms 151, so its markers say v19.151.1 until this rewrites them to v86.1.1.
 var chapterVerseIDRe = regexp.MustCompile(`id="v\d+\.\d+\.`)
 
-func retargetChapterVerseIDs(html string, b, c int) string {
-	if html == "" || b < 1 || c < 1 {
-		return html
+func retargetChapterVerseIDs(chapterHTML string, b, c int) string {
+	if chapterHTML == "" || b < 1 || c < 1 {
+		return chapterHTML
 	}
-	return chapterVerseIDRe.ReplaceAllString(html, fmt.Sprintf(`id="v%d.%d.`, b, c))
+	return chapterVerseIDRe.ReplaceAllString(chapterHTML, fmt.Sprintf(`id="v%d.%d.`, b, c))
 }
+
+// ReadWordNote returns the word card stored in an LXX or SBLGNT Note table.
+func ReadWordNote(dbPath, entry string) string {
+	if dbPath == "" || strings.TrimSpace(entry) == "" {
+		return ""
+	}
+	conn, err := OpenReadOnly(dbPath)
+	if err != nil {
+		return ""
+	}
+	var content string
+	if err := conn.QueryRow(`SELECT content FROM Note WHERE path=? LIMIT 1`, strings.TrimSpace(entry)).Scan(&content); err != nil {
+		return ""
+	}
+	return content
+}
+
+// WordNoteAudioHTML is a player for the recording of a Septuagint word.
+// The note id is l plus the morphology word id, as in l1. A Strong's-style
+// L code and a numeric SBL note are left alone.
+func WordNoteAudioHTML(dataDir, bible, path string) string {
+	path = strings.TrimSpace(path)
+	if len(path) < 2 || path[0] != 'l' {
+		return ""
+	}
+	wordID, err := strconv.Atoi(path[1:])
+	if err != nil || wordID < 1 {
+		return ""
+	}
+	source := "main"
+	if LXXAlternate(bible) {
+		source = "alternate"
+	}
+	conn, err := OpenReadOnly(filepath.Join(dataDir, "morphologyLXX.sqlite"))
+	if err != nil {
+		return ""
+	}
+	var book, chapter, verse int
+	if err := conn.QueryRow(`SELECT Book, Chapter, Verse FROM morphology WHERE WordID=? AND Source=? LIMIT 1`, wordID, source).Scan(&book, &chapter, &verse); err != nil || book < 1 || chapter < 0 || verse < 1 {
+		return ""
+	}
+	audioMod := "LXX"
+	urlPrefix := "/lxx_audio"
+	if source == "alternate" {
+		audioMod = "LXX-a"
+		urlPrefix = "/lxx_a_audio"
+	}
+	file := fmt.Sprintf("%s_%d_%d_%d_%d.mp3", audioMod, book, chapter, verse, wordID)
+	disk := filepath.Join(dataDir, "audio", "bibles", audioMod, "default", fmt.Sprintf("%d_%d", book, chapter), file)
+	if _, err := os.Stat(disk); err != nil {
+		return ""
+	}
+	src := fmt.Sprintf("%s/%d_%d/%s", urlPrefix, book, chapter, file)
+	return `<br><audio controls style="margin-top: 4px;"><source src="` + src + `" type="audio/mpeg"></audio>`
+}
+
+// sblStrongSearchRe matches a Strong's number stored as a Bible search.
+// S976 is G976. A five-digit SBL lexeme id, such as S70971, stays a verse search.
+var sblStrongSearchRe = regexp.MustCompile(`searchBible\('([^']*)',\s*'S(\d{1,4})'\)`)
+
+// LinkSBLStrong opens the Greek lexicon for a Strong's number on an SBL word card.
+func LinkSBLStrong(note string) string {
+	if !strings.Contains(note, "searchBible(") {
+		return note
+	}
+	return sblStrongSearchRe.ReplaceAllString(note, `lex('G$2')`)
+}
+
+// ParsingDescription reads the gloss stored beside a Septuagint parsing code,
+// such as N.NS beside "noun, Nom Sing". The code is a bound lookup.
+func ParsingDescription(dbPath, code string) string {
+	code = strings.TrimSpace(code)
+	if dbPath == "" || !morphCodeRe.MatchString(code) {
+		return ""
+	}
+	key := dbPath + "\x00" + code
+	if cached, ok := parsingDescCache.Load(key); ok {
+		return cached.(string)
+	}
+	conn, err := OpenReadOnly(dbPath)
+	if err != nil {
+		return ""
+	}
+	var content string
+	needle := "lxxmorph('" + code + "')"
+	if err := conn.QueryRow(`SELECT content FROM Note WHERE instr(content, ?) > 0 LIMIT 1`, needle).Scan(&content); err != nil {
+		return ""
+	}
+	const openTag = "<mdesc>"
+	i := strings.Index(content, openTag)
+	if i < 0 {
+		return ""
+	}
+	rest := content[i+len(openTag):]
+	j := strings.Index(rest, "</mdesc>")
+	if j < 0 {
+		return ""
+	}
+	desc := strings.TrimSpace(rest[:j])
+	if desc == "" {
+		return ""
+	}
+	got := "<b>" + html.EscapeString(code) + "</b><br>" + html.EscapeString(desc)
+	parsingDescCache.Store(key, got)
+	return got
+}
+
+var parsingDescCache sync.Map
 
 func readBibleTableChapter(dbPath string, b, c int) string {
 	conn, err := OpenReadOnly(dbPath)
@@ -159,6 +268,53 @@ func chapterIsStored(dbPath string, b, c int) bool {
 	}
 	rows, err := readBibleChapterVerses(dbPath, b, c)
 	return err == nil && len(rows) > 0
+}
+
+// SeptuagintStoresEsdrasA reports that this file keeps 1 Esdras in book 77.
+func SeptuagintStoresEsdrasA(dbPath string) bool {
+	_, _, ok := storedEsdrasA(dbPath, 76, 1)
+	return ok
+}
+
+// StoredEsdrasChapter is the stored book and chapter for a 1 Esdras citation.
+func StoredEsdrasChapter(dbPath string, b, c int) (int, int, bool) {
+	return storedEsdrasA(dbPath, b, c)
+}
+
+// citeStoredEsdras shows a Septuagint search hit as 1 Esdras.
+// The file stores that text at book 77. Citations and the book name use book 76.
+func citeStoredEsdras(out *bibleSearchOutput) {
+	if out == nil {
+		return
+	}
+	if n := out.BookCounts[77]; n > 0 {
+		out.BookCounts[76] += n
+		delete(out.BookCounts, 77)
+	}
+	if n := out.HitCounts[77]; n > 0 {
+		out.HitCounts[76] += n
+		delete(out.HitCounts, 77)
+	}
+	moveEsdrasKey(out.ChapterCounts)
+	moveEsdrasKey(out.HitChapterCounts)
+	for i := range out.Hits {
+		if out.Hits[i].Book == 77 && out.Hits[i].Chapter >= 1 && out.Hits[i].Chapter <= 9 {
+			out.Hits[i].Book = 76
+		}
+	}
+}
+
+func moveEsdrasKey(counts map[string]int) {
+	if counts == nil {
+		return
+	}
+	for key, n := range counts {
+		if len(key) < 3 || key[:3] != "77:" {
+			continue
+		}
+		counts["76:"+key[3:]] += n
+		delete(counts, key)
+	}
 }
 
 // storedEsdrasA is where the Septuagint files keep 1 Esdras.
@@ -362,6 +518,11 @@ func withStoredFallbacks(dbPath string, books []int) []int {
 	}
 	added := false
 	for _, b := range []int{72, 76, 85, 86, 192} {
+		// Book 77 in these Septuagint files is 1 Esdras. Listing book 76 as well
+		// showed the same nine chapters a second time, under the name 2 Esdras.
+		if b == 76 && have[77] && fallbackBookListed(dbPath, 76) {
+			continue
+		}
 		if have[b] || !fallbackBookListed(dbPath, b) {
 			continue
 		}
@@ -519,6 +680,7 @@ var (
 	clBlockRe        = regexp.MustCompile(`(?s)<cl[^>]*>.*?</cl>`)
 	otClauseIDRe     = regexp.MustCompile(`class="[^"]*\bch(\d+)\b`)
 	ntClauseIDRe     = regexp.MustCompile(`<cl id="c(\d+)"`)
+	lxxClauseClassRe = regexp.MustCompile(`class="[^"]*\bcl(\d+)\b`)
 	discourseTransRe = regexp.MustCompile(`(?s)(<vid id="v\d+\.\d+\.(\d+)"[^>]*>.*?</vid>\s*)<trans></trans>`)
 )
 
@@ -588,7 +750,8 @@ func WrapDiscourseTranslation(content string) string {
 }
 
 // InjectLXXParallelClauses fills the two translation lines in ARLXX-Par.
-// The clause number is the panel id, such as c0, which is the Septuagint ClauseID.
+// ARLXX-Par-a numbers the panel, such as <cl id="c17722">.
+// ARLXX-Par numbers the Greek word, such as class="cl0". That number is the Septuagint ClauseID.
 func InjectLXXParallelClauses(content, clauseDB1, clauseDB2 string, b, c int) string {
 	return injectParallelClauses(content, clauseDB1, clauseDB2, b, c, true)
 }
@@ -613,6 +776,9 @@ func injectParallelClauses(content, clauseDB1, clauseDB2 string, b, c int, lxx b
 	}
 	return clBlockRe.ReplaceAllStringFunc(content, func(block string) string {
 		m := cidRe.FindStringSubmatch(block)
+		if lxx && len(m) < 2 {
+			m = lxxClauseClassRe.FindStringSubmatch(block)
+		}
 		if len(m) < 2 {
 			return block
 		}
@@ -628,7 +794,9 @@ var (
 	// Hebrew stem names use a curly quote (hif‘il, pi“el) and an infinitive
 	// construct uses parentheses. Those characters are data, not SQL.
 	morphLikeRe = regexp.MustCompile(`^[%_,a-zA-Z0-9 \-()‘’“”]+$`)
-	morphCodeRe = regexp.MustCompile(`^[A-Za-z0-9.]+$`)
+	// A Greek parsing code uses hyphens, as in N-DSF. A Septuagint code can also
+	// join two tags with + or /, as in C+RP.NS or N.G/D. The code is a bound value.
+	morphCodeRe = regexp.MustCompile(`^[A-Za-z0-9.+/-]+$`)
 )
 
 // IsMorphologyQuery reports a morphology search such as "E70001|preposition,%".
@@ -924,6 +1092,9 @@ func SearchBibleContent(
 			defer wg.Done()
 			abb := strings.TrimSuffix(filepath.Base(dp), ".bible")
 			out := searchSingleBible(dp, bookFilter, matcher, versesLimit, uncapped, htmlOut)
+			if SeptuagintStoresEsdrasA(dp) {
+				citeStoredEsdras(&out)
+			}
 			local := dbRes{
 				rows: make([]SearchVerseResult, 0, len(out.Hits)),
 				bc:   out.BookCounts,
@@ -1020,7 +1191,9 @@ func uniqueVerseRefs(refs [][3]int) [][3]int {
 	seen := map[[3]int]bool{}
 	out := make([][3]int, 0, len(refs))
 	for _, r := range refs {
-		if r[0] <= 0 || r[1] <= 0 || r[2] <= 0 || seen[r] {
+		// Book 0 is the version title. Chapter 0 is the Septuagint preface,
+		// and verse 0 is an inscription such as the heading of an ode.
+		if r[0] <= 0 || r[1] < 0 || r[2] < 0 || seen[r] {
 			continue
 		}
 		seen[r] = true
@@ -1095,7 +1268,7 @@ func FetchVersesByRef(dbPath, bibleAbb, lang string, refs [][3]int) []SearchVers
 	p := parser.NewVerseParser(lang)
 	seen := map[[3]int]bool{}
 	for _, r := range refs {
-		if r[0] <= 0 || r[1] <= 0 || r[2] <= 0 || seen[r] {
+		if r[0] <= 0 || r[1] < 0 || r[2] < 0 || seen[r] {
 			continue
 		}
 		seen[r] = true

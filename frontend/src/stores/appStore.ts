@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { Dark, setCssVar } from 'quasar'
 import { callGo } from '../bridge/wails'
-import { activeTranslation, bibleCode, originalBibleOrder, renameBible } from '../utils/bibleOptions'
+import { activeTranslation, bibleCode, bibleContainingBook, originalBibleOrder, renameBible } from '../utils/bibleOptions'
 
 export interface AgentQuote {
   label: string
@@ -30,6 +30,23 @@ export interface NavSpot {
   c: number
   v: number
   query?: string
+}
+
+function defaultTabCount(value: unknown) {
+  const n = Number(value)
+  if (!Number.isFinite(n) || n < 1) return 3
+  return Math.min(10, Math.round(n))
+}
+
+function neighborInList(ids: number[], current: number, dir: number) {
+  const at = ids.indexOf(current)
+  if (at >= 0) {
+    const next = at + dir
+    return next >= 0 && next < ids.length ? next : -1
+  }
+  if (dir > 0) return ids.findIndex((n) => n > current)
+  for (let i = ids.length - 1; i >= 0; i--) if (ids[i] < current) return i
+  return -1
 }
 
 const defaultTabKey: Record<string, string> = {
@@ -103,6 +120,12 @@ function assignUniqueTabIds(tabs: TabItem[], prefix: string) {
   return n
 }
 
+function savedActiveTab(tabs: TabItem[], saved: unknown) {
+  const id = typeof saved === 'string' ? saved : ''
+  if (id && tabs.some((tab) => tab.id === id)) return id
+  return tabs[0]?.id || ''
+}
+
 export const useAppStore = defineStore('app', {
   state: () => ({
     ready: false,
@@ -139,6 +162,7 @@ export const useAppStore = defineStore('app', {
     highlightPalette: {} as Record<string, any>,
     crBooks: {} as Record<string, number>,
     bibleBooksCache: {} as Record<string, number[]>,
+    esdrasAs77: {} as Record<string, boolean>,
     area1Tabs: [] as TabItem[],
     area2Tabs: [] as TabItem[],
     activeArea1Tab: 'tab1_1',
@@ -177,7 +201,7 @@ export const useAppStore = defineStore('app', {
     },
     currentBCV(state): { b: number; c: number; v: number } {
       const t = state.area1Tabs.find((x) => x.id === state.activeArea1Tab)
-      return { b: t?.b || 1, c: t?.c || 1, v: t?.v || 1 }
+      return { b: t?.b || 1, c: t?.c === 0 ? 0 : (t?.c || 1), v: t?.v === 0 ? 0 : (t?.v || 1) }
     },
   },
 
@@ -222,6 +246,7 @@ export const useAppStore = defineStore('app', {
         settings.show_focus_button = true
       }
       this.settings = settings
+      this.syncScrollEnabled = settings?.sync !== false
       this.resources = resources
       this.translations = translations
       this.booksData = booksData
@@ -245,7 +270,7 @@ export const useAppStore = defineStore('app', {
         ]
       }
       this.tabCounter1 = assignUniqueTabIds(this.area1Tabs, 'tab1_')
-      this.activeArea1Tab = this.area1Tabs[0].id
+      this.activeArea1Tab = savedActiveTab(this.area1Tabs, settings.tabs_state?.active1)
       if (savedTabs2.length > 0) {
         const legacy = new Set(['Chat', 'Partner', 'Agent', 'Workspace'])
         this.area2Tabs = savedTabs2.map((t) => (legacy.has(t.title) ? { ...t, title: 'Agents', label: 'BibleMate Agents' } : t))
@@ -255,7 +280,7 @@ export const useAppStore = defineStore('app', {
         ]
       }
       this.tabCounter2 = assignUniqueTabIds(this.area2Tabs, 'tab2_')
-      this.activeArea2Tab = this.area2Tabs[0].id
+      this.activeArea2Tab = savedActiveTab(this.area2Tabs, settings.tabs_state?.active2)
       const added = this.ensureDefaultTabs()
       this.ready = true
       if (added || droppedPlaceholders > 0) void this.saveSettings()
@@ -358,17 +383,18 @@ export const useAppStore = defineStore('app', {
     },
 
     selectVerse(tabId: string, v: number) {
-      if (!tabId || v <= 0) return
+      if (!tabId || v < 0) return
       const area1 = this.area1Tabs.find((t) => t.id === tabId)
       const area2 = this.area2Tabs.find((t) => t.id === tabId)
       const tab = area1 || area2
       if (!tab || tab.v === v) return
       tab.v = v
-      if (area1 && this.syncScrollEnabled) {
+      if (area1 && this.syncScrollEnabled && v >= 0) {
         const other = this.activeTab2
         const follows = ['Bible', 'AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin', 'Commentary', 'Morphology', 'Xrefs', 'Treasury', 'Indexes', 'MultiTool', 'Audio']
         if (other && other.id !== tab.id && follows.includes(other.title) && other.b === tab.b && other.c === tab.c) {
-          other.v = v
+          // Commentary uses verse 0 for the whole chapter, so an inscription stays on the verse already open.
+          if (!(other.title === 'Commentary' && v === 0)) other.v = v
         }
       }
       if (area1 && area1.id === this.activeArea1Tab) this.updateTitle()
@@ -381,8 +407,8 @@ export const useAppStore = defineStore('app', {
     },
 
     tabCaption(tab: TabItem): string {
-      if (tab.title === 'PickBible') return this.t('Bible Translation')
-      if (tab.title === 'PickTool') return this.t('Tool')
+      if (tab.title === 'PickBible') return tab.label && tab.label !== 'PickBible' ? tab.label : this.t('Bible Translation')
+      if (tab.title === 'PickTool') return tab.label && tab.label !== 'PickTool' ? tab.label : this.t('Tool')
       if (['Bible', 'AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin'].includes(tab.title) && tab.b > 0) {
         const version = tab.bible || tab.title
         return `${version} ${this.bookName(tab.b)} ${tab.c}`
@@ -395,7 +421,10 @@ export const useAppStore = defineStore('app', {
       return this.t(defaultTabKey[tab.title] || tab.label)
     },
 
-    bookName(b: number, full = false): string {
+    bookName(b: number, full = false, bible?: string): string {
+      const version = renameBible(bible || this.currentBible || '')
+      if (b === 77 && version && this.esdrasAs77[version] === undefined) void this.bibleBooks(version)
+      if (b === 77 && version && this.esdrasAs77[version]) b = 76
       const lang = this.settings.ui_language || 'eng'
       const map = this.booksData.abbrev[lang] || this.booksData.abbrev.eng || {}
       const pair = map[String(b)] || this.booksData.abbrev.eng?.[String(b)]
@@ -403,13 +432,26 @@ export const useAppStore = defineStore('app', {
       return full && pair[1] ? pair[1] : pair[0]
     },
 
+    async noteEsdrasStorage(bible: string, books: number[]) {
+      const named = renameBible(bible)
+      if (!named || this.esdrasAs77[named] !== undefined) return
+      if (!books.includes(77) || books.includes(76)) {
+        this.esdrasAs77[named] = false
+        return
+      }
+      const chapters = (await callGo<number[]>('GetBibleChapterList', bible, 77)) || []
+      this.esdrasAs77[named] = chapters.length > 0 && chapters.length <= 9
+    },
+
     async bibleBooks(bible?: string) {
       const key = bible || this.currentBible || 'NET'
-      const cached = this.bibleBooksCache[key]
-      if (cached?.length) return cached
-      const list = ((await callGo<number[]>('GetBibleBookList', key)) || []).filter((id) => id > 0)
-      const ids = list.length ? list : Array.from({ length: 66 }, (_, i) => i + 1)
-      this.bibleBooksCache[key] = ids
+      let ids = this.bibleBooksCache[key]
+      if (!ids?.length) {
+        const list = ((await callGo<number[]>('GetBibleBookList', key)) || []).filter((id) => id > 0)
+        ids = list.length ? list : Array.from({ length: 66 }, (_, i) => i + 1)
+        this.bibleBooksCache[key] = ids
+      }
+      await this.noteEsdrasStorage(key, ids)
       return ids
     },
 
@@ -436,6 +478,56 @@ export const useAppStore = defineStore('app', {
       return known || 1
     },
 
+    async chapterIdsFor(bible: string | undefined, book: number) {
+      const version = bible || this.currentBible
+      const list = (await callGo<number[]>('GetBibleChapterList', version, book)) || []
+      if (list.length) return list
+      const n = Number(this.booksData.chapters[String(book)] || 0) || await this.chapterCountFor(version, book)
+      return Array.from({ length: n }, (_, i) => i + 1)
+    },
+
+    async verseIdsFor(bible: string | undefined, book: number, chapter: number) {
+      const version = bible || this.currentBible
+      const list = (await callGo<number[]>('GetBibleVerseList', version, book, chapter)) || []
+      if (list.length) return list
+      const n = Number(this.booksData.verses?.[String(book)]?.[String(chapter)] || 0) || 1
+      return Array.from({ length: n }, (_, i) => i + 1)
+    },
+
+    // The first stored line. Chapter 0 is the Lamentations preface. Verse 0 is an inscription.
+    async openingVerse(bible: string | undefined, book: number, chapter: number) {
+      const ids = await this.verseIdsFor(bible, book, chapter)
+      const first = ids[0]
+      return first === 0 ? 0 : (first || 1)
+    },
+
+    // A Septuagint preface is chapter 0. Stepping by the last chapter number skips it.
+    async stepPassage(bible: string | undefined, book: number, chapter: number, verse: number, dir: number, byChapter = false): Promise<{ b: number; c: number; v: number }> {
+      const version = bible || this.currentBible
+      const chapters = await this.chapterIdsFor(version, book)
+      const chapterAt = neighborInList(chapters, chapter, dir)
+      const moveChapter = async () => {
+        let nextBook = book
+        let nextChapter: number
+        if (chapterAt >= 0) {
+          nextChapter = chapters[chapterAt]
+        } else {
+          nextBook = await this.neighborBook(version, book, dir)
+          const nextChapters = await this.chapterIdsFor(version, nextBook)
+          nextChapter = (dir > 0 ? nextChapters[0] : nextChapters[nextChapters.length - 1]) ?? 1
+        }
+        return { b: nextBook, c: nextChapter, v: await this.openingVerse(version, nextBook, nextChapter) }
+      }
+      if (byChapter) return moveChapter()
+      const verses = await this.verseIdsFor(version, book, chapter)
+      const verseAt = neighborInList(verses, verse, dir)
+      if (verseAt >= 0) return { b: book, c: chapter, v: verses[verseAt] }
+      const moved = await moveChapter()
+      if (dir > 0) return moved
+      const prevVerses = await this.verseIdsFor(version, moved.b, moved.c)
+      return { b: moved.b, c: moved.c, v: prevVerses[prevVerses.length - 1] ?? 1 }
+    },
+
     applyTheme() {
       Dark.set(!!this.settings.dark_mode)
       setCssVar('primary', this.settings.primary_color || '#827e67')
@@ -450,6 +542,8 @@ export const useAppStore = defineStore('app', {
       this.settings.tabs_state = {
         area1: this.area1Tabs,
         area2: this.area2Tabs,
+        active1: this.activeArea1Tab,
+        active2: this.activeArea2Tab,
       }
       this.applyTheme()
       await callGo('SaveSettings', this.settings)
@@ -502,20 +596,23 @@ export const useAppStore = defineStore('app', {
       if (link.layout === 1 || link.layout === 2 || link.layout === 3) this.setLayout(link.layout)
       if (link.lang === 'eng' || link.lang === 'tc' || link.lang === 'sc') this.settings.ui_language = link.lang
       if (link.setDark) this.settings.dark_mode = !!link.dark
-      if (link.setSync) this.syncScrollEnabled = !!link.sync
+      if (link.setSync) {
+        this.syncScrollEnabled = !!link.sync
+        this.settings.sync = this.syncScrollEnabled
+      }
       if (link.fontSize) this.settings.font_size = link.fontSize
       if (link.primaryColor) this.settings.primary_color = link.primaryColor
       if (link.secondaryColor) this.settings.secondary_color = link.secondaryColor
       if (link.negativeColor) this.settings.negative_color = link.negativeColor
       this.applyTheme()
-      const b = link.hasPassage ? link.b || 1 : this.currentBCV.b
-      const c = link.hasPassage ? link.c || 1 : this.currentBCV.c
-      const v = link.hasPassage ? link.v || 1 : this.currentBCV.v
+      const b = link.hasPassage ? (Number(link.b) > 0 ? Number(link.b) : 1) : this.currentBCV.b
+      const c = link.hasPassage ? (Number(link.c) === 0 ? 0 : (Number(link.c) || 1)) : this.currentBCV.c
+      const v = link.hasPassage ? (Number(link.v) === 0 ? 0 : (Number(link.v) || 1)) : this.currentBCV.v
       if (link.hasPassage) this.openInArea1(link.bible || this.currentBible, b, c, v)
       if (link.tool) {
-        const tb = link.hasToolPassage ? link.tb || b : b
-        const tc = link.hasToolPassage ? link.tc || c : c
-        const tv = link.hasToolPassage ? link.tv || v : v
+        const tb = link.hasToolPassage ? (Number(link.tb) > 0 ? Number(link.tb) : b) : b
+        const tc = link.hasToolPassage ? (Number(link.tc) === 0 ? 0 : (Number(link.tc) || c)) : c
+        const tv = link.hasToolPassage ? (Number(link.tv) === 0 ? 0 : (Number(link.tv) || v)) : v
         this.openInArea2(link.tool, {
           bible: link.toolBible,
           b: tb,
@@ -528,6 +625,16 @@ export const useAppStore = defineStore('app', {
       this.saveSettings()
     },
 
+    bibleForPassage(bible: string, book: number) {
+      return bibleContainingBook({
+        bible,
+        book,
+        installed: this.resources.bibles || [],
+        primary: this.settings.primary_bible,
+        secondary: this.settings.secondary_bible,
+      })
+    },
+
     openReference(b: number, c: number, v = 1, fromTabId = '') {
       if (b <= 0 || c <= 0) return
       const verse = v > 0 ? v : 1
@@ -538,21 +645,21 @@ export const useAppStore = defineStore('app', {
       // A citation inside a commentary or another study page moves the Bible.
       // It must not replace that study page with a Bible chapter.
       if (source && !readers.includes(source.title)) {
-        this.openInArea1(this.currentBible, b, c, verse)
+        this.openInArea1(this.bibleForPassage(this.currentBible, b), b, c, verse)
         return
       }
       const fromBible = inArea1 || inArea2
       const stayOnBible = !fromBible || (this.syncScrollEnabled ? inArea1 : inArea2)
       if (stayOnBible) {
-        this.openInArea1(this.currentBible, b, c, verse)
+        this.openInArea1(this.bibleForPassage(this.currentBible, b), b, c, verse)
         return
       }
       const other = this.area2Tabs.find((t) => t.id === (inArea2 ? fromTabId : this.activeArea2Tab))
-      const version = inArea2
+      const version = this.bibleForPassage(inArea2
         ? other?.bible || this.settings.secondary_bible || 'KJV'
         : other && readers.includes(other.title) && other.bible
           ? other.bible
-          : this.settings.secondary_bible || 'KJV'
+          : this.settings.secondary_bible || 'KJV', b)
       const title = readers.includes(version) && version !== 'Bible' ? version : 'Bible'
       this.openInArea2(title, {
         bible: version,
@@ -566,8 +673,13 @@ export const useAppStore = defineStore('app', {
     followFromTool(b: number, c: number, v = 1) {
       if (!this.syncScrollEnabled || this.navSilent) return
       const bibleTab = this.activeTab1
-      if (!bibleTab || (bibleTab.b === b && bibleTab.c === c)) return
-      this.openInArea1(bibleTab.bible || this.currentBible, b, c, v || 1, false, false, false)
+      if (!bibleTab) return
+      const verse = v === 0 ? 0 : (v || 1)
+      if (bibleTab.b === b && bibleTab.c === c) {
+        if (bibleTab.v !== verse) this.selectVerse(bibleTab.id, verse)
+        return
+      }
+      this.openInArea1(this.bibleForPassage(bibleTab.bible || this.currentBible, b), b, c, verse, false, false, false)
     },
 
     openInArea1(bible: string, b: number, c: number, v = 1, newTab = false, syncTools = true, reveal = true) {
@@ -598,22 +710,32 @@ export const useAppStore = defineStore('app', {
             let newLabel = readers.includes(t2.title)
               ? `${t2.bible || 'KJV'} ${this.bookName(b)} ${c}`
               : t2.label
+            // Verse 0 is a real Septuagint line. Commentary uses 0 for the whole chapter.
+            if (t2.title === 'Commentary' && v === 0) nv = t2.v > 0 ? t2.v : 1
             if (t2.title === 'Notes') {
-              const bookNote = (t2.c || 0) <= 0
-              const chapterNote = !bookNote && (t2.v || 0) <= 0
+              const noteChapter = t2.c === 0 ? 0 : (t2.c || 0)
+              const noteVerse = t2.v === 0 ? 0 : (t2.v || 0)
+              // The book note is 0:0. The Septuagint preface verse is 0:1, a real verse note.
+              const bookNote = noteChapter <= 0 && noteVerse <= 0
+              const chapterNote = !bookNote && noteVerse <= 0
               const name = this.bookName(b)
               if (bookNote) {
                 nc = 0
                 nv = 0
                 newLabel = `${name} ${this.t('Book Note')}`
               } else if (chapterNote) {
+                nc = c === 0 ? noteChapter : c
                 nv = 0
-                newLabel = `${name} ${c} ${this.t('Chapter Note')}`
+                newLabel = `${name} ${nc} ${this.t('Chapter Note')}`
+              } else if (v === 0) {
+                nv = noteVerse > 0 ? noteVerse : 1
+                newLabel = `${name} ${c}:${nv} ${this.t('Verse Note')}`
               } else {
-                newLabel = `${name} ${c}:${v || 1} ${this.t('Verse Note')}`
+                nv = v
+                newLabel = `${name} ${c}:${v} ${this.t('Verse Note')}`
               }
             }
-            this.area2Tabs[t2Idx] = { ...t2, b, c: nc, v: nv, label: newLabel }
+            this.area2Tabs[t2Idx] = { ...t2, b, c: nc, v: nv, label: newLabel, bible: t2.title === 'MultiTool' ? bible : t2.bible }
           }
         }
       }
@@ -649,14 +771,46 @@ export const useAppStore = defineStore('app', {
       )
     },
 
+    // Chapter comparison, Bible Audio, cross-references, verse search, and the multi-tool
+    // keep the Bible showing in the Bible pane, including AHGB and ARLXX.
+    bibleForTool(title: string) {
+      const keep = title === 'CompareChapter' || title === 'Audio' || title === 'Xrefs' || title === 'Verses' || title === 'MultiTool'
+      return renameBible(keep ? this.currentBible : this.windowBible())
+    },
+
     ensureDefaultTabs() {
       const before = this.area1Tabs.length + this.area2Tabs.length
+      const bibleTabs = defaultTabCount(this.settings.default_number_of_tabs1)
+      const toolTabs = defaultTabCount(this.settings.default_number_of_tabs2)
       if (this.area1Tabs.length === 0) {
         const pb = this.settings.primary_bible || 'NET'
         this.area1Tabs.push({ id: this.nextTabId(1), label: `${pb} Gen 1`, title: 'Bible', bible: pb, b: 1, c: 1, v: 1 })
       }
+      while (this.area1Tabs.length < bibleTabs) {
+        const n = this.area1Tabs.length + 1
+        this.area1Tabs.push({
+          id: this.nextTabId(1),
+          title: 'PickBible',
+          label: `${this.t('Bible')} ${n}`,
+          bible: '',
+          b: 1,
+          c: 1,
+          v: 1,
+        })
+      }
       if (this.area2Tabs.length === 0) {
         this.area2Tabs.push({ id: this.nextTabId(2), label: 'Commentary', title: 'Commentary', b: 1, c: 1, v: 1 })
+      }
+      while (this.area2Tabs.length < toolTabs) {
+        const n = this.area2Tabs.length + 1
+        this.area2Tabs.push({
+          id: this.nextTabId(2),
+          title: 'PickTool',
+          label: `${this.t('Tool')} ${n}`,
+          b: 1,
+          c: 1,
+          v: 1,
+        })
       }
       return this.area1Tabs.length + this.area2Tabs.length > before
     },
@@ -666,8 +820,8 @@ export const useAppStore = defineStore('app', {
       if (idx < 0 || !bible) return
       const src = this.area1Tabs.find((t) => t.b > 0) || this.activeTab1
       const b = src?.b || 1
-      const c = src?.c || 1
-      const v = src?.v || 1
+      const c = src?.c === 0 ? 0 : (src?.c || 1)
+      const v = src?.v === 0 ? 0 : (src?.v || 1)
       const named = renameBible(bible)
       const title = originalBibleOrder.includes(named) ? named : 'Bible'
       this.area1Tabs[idx] = {
@@ -691,10 +845,10 @@ export const useAppStore = defineStore('app', {
         id,
         title,
         label: extra?.label || title,
-        bible: this.windowBible(),
+        bible: this.bibleForTool(title),
         b: src?.b || 1,
-        c: src?.c || 1,
-        v: src?.v || 1,
+        c: src?.c === 0 ? 0 : (src?.c || 1),
+        v: src?.v === 0 && title !== 'Commentary' && title !== 'Notes' ? 0 : (src?.v || 1),
         query: extra?.query,
       }
       this.activeArea2Tab = id
@@ -779,7 +933,7 @@ export const useAppStore = defineStore('app', {
         const c = opts.c ?? bcv.c
         const v = opts.v ?? bcv.v
         const label = opts.label || this.t(title)
-        const bible = 'bible' in opts ? opts.bible : this.windowBible()
+        const bible = renameBible('bible' in opts ? (opts.bible || '') : this.currentBible)
         if (newTab || this.area1Tabs.length === 0) {
           const id = this.nextTabId(1)
           this.area1Tabs.push({ id, label, title, b, c, v, bible, query: opts.query })
@@ -802,8 +956,7 @@ export const useAppStore = defineStore('app', {
       this.rememberArea2(title, opts, b, c, newTab)
       const label = opts.label || this.t(title)
       // A caller that names a Bible, such as a word search or a comparison, keeps it.
-      // Opening a tool from the menu uses the Bible showing in the Bible window.
-      const bible = 'bible' in opts ? opts.bible : this.windowBible()
+      const bible = renameBible('bible' in opts ? (opts.bible || '') : '') || this.bibleForTool(title)
       const reader = title === 'Bible' || originalBibleOrder.includes(renameBible(title))
       const emptyIdx = newTab && !reader ? this.area2Tabs.findIndex((t) => t.title === 'PickTool') : -1
       if ((newTab || this.area2Tabs.length === 0) && emptyIdx < 0) {
@@ -887,8 +1040,11 @@ export const useAppStore = defineStore('app', {
 
     bookmarkLabel(bm: { bible?: unknown; b?: number; c?: number; v?: number; chapter?: boolean; label?: string }) {
       const code = bibleCode(bm?.bible)
-      if (!bm?.b || !bm?.c) return bm?.label || code
-      const ref = bm.chapter ? `${this.bookName(bm.b)} ${bm.c}` : `${this.bookName(bm.b)} ${bm.c}:${bm.v || 1}`
+      const book = Number(bm?.b)
+      const chapter = Number(bm?.c)
+      if (!(book > 0) || !(chapter >= 0)) return bm?.label || code
+      const verse = bm?.v === 0 ? 0 : (bm?.v || 1)
+      const ref = bm?.chapter ? `${this.bookName(book)} ${chapter}` : `${this.bookName(book)} ${chapter}:${verse}`
       return code ? `${code} ${ref}` : ref
     },
 

@@ -23,8 +23,12 @@ func TestPresentVerseHTML(t *testing.T) {
 		t.Fatalf("cross-reference = %s", xref)
 	}
 	broken := PresentVerseHTML("line<br>next", "NET")
-	if containsAll(broken, "<br>") {
-		t.Fatalf("single break stayed = %s", broken)
+	if !containsAll(broken, "line<br>next") {
+		t.Fatalf("single break removed = %s", broken)
+	}
+	para := PresentVerseHTML("first<br><br>second", "NET")
+	if !containsAll(para, "first<br><br>second") {
+		t.Fatalf("double break not preserved = %s", para)
 	}
 	kept := PresentVerseHTML("line<br>next", "ORB")
 	if !containsAll(kept, "<br>") {

@@ -275,7 +275,7 @@
 import { computed, ref, watch } from 'vue'
 import { callGo } from '../../bridge/wails'
 import { useAppStore } from '../../stores/appStore'
-import { bookMatches, groupedBibleOptions, readerTitle } from '../../utils/bibleOptions'
+import { bookMatches, groupedBibleOptions, readerTitle, renameBible } from '../../utils/bibleOptions'
 
 const store = useAppStore()
 const stepMode = computed(() => !!store.settings.simple_bible_menu)
@@ -335,22 +335,30 @@ async function refreshOutline() {
   const books = (await callGo<number[]>('GetBibleBookList', bible)) || []
   if (token !== outlineToken) return
   bookIds.value = books.length ? books : fallbackBooks
+  await store.noteEsdrasStorage(bible, bookIds.value)
   if (!bookIds.value.includes(selectedBook.value)) {
-    selectedBook.value = bookIds.value[0]
-    selectedChapter.value = 1
-    selectedVerse.value = 1
+    if (selectedBook.value === 76 && store.esdrasAs77[renameBible(bible)]) {
+      selectedBook.value = 77
+    } else {
+      selectedBook.value = bookIds.value[0]
+      selectedChapter.value = -1
+      selectedVerse.value = -1
+    }
   }
   const chapters = (await callGo<number[]>('GetBibleChapterList', bible, selectedBook.value)) || []
   if (token !== outlineToken) return
   chapterIds.value = chapters.length ? chapters : staticChapters(selectedBook.value)
   if (!chapterIds.value.includes(selectedChapter.value)) {
-    selectedChapter.value = chapterIds.value[0]
-    selectedVerse.value = 1
+    selectedChapter.value = chapterIds.value[0] ?? 1
+    selectedVerse.value = -1
   }
   const verses = (await callGo<number[]>('GetBibleVerseList', bible, selectedBook.value, selectedChapter.value)) || []
   if (token !== outlineToken) return
   verseIds.value = verses.length ? verses : staticVerses(selectedBook.value, selectedChapter.value)
-  if (!verseIds.value.includes(selectedVerse.value)) selectedVerse.value = verseIds.value[0] || 1
+  if (!verseIds.value.includes(selectedVerse.value)) {
+    const first = verseIds.value[0]
+    selectedVerse.value = first === 0 ? 0 : (first || 1)
+  }
 }
 
 watch(
@@ -363,8 +371,8 @@ watch(
     const useArea2 = area2Tab && ['Bible', 'AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin'].includes(area2Tab.title)
     selectedBible.value = (useArea2 ? area2Tab.bible : undefined) || store.currentBible
     selectedBook.value = (useArea2 ? area2Tab.b : undefined) || store.currentBCV.b
-    selectedChapter.value = (useArea2 ? area2Tab.c : undefined) || store.currentBCV.c
-    selectedVerse.value = (useArea2 ? area2Tab.v : undefined) || store.currentBCV.v
+    selectedChapter.value = (useArea2 ? area2Tab.c : undefined) ?? store.currentBCV.c
+    selectedVerse.value = (useArea2 ? area2Tab.v : undefined) ?? store.currentBCV.v
     void refreshOutline()
   }
 )
@@ -375,14 +383,14 @@ watch(selectedBible, () => {
 
 function selectBook(b: number) {
   selectedBook.value = b
-  selectedChapter.value = 1
-  selectedVerse.value = 1
+  selectedChapter.value = -1
+  selectedVerse.value = -1
   void refreshOutline()
 }
 
 function selectChapter(c: number) {
   selectedChapter.value = c
-  selectedVerse.value = 1
+  selectedVerse.value = -1
   void refreshOutline()
 }
 
@@ -390,8 +398,8 @@ function pickStepBook(b: number) {
   const sameBook = selectedBook.value === b
   selectedBook.value = b
   if (!sameBook) {
-    selectedChapter.value = 1
-    selectedVerse.value = 1
+    selectedChapter.value = -1
+    selectedVerse.value = -1
   }
   step.value = 'chapter'
   void refreshOutline()
@@ -400,7 +408,7 @@ function pickStepBook(b: number) {
 function pickStepChapter(c: number) {
   const sameChapter = selectedChapter.value === c
   selectedChapter.value = c
-  if (!sameChapter) selectedVerse.value = 1
+  if (!sameChapter) selectedVerse.value = -1
   step.value = 'verse'
   void refreshOutline()
 }

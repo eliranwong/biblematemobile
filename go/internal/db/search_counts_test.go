@@ -144,6 +144,40 @@ func TestIndexedVerseCountSkipsMissingAndRepeated(t *testing.T) {
 	}
 }
 
+func TestIndexedVersesKeepPrefaceAndInscription(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "LXX.bible")
+	conn, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`CREATE TABLE Verses (Book INT, Chapter INT, Verse INT, Scripture TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`INSERT INTO Verses VALUES
+		(0,0,1,'King James Version'),
+		(25,0,1,'And it came to pass'),
+		(27,5,0,'King Belshazzar'),
+		(25,1,1,'How the city sits')`); err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.Close()
+
+	refs := [][3]int{{0, 0, 1}, {25, 0, 1}, {27, 5, 0}, {25, 1, 1}}
+	got := LoadIndexedVerses([]string{path}, refs, "eng", 20)
+	if len(got.Results) != 3 || got.BookCounts[0] != 0 || got.BookCounts[25] != 2 || got.BookCounts[27] != 1 {
+		t.Fatalf("preface and inscription: results=%d counts=%v", len(got.Results), got.BookCounts)
+	}
+	if got.Results[0].Chapter != 0 || got.Results[0].Verse != 1 || !strings.Contains(got.Results[0].Content, "came to pass") {
+		t.Fatalf("preface = %+v", got.Results[0])
+	}
+	if got.Results[1].Chapter != 5 || got.Results[1].Verse != 0 || !strings.Contains(got.Results[1].Content, "Belshazzar") {
+		t.Fatalf("inscription = %+v", got.Results[1])
+	}
+	if got.ChapterCounts["25:0"] != 1 || got.ChapterCounts["27:5"] != 1 {
+		t.Fatalf("chapters = %v", got.ChapterCounts)
+	}
+}
+
 func TestLivePersonSearchSkipsOmittedVerse(t *testing.T) {
 	home, _ := os.UserHomeDir()
 	people := home + "/biblemate/data/data/biblePeople.data"

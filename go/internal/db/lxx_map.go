@@ -193,9 +193,11 @@ func LXXBible(name string) bool {
 	return strings.HasPrefix(n, "ARLXX") || strings.HasPrefix(n, "LXX") || strings.HasPrefix(n, "ABT-LXX")
 }
 
-// LXXAlternate reports an alternate Septuagint edition. Those names end in -a.
+// LXXAlternate reports an alternate Septuagint edition.
+// Those names end in -a. LXX2 and its interlinear are the alternate Greek text.
 func LXXAlternate(name string) bool {
-	return strings.HasSuffix(strings.ToLower(strings.TrimSpace(name)), "-a")
+	n := strings.ToLower(strings.TrimSpace(name))
+	return strings.HasSuffix(n, "-a") || n == "lxx2" || n == "lxx2i"
 }
 
 // LXXMorphSource is the morphologyLXX Source value for the Bibles in a search.

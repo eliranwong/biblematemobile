@@ -1,8 +1,8 @@
 import { useAppStore } from '../stores/appStore'
 import { lxxPartnerIds, wordIdSelector } from './lxxHighlight'
 
-function paintPartners(raw: string, color: string) {
-  for (const id of lxxPartnerIds(raw)) paint(wordIdSelector(id), color)
+function paintPartners(raw: string, color: string, text?: string) {
+  for (const id of lxxPartnerIds(raw)) paint(wordIdSelector(id), color, text)
 }
 
 function wordSelector(id: string) {
@@ -20,11 +20,24 @@ function wordSelector(id: string) {
   return selector
 }
 
-function paint(selector: string, color: string) {
+function clauseColor(dark: boolean) {
+  return dark ? '#5a64b0' : 'PAPAYAWHIP'
+}
+
+function paint(selector: string, color: string, text?: string) {
   if (!selector) return
   document.querySelectorAll(selector).forEach((node) => {
-    ;(node as HTMLElement).style.backgroundColor = color
+    const el = node as HTMLElement
+    el.style.backgroundColor = color
+    if (text !== undefined) el.style.color = text
   })
+}
+
+// The hovered word uses the same chip as a verse-search hit.
+function wordMark(dark: boolean, active: boolean) {
+  if (!active) return { bg: '', ink: '' }
+  if (!dark) return { bg: '#C9CFFF', ink: '' }
+  return { bg: '#f9a8d4', ink: '#1f2937' }
 }
 
 // clauseSelector joins a clause class to its clause panel.
@@ -57,7 +70,7 @@ export function initOriginalHighlightListeners() {
     const dark = !!store.settings.dark_mode
     if (el.tagName === 'CL') {
       const n = /^c(\d+)$/.exec(el.id || '')
-      paint(n ? `.cl${n[1]}, #c${n[1]}` : '', active ? (dark ? '#d48f28' : 'PAPAYAWHIP') : '')
+      paint(n ? `.cl${n[1]}, #c${n[1]}` : '', active ? (clauseColor(dark)) : '')
       return
     }
     let id = ''
@@ -71,28 +84,28 @@ export function initOriginalHighlightListeners() {
       else if (!heb && /^[HL]\d+$/.test(c)) heb = c
     })
     const strong = active ? (dark ? '#5d85fc' : '#E7EDFF') : ''
-    paint(clauseSelector(cl), active ? (dark ? '#d48f28' : 'PAPAYAWHIP') : '')
+    paint(clauseSelector(cl), active ? (clauseColor(dark)) : '')
     paint(sn ? `.G${sn}` : '', strong)
     paint(heb ? `.${heb}` : '', strong)
-    const wordColor = active ? (dark ? '#5a64b0' : '#C9CFFF') : ''
-    paint(id ? wordSelector(id) : '', wordColor)
-    paintPartners(el.id || id, wordColor)
+    const word = wordMark(dark, active)
+    paint(id ? wordSelector(id) : '', word.bg, word.ink)
+    paintPartners(el.id || id, word.bg, word.ink)
   }
 
   const w = window as any
   w.hl1 = (id: string, cl: string, sn: string) => {
     const dark = !!store.settings.dark_mode
-    paint(clauseArgument(cl), dark ? '#d48f28' : 'PAPAYAWHIP')
+    paint(clauseArgument(cl), clauseColor(dark))
     paint(sn ? `.G${sn}` : '', dark ? '#5d85fc' : '#E7EDFF')
-    const wordColor = dark ? '#5a64b0' : '#C9CFFF'
-    paint(id ? wordSelector(id) : '', wordColor)
-    paintPartners(id, wordColor)
+    const word = wordMark(dark, true)
+    paint(id ? wordSelector(id) : '', word.bg, word.ink)
+    paintPartners(id, word.bg, word.ink)
   }
   w.hl0 = (id: string, cl: string, sn: string) => {
     paint(clauseArgument(cl), '')
     paint(sn ? `.G${sn}` : '', '')
-    paint(id ? wordSelector(id) : '', '')
-    paintPartners(id, '')
+    paint(id ? wordSelector(id) : '', '', '')
+    paintPartners(id, '', '')
   }
 
   document.addEventListener('click', (e) => {

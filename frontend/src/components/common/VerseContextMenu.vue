@@ -120,7 +120,9 @@ function passageOpts(extra: Record<string, unknown> = {}) {
 }
 
 function openTool(tool: string) {
-  store.openInArea2(tool, passageOpts(), true)
+  const opts = passageOpts()
+  if ((tool === 'Commentary' || tool === 'Notes') && opts.v === 0) opts.v = 1
+  store.openInArea2(tool, opts, true)
 }
 
 function reference() {

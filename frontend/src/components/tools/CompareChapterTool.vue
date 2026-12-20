@@ -119,7 +119,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { activeTranslation, bookListLabel, bookMatches, chapterComparisonBibles, labeledBibleOptions, optionCode } from '../../utils/bibleOptions'
+import { bookListLabel, bookMatches, chapterComparisonBibles, labeledBibleOptions, optionCode, renameBible } from '../../utils/bibleOptions'
 import { wordDiff } from '../../utils/wordDiff'
 import { decorateLXXWords, decorateReverseInterlinear, lxxMinConf, setLXXPairs, type LXXPair, type RevGloss } from '../../composables/lxxHighlight'
 
@@ -148,17 +148,21 @@ function versionsFromQuery(raw: string) {
   return usable(raw.split(','))
 }
 
+function comparisonFor(active: string) {
+  return chapterComparisonBibles({
+    bibles: store.resources.bibles || [],
+    mode: store.settings.chapter_comparison_mode,
+    custom: store.settings.chapter_comparison_bibles || [],
+    active,
+    primary: store.settings.primary_bible,
+    secondary: store.settings.secondary_bible,
+  })
+}
+
 const selectedBibles = ref<string[]>(
   versionsFromQuery(props.tab.query || '').length
     ? versionsFromQuery(props.tab.query || '')
-    : chapterComparisonBibles({
-        bibles: store.resources.bibles || [],
-        mode: store.settings.chapter_comparison_mode,
-        custom: store.settings.chapter_comparison_bibles || [],
-        active: activeTranslation(props.tab.bible || store.currentBible, store.settings.primary_bible || 'NET', store.resources.bibles || []),
-        primary: store.settings.primary_bible,
-        secondary: store.settings.secondary_bible,
-      })
+    : comparisonFor(renameBible(props.tab.bible || store.currentBible))
 )
 const verseByVerse = ref(!!store.settings.compare_chapter_verse_by_verse)
 const showDiff = ref(!!store.settings.compare_chapter_diff)
@@ -316,18 +320,29 @@ async function loadChapters() {
   chapterIds.value = Array.from({ length: count }, (_, i) => i + 1)
 }
 
-function goTo(b: number, c: number) {
-  if (b < 1 || c < 1) return
+async function goTo(b: number, c: number) {
+  if (b < 1 || c < 0) return
+  const bible = selectedBibles.value[0] || store.currentBible
+  const verse = await store.openingVerse(bible, b, c)
   props.tab.b = b
   props.tab.c = c
-  props.tab.v = 1
+  props.tab.v = verse
   props.tab.label = `${store.t('Chapter Comparison')} ${store.bookName(b)} ${c}`
-  store.followFromTool(b, c, 1)
+  store.followFromTool(b, c, verse)
   store.saveSettings()
 }
 
-function goBook(b: number) {
-  goTo(Number(b), 1)
+async function goBook(b: number) {
+  const book = Number(b)
+  let first = 1
+  for (const bible of selectedBibles.value) {
+    const list = (await callGo<number[]>('GetBibleChapterList', bible, book)) || []
+    if (list.length) {
+      first = list[0]
+      break
+    }
+  }
+  await goTo(book, first)
 }
 
 function goChapter(c: number) {
@@ -349,7 +364,15 @@ async function shiftChapter(delta: number) {
   const bi = books.indexOf(props.tab.b)
   if (delta > 0) {
     const next = bi >= 0 && bi < books.length - 1 ? books[bi + 1] : books[0]
-    goTo(next, 1)
+    let first = 1
+    for (const bible of selectedBibles.value) {
+      const list = (await callGo<number[]>('GetBibleChapterList', bible, next)) || []
+      if (list.length) {
+        first = list[0]
+        break
+      }
+    }
+    goTo(next, first)
     return
   }
   const prev = bi > 0 ? books[bi - 1] : books[books.length - 1]
@@ -450,6 +473,12 @@ watch(() => selectedBibles.value.join(','), () => {
 })
 watch(() => props.tab.b, () => {
   void loadChapters()
+})
+watch(() => renameBible(props.tab.bible || ''), (next, prev) => {
+  if (!next || next === prev || versionsFromQuery(props.tab.query || '').length) return
+  selectedBibles.value = comparisonFor(next)
+  void loadOutline()
+  void load()
 })
 onMounted(() => {
   void loadOutline()

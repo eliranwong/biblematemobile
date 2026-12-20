@@ -229,18 +229,20 @@ async function alignSeptuagintVerse() {
   const theirs = leader.bible || store.currentBible
   if (isLXXBible(mine) === isLXXBible(theirs)) return false
   if ((leader.b || 0) < 1 || (leader.b || 0) > 39) return false
-  if (row.b !== leader.b || row.c !== leader.c || (row.v || 1) !== (leader.v || 1)) return false
+  const leaderVerse = leader.v === 0 ? 0 : (leader.v || 1)
+  const rowVerse = row.v === 0 ? 0 : (row.v || 1)
+  if (row.b !== leader.b || row.c !== leader.c || rowVerse !== leaderVerse) return false
   const mapped = await callGo<LXXMappedVerse>(
     'GetLXXMappedVerse',
     leader.b,
     leader.c,
-    leader.v || 1,
+    leaderVerse,
     isLXXBible(theirs),
     isLXXAlternate(isLXXBible(mine) ? mine : theirs),
     lxxMinConf(store.settings.lxx_pair_min_conf),
   )
   if (!mapped?.chapter || !mapped.verse) return false
-  if (mapped.chapter === row.c && mapped.verse === (row.v || 1)) return false
+  if (mapped.chapter === row.c && mapped.verse === rowVerse) return false
   const chapterChanged = mapped.chapter !== row.c
   row.c = mapped.chapter
   row.v = mapped.verse
@@ -268,7 +270,8 @@ async function loadChapter() {
   }
   const noted = (await callGo<string[]>('GetChapterNotesVerses', props.tab.b, props.tab.c)) || []
   if (gen !== chapterLoad) return
-  chapterHasNote.value = noted.includes('0')
+  // Chapter 0 verse 0 is the book note. The book button already shows it.
+  chapterHasNote.value = props.tab.c > 0 && noted.includes('0')
   bookHasNote.value = await callGo<boolean>('HasBookNote', props.tab.b)
   if (gen !== chapterLoad) return
   hasStudyArticle.value = await callGo<boolean>('HasStudyArticle', bible, props.tab.b)
@@ -278,7 +281,7 @@ async function loadChapter() {
   const root = chapterScroller()
   if (!chapterChanged && props.tab.v === verseAtStart) {
     if (root) root.scrollTop = keptTop
-  } else if (props.tab.v > 1) {
+  } else if (props.tab.v > 1 || props.tab.v === 0) {
     scrollPaneTo(props.tab.v)
   } else if (root) {
     root.scrollTop = 0
@@ -338,7 +341,7 @@ function scrollPaneTo(v: number) {
 watch(
   () => props.tab.v,
   (v) => {
-    if (!htmlContent.value || !v) return
+    if (!htmlContent.value || v == null || v < 0) return
     if (loadedChapter.value !== chapterKeyNow()) return
     scrollPaneTo(v)
   },
@@ -369,7 +372,7 @@ function searchSelection(kind: 'bible' | 'ot' | 'nt' | 'book') {
     bible,
     b: props.tab.b,
     c: props.tab.c,
-    v: props.tab.v || 1,
+    v: props.tab.v === 0 ? 0 : (props.tab.v || 1),
     query: words ? `${head}:::${words}` : `${head}:::`,
     label: store.t('Verses'),
   }, true)
@@ -377,7 +380,8 @@ function searchSelection(kind: 'bible' | 'ot' | 'nt' | 'book') {
 
 function openVerseTools() {
   const root = document.querySelector(`.${props.tab.id}_chapter`) as HTMLElement | null
-  requestVerseMenu(props.tab.b, props.tab.c, props.tab.v || 1, props.tab.bible || store.currentBible, root)
+  const verse = props.tab.v === 0 ? 0 : (props.tab.v || 1)
+  requestVerseMenu(props.tab.b, props.tab.c, verse, props.tab.bible || store.currentBible, root)
 }
 
 function openParallelInArea2() {
@@ -399,7 +403,8 @@ function swapBibleVersions() {
   const bible1 = tab1?.bible || store.currentBible
   const bible2 = props.tab.bible || store.settings.secondary_bible || 'KJV'
   if (bible1 === bible2) return
-  store.openInArea1(bible2, tab1?.b || props.tab.b, tab1?.c || props.tab.c, tab1?.v || props.tab.v, false, false, false)
+  const area1Verse = tab1?.v === 0 ? 0 : (tab1?.v || props.tab.v)
+  store.openInArea1(bible2, tab1?.b || props.tab.b, tab1?.c || props.tab.c, area1Verse, false, false, false)
   store.openInArea2(readerTitle(bible1), {
     bible: bible1,
     b: props.tab.b,

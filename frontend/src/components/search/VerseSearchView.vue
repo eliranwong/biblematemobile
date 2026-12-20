@@ -303,7 +303,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
-import { bookListLabel, bookMatches, labeledBibleOptions, optionCode, originalBibleOrder, readerTitle, renameBible, searchableBible, verseComparisonBibles } from '../../utils/bibleOptions'
+import { bookListLabel, bookMatches, isSeptuagintReader, labeledBibleOptions, optionCode, originalBibleOrder, readerTitle, renameBible, searchableBible, verseComparisonBibles } from '../../utils/bibleOptions'
 import { downloadBarChart } from '../../utils/chartImage'
 import { wordDiff } from '../../utils/wordDiff'
 import { isLXXAlternate, isLXXBible, type LXXAlignRow } from '../../composables/lxxHighlight'
@@ -351,7 +351,7 @@ watch(bibleOptions, (codes) => {
 }, { immediate: true })
 function preferredSearchBible() {
   const requested = renameBible(props.tab.bible || '')
-  if (originalBibleOrder.includes(requested)) return requested
+  if (originalBibleOrder.includes(requested) || isSeptuagintReader(requested)) return requested
   const installed = (store.resources.bibles || []).filter((name) => !originalBibleOrder.includes(name))
   const fallback = store.windowBible()
   const seed = requested && requested !== 'BHS5' && requested !== 'OGNT' ? requested : fallback
@@ -601,7 +601,7 @@ function highlightTaggedWords(html: string, ids: string[] | undefined) {
 function displayHtml(row: VerseHit) {
   if (diffMode.value) {
     const base = baseByVerse.value.get(`${row.b}.${row.c}.${row.v}`)
-    if (base && base.bible !== row.bible) return wordDiff(base.content, row.content, (word) => `<mark class="bm-hit">${word}</mark>`)
+    if (base && base.bible !== row.bible) return wordDiff(base.content, row.content, (word) => `<mark class="bm-diff">${word}</mark>`)
   }
   return highlightTaggedWords(highlightQuery(row.content, query.value), row.hits)
 }
@@ -974,7 +974,7 @@ function comparisonBibles(active: string) {
 
 function compareHtml(row: { html: string }, idx: number) {
   if (idx === 0) return row.html
-  return wordDiff(compareRows.value[0]?.html || '', row.html, (word) => `<mark class="bm-hit">${word}</mark>`)
+  return wordDiff(compareRows.value[0]?.html || '', row.html, (word) => `<mark class="bm-diff">${word}</mark>`)
 }
 
 async function compareTranslations(r: VerseHit) {
@@ -1123,8 +1123,13 @@ onMounted(() => {
 
 <style scoped>
 :deep(.bm-hit) {
-  background: #f9a8d4;
+  background-color: orange;
   color: #1f2937;
+  border-radius: 3px;
+}
+:deep(.bm-diff) {
+  background-color: rgba(245, 158, 11, 0.3);
+  padding: 0 2px;
   border-radius: 3px;
 }
 .bm-verse-toolbar {

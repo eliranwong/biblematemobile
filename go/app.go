@@ -433,6 +433,52 @@ func (a *App) GetLXXVerseAlign(book, chapter, verse int, fromLXX, alternate bool
 	return rows
 }
 
+// fillChapterTranslations writes the chosen clause or verse translations into
+// AHGB-Dis, AHGB-Par, and ARLXX-Par. The chapter on screen and a Word export
+// use the same text.
+func (a *App) fillChapterTranslations(bible string, b, c int, content string) string {
+	s := a.cfg.GetSettings()
+	custom := a.cfg.IsCustomAuthorized()
+	if bible == "AHGB-Dis" && strings.Contains(content, "<trans></trans>") {
+		transMod := s.OdbOtTrans
+		if b >= 40 {
+			transMod = s.OdbNtTrans
+		}
+		biblePath := a.cfg.GetBiblePath(transMod, custom)
+		if biblePath == "" {
+			biblePath = a.cfg.GetBiblePath("NET", custom)
+		}
+		content = db.WrapDiscourseTranslation(db.InjectOriginalDiscourseVerses(content, biblePath, b, c))
+	}
+	if bible == "AHGB-Par" && strings.Contains(content, "<trans1></trans1><trans2></trans2>") {
+		t1Mod, t2Mod := s.OpbOtTrans1, s.OpbOtTrans2
+		if b >= 40 {
+			t1Mod, t2Mod = s.OpbNtTrans1, s.OpbNtTrans2
+		}
+		content = db.InjectOriginalParallelClauses(content, a.cfg.ClausePathOr(t1Mod, "KJV", custom), a.cfg.ClausePathOr(t2Mod, "NET", custom), b, c)
+	}
+	if (bible == "ARLXX-Par" || bible == "ARLXX-Par-a") && strings.Contains(content, "<trans1></trans1><trans2></trans2>") {
+		t1, t2 := s.ArlxxParTrans1, s.ArlxxParTrans2
+		if t1 == "" {
+			t1 = "ABT-LXX-L"
+		}
+		if t2 == "" {
+			t2 = "ABT-LXX"
+		}
+		if bible == "ARLXX-Par-a" {
+			t1, t2 = s.ArlxxParATrans1, s.ArlxxParATrans2
+			if t1 == "" {
+				t1 = "ABT-LXX-L-a"
+			}
+			if t2 == "" {
+				t2 = "ABT-LXX-a"
+			}
+		}
+		content = db.InjectLXXParallelClauses(content, a.cfg.GetLXXClausePath(t1), a.cfg.GetLXXClausePath(t2), b, c)
+	}
+	return content
+}
+
 func (a *App) GetBibleChapterHTML(bible string, b, c int) string {
 	s := a.cfg.GetSettings()
 	custom := a.cfg.IsCustomAuthorized()
@@ -454,45 +500,7 @@ func (a *App) GetBibleChapterHTML(bible string, b, c int) string {
 	if !config.IsOriginalChapter(bible) {
 		content = parser.NormalizeChapterBreaks(content)
 	}
-	if bible == "AHGB-Dis" && strings.Contains(content, "<trans></trans>") {
-		transMod := s.OdbOtTrans
-		if b >= 40 {
-			transMod = s.OdbNtTrans
-		}
-		biblePath := a.cfg.GetBiblePath(transMod, custom)
-		if biblePath == "" {
-			biblePath = a.cfg.GetBiblePath("NET", custom)
-		}
-		content = db.WrapDiscourseTranslation(db.InjectOriginalDiscourseVerses(content, biblePath, b, c))
-	}
-	if bible == "AHGB-Par" && strings.Contains(content, "<trans1></trans1><trans2></trans2>") {
-		t1Mod, t2Mod := s.OpbOtTrans1, s.OpbOtTrans2
-		if b >= 40 {
-			t1Mod, t2Mod = s.OpbNtTrans1, s.OpbNtTrans2
-		}
-		p1 := a.cfg.GetClausePath(t1Mod, custom)
-		p2 := a.cfg.GetClausePath(t2Mod, custom)
-		content = db.InjectOriginalParallelClauses(content, p1, p2, b, c)
-	}
-	if (bible == "ARLXX-Par" || bible == "ARLXX-Par-a") && strings.Contains(content, "<trans1></trans1><trans2></trans2>") {
-		t1, t2 := s.ArlxxParTrans1, s.ArlxxParTrans2
-		if t1 == "" {
-			t1 = "ABT-LXX-L"
-		}
-		if t2 == "" {
-			t2 = "ABT-LXX"
-		}
-		if bible == "ARLXX-Par-a" {
-			t1, t2 = s.ArlxxParATrans1, s.ArlxxParATrans2
-			if t1 == "" {
-				t1 = "ABT-LXX-L-a"
-			}
-			if t2 == "" {
-				t2 = "ABT-LXX-a"
-			}
-		}
-		content = db.InjectLXXParallelClauses(content, a.cfg.GetLXXClausePath(t1), a.cfg.GetLXXClausePath(t2), b, c)
-	}
+	content = a.fillChapterTranslations(bible, b, c, content)
 	content = parser.AddBibleWordTooltips(content, bible)
 
 	palette := map[string][2]string{}
@@ -504,6 +512,53 @@ func (a *App) GetBibleChapterHTML(bible string, b, c int) string {
 		content = parser.MarkChapterNotesHTML(content, b, c, a.notes.GetChapterNotesVerses(b, c))
 	}
 	return content
+}
+
+// GetBibleWordNote returns the word card for an LXX or SBL Greek word.
+func (a *App) GetBibleWordNote(bible, path string) string {
+	bible = strings.TrimSpace(bible)
+	path = strings.TrimSpace(path)
+	if bible == "" || path == "" {
+		return ""
+	}
+	named := config.RenameBible(bible)
+	dbPath := a.cfg.GetBiblePath(named, a.cfg.IsCustomAuthorized())
+	note := db.LinkSBLStrong(db.ReadWordNote(dbPath, path))
+	if note == "" {
+		return ""
+	}
+	audio := db.WordNoteAudioHTML(a.cfg.DataDir, named, path)
+	if audio == "" {
+		return note
+	}
+	return a.rewriteMediaURLs(note + audio)
+}
+
+// GetParsingDescription returns the short gloss for a Septuagint parsing code.
+func (a *App) GetParsingDescription(bible, code string) string {
+	code = strings.TrimSpace(code)
+	if code == "" {
+		return ""
+	}
+	custom := a.cfg.IsCustomAuthorized()
+	seen := map[string]bool{}
+	try := func(name string) string {
+		dbPath := a.cfg.GetBiblePath(config.RenameBible(name), custom)
+		if dbPath == "" || seen[dbPath] {
+			return ""
+		}
+		seen[dbPath] = true
+		return db.ParsingDescription(dbPath, code)
+	}
+	if desc := try(bible); desc != "" {
+		return desc
+	}
+	for _, alt := range []string{"LXX2i", "LXX1i", "LXX2", "LXX1"} {
+		if desc := try(alt); desc != "" {
+			return desc
+		}
+	}
+	return ""
 }
 
 func (a *App) GetBibleChapterVerses(bible string, b, c int) []db.VerseRow {
@@ -1301,13 +1356,18 @@ func (a *App) ResolveReference(query string) map[string]int {
 func (a *App) FindReferences(query string) []map[string]int {
 	s := a.cfg.GetSettings()
 	found := parser.NewVerseParser(s.UiLanguage).ExtractAllReferences(query, false)
+	if len(found) == 0 {
+		if ref, ok := parser.NavigationLine(s.UiLanguage, query); ok {
+			found = []parser.VerseRef{ref}
+		}
+	}
 	out := []map[string]int{}
 	for _, r := range found {
-		if r.Book <= 0 || r.Chapter <= 0 {
+		if r.Book <= 0 || r.Chapter < 0 {
 			continue
 		}
 		v := r.Verse
-		if v <= 0 {
+		if v < 0 {
 			v = 1
 		}
 		out = append(out, map[string]int{"b": r.Book, "c": r.Chapter, "v": v})
@@ -1321,10 +1381,20 @@ func (a *App) GetScopeVocabulary(book, chapter int, bible string) db.ScopeVocabu
 	if bible == "" {
 		bible = s.PrimaryBible
 	}
+	name := config.RenameBible(bible)
+	morphDB := a.cfg.ResolveDB("morphology.sqlite", custom)
+	source := ""
+	if db.LXXBible(name) {
+		morphDB = a.cfg.ResolveDB("morphologyLXX.sqlite", custom)
+		source = "main"
+		if db.LXXAlternate(name) {
+			source = "alternate"
+		}
+	}
 	return db.FetchScopeVocabulary(
-		a.cfg.ResolveDB("morphology.sqlite", custom),
+		morphDB,
 		a.cfg.ResolveDB("tagged_translations.sqlite", custom),
-		bible, s.UiLanguage, book, chapter,
+		bible, s.UiLanguage, book, chapter, source,
 	)
 }
 
@@ -1559,10 +1629,15 @@ type AudioTrack struct {
 
 func (a *App) GetAudioFiles(version string, b, c int) []AudioTrack {
 	version = config.RenameBible(version)
+	textBible := version
 	if config.IsOriginalReader(version) {
 		version = "AHGB"
+		textBible = "AHGB"
 	} else if audio := config.SeptuagintAudioModule(version); audio != "" {
 		version = audio
+	} else if audio, text, ok := config.LiteralSeptuagint(version); ok {
+		version = audio
+		textBible = text
 	}
 	var dir string
 	if version == "BHS5" || version == "OGNT" {
@@ -1579,16 +1654,22 @@ func (a *App) GetAudioFiles(version string, b, c int) []AudioTrack {
 	if dir == "" {
 		return nil
 	}
+	// A citation of 1 Esdras is book 76. These files, and their recordings, keep it at book 77.
+	if biblePath := a.cfg.GetBiblePath(textBible, a.cfg.IsCustomAuthorized()); biblePath != "" {
+		if fb, fc, ok := db.StoredEsdrasChapter(biblePath, b, c); ok {
+			b, c = fb, fc
+		}
+	}
 	bookDir := filepath.Join(dir, fmt.Sprintf("%d_%d", b, c))
 	entries, err := os.ReadDir(bookDir)
 	if err != nil {
 		return nil
 	}
 	verseTexts := map[int]string{}
-	if biblePath := a.cfg.GetBiblePath(version, a.cfg.IsCustomAuthorized()); biblePath != "" {
+	if biblePath := a.cfg.GetBiblePath(textBible, a.cfg.IsCustomAuthorized()); biblePath != "" {
 		if rows, err := db.GetBibleChapterVerses(biblePath, b, c); err == nil {
 			for _, r := range rows {
-				verseTexts[r.Verse] = parser.PresentVerseHTML(r.Text, version)
+				verseTexts[r.Verse] = parser.PresentVerseHTML(r.Text, textBible)
 			}
 		}
 	}
@@ -1864,7 +1945,7 @@ func (a *App) GetChapterExport(bible string, b, c int) ChapterExport {
 	}
 	custom := a.cfg.IsCustomAuthorized()
 	var dbPath string
-	if config.IsOriginalReader(bible) {
+	if config.IsOriginalChapter(bible) {
 		dbPath = a.cfg.GetOriginalDBPath(bible)
 	} else {
 		dbPath = a.cfg.GetBiblePath(bible, custom)
@@ -1873,6 +1954,7 @@ func (a *App) GetChapterExport(bible string, b, c int) ChapterExport {
 	if dbPath != "" {
 		raw, _ = db.GetBibleChapter(dbPath, b, c)
 		raw = parser.RevealKetiv(parser.ShowHiddenMarks(raw))
+		raw = a.fillChapterTranslations(bible, b, c, raw)
 		verses, _ := db.GetBibleChapterVerses(dbPath, b, c)
 		var text strings.Builder
 		text.WriteString("# " + title + "\n\n")

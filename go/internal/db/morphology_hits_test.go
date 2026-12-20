@@ -60,6 +60,39 @@ func TestAttachMorphologyHitsUsesWordTags(t *testing.T) {
 	}
 }
 
+func TestAttachMorphologyHitsKeepsPrefaceAndInscription(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "morphologyLXX.sqlite")
+	conn, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`CREATE TABLE morphology (
+		WordID INTEGER, Book INTEGER, Chapter INTEGER, Verse INTEGER,
+		LexicalEntry TEXT, MorphologyCode TEXT, Morphology TEXT
+	)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`INSERT INTO morphology (WordID, Book, Chapter, Verse, LexicalEntry, MorphologyCode, Morphology) VALUES
+		(566713, 25, 0, 1, 'L707031,G2532,', '', 'conjunction'),
+		(605690, 27, 5, 0, 'L707031,G2532,', '', 'conjunction')`); err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.Close()
+	t.Cleanup(ClearMorphologyCache)
+
+	resp := BibleSearchResponse{Results: []SearchVerseResult{
+		{Book: 25, Chapter: 0, Verse: 1},
+		{Book: 27, Chapter: 5, Verse: 0},
+	}}
+	AttachMorphologyHits(&resp, path, "L707031|", "")
+	if got := resp.Results[0].Hits; !reflect.DeepEqual(got, []string{"wl566713"}) {
+		t.Fatalf("preface hit = %v", got)
+	}
+	if got := resp.Results[1].Hits; !reflect.DeepEqual(got, []string{"wl605690"}) {
+		t.Fatalf("inscription hit = %v", got)
+	}
+}
+
 func TestAttachMorphologyHitsKeepsSeptuagintEdition(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "morphologyLXX.sqlite")

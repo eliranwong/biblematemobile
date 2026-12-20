@@ -675,7 +675,10 @@ func prepareVerseCommentary(dbPath, content, lang string, b, c int) string {
 	}
 	vp := parser.NewVerseParser(lang)
 	vp.HebrewPsalms = hebrewPsalmCommentary(base)
-	return linkCitationContinuations(vp.ParseText(finishCommentaryLinks(content)))
+	content = linkCitationContinuations(vp.ParseText(finishCommentaryLinks(content)))
+	// "Cf. 6:51, 10:11" and "at 17:5" name another verse of the book being read.
+	content = linkAISameBookRefs(content, b)
+	return linkCitationContinuations(content)
 }
 
 // hebrewPsalmCommentary is a commentary that numbers a psalm the way the Hebrew
@@ -2660,8 +2663,8 @@ func linkAIVerseMarkers(content string, b, c int) string {
 	return linkAIBookTitles(linkAISameBookRefs(content, b))
 }
 
-// aiSameBookRe matches "in 1:1" and "in 11:11–12" in the book being read.
-var aiSameBookRe = regexp.MustCompile(`(?i)\b(?:and|with|in|of|see|cf\.?)\s+(\d{1,3}):(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?`)
+// aiSameBookRe matches "in 1:1", "Cf. 6:51", "at 17:5", and "on 3:16" in the book being read.
+var aiSameBookRe = regexp.MustCompile(`(?i)\b(?:and|with|in|of|see|cf\.?|at|on)\s+(\d{1,3}):(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?`)
 
 func linkAISameBookRefs(content string, b int) string {
 	if b < 1 || !aiSameBookRe.MatchString(content) {
@@ -2681,7 +2684,7 @@ func linkAISameBookRefs(content string, b int) string {
 			continue
 		}
 		buf.WriteString(content[last:m[2]])
-		fmt.Fprintf(&buf, `<ref onclick="bcv(%d,%d,%d)">%s</ref>`, b, chapter, verse, content[m[2]:m[1]])
+		fmt.Fprintf(&buf, `<ref onclick="emitEvent('bcv', [%d,%d,%d]); return false;">%s</ref>`, b, chapter, verse, content[m[2]:m[1]])
 		last = m[1]
 	}
 	if last == 0 {

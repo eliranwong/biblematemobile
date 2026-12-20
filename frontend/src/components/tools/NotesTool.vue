@@ -147,11 +147,17 @@ const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()
 const $q = useQuasar()
 const isNotepad = computed(() => props.tab.title === 'Notepad')
-const noteKind = computed(() => store.t(props.tab.c <= 0 ? 'Book' : props.tab.v <= 0 ? 'Chapter' : 'Verse'))
+const noteKind = computed(() => {
+  if ((props.tab.c || 0) <= 0 && (props.tab.v || 0) <= 0) return store.t('Book')
+  if ((props.tab.v || 0) <= 0) return store.t('Chapter')
+  return store.t('Verse')
+})
 const noteLabel = computed(() => {
-  if (props.tab.c <= 0) return store.bookName(props.tab.b, true)
-  if (props.tab.v <= 0) return `${store.bookName(props.tab.b)} ${props.tab.c}`
-  return `${store.bookName(props.tab.b)} ${props.tab.c}:${props.tab.v}`
+  const c = props.tab.c === 0 ? 0 : (props.tab.c || 0)
+  const v = props.tab.v === 0 ? 0 : (props.tab.v || 0)
+  if (c <= 0 && v <= 0) return store.bookName(props.tab.b, true)
+  if (v <= 0) return `${store.bookName(props.tab.b)} ${c}`
+  return `${store.bookName(props.tab.b)} ${c}:${v}`
 })
 const content = ref('')
 const loaded = ref('')
@@ -259,9 +265,9 @@ function noteItem(key: string): NoteItem | null {
   if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return null
   const [b, c, v] = parts
   let label = store.bookName(b, true)
-  if (c > 0 && v > 0) label = `${store.bookName(b)} ${c}:${v}`
-  else if (c > 0) label = `${store.bookName(b)} ${c} · ${store.t('Chapter Note')}`
-  else label = `${label} · ${store.t('Book Note')}`
+  if (c <= 0 && v <= 0) label = `${label} · ${store.t('Book Note')}`
+  else if (v <= 0) label = `${store.bookName(b)} ${c} · ${store.t('Chapter Note')}`
+  else label = `${store.bookName(b)} ${c}:${v}`
   return { key, b, c, v, label }
 }
 

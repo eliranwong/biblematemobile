@@ -27,7 +27,6 @@
 | **ARLXX 圣经** | `show_arlxx_bibles` | `false` | 在左侧菜单显示 ARLXX、ARLXX-Int 和 ARLXX-Par。 |
 | **ARLXX-a 圣经** | `show_arlxx_a_bibles` | `false` | 在左侧菜单显示 ARLXX-a、ARLXX-Int-a 和 ARLXX-Par-a。 |
 | **笔记标记** | `notes` | `true` | 在已有保存笔记的经节旁显示标记。 |
-| **显示标签页** | `show_tabs` | `true` | 显示圣经区与工具区的标签页栏；关闭可呈现极简的单页视图。 |
 | **继续播放** | `keep_audio_playing` | `false` | 切换工具区标签页时，让**圣经语音**与**圣经广播**（包含**多工具工作区**内的播放）继续播放，直到开始另一段录音。 |
 | **专注按钮** | `show_focus_button` | `false` *（桌面）* / `true` *（移动）* | 显示或隐藏可拖拽的浮动**专注模式（Focus Mode）**按钮（仅控制按钮显示，不直接切换专注模式）。 |
 | **全屏** | *（窗口状态）* | `false` | 使窗口填满屏幕，再选一次即可退出全屏。也可直接点击顶部工具栏的**全屏**按钮切换。 |

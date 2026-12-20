@@ -354,7 +354,7 @@ async function run() {
     }
     const refs = await findRefs(raw)
     if (refs.length === 1) {
-      store.openInArea1(store.currentBible, refs[0].b, refs[0].c, refs[0].v)
+      store.openInArea1(store.bibleForPassage(store.currentBible, refs[0].b), refs[0].b, refs[0].c, refs[0].v)
     } else {
       store.openInArea2('Verses', { query: raw, label: `${store.t('Search')}: ${raw.slice(0, 32)}` }, true)
     }
@@ -373,9 +373,13 @@ async function openTool(key: string, tool: string, rest: string) {
   if (!outline && !chinese && rest && !passage) {
     const split = splitBook(rest)
     if (split.book && (split.extra === '' || tool === 'Analysis')) {
-      passage = tool === 'Notes' && split.extra === ''
-        ? { b: split.book, c: 0, v: 0 }
-        : { b: split.book, c: 1, v: 1 }
+      if (tool === 'Notes' && split.extra === '') {
+        passage = { b: split.book, c: 0, v: 0 }
+      } else {
+        const chapters = await store.chapterIdsFor(store.currentBible, split.book)
+        const chapter = chapters[0] ?? 1
+        passage = { b: split.book, c: chapter, v: await store.openingVerse(store.currentBible, split.book, chapter) }
+      }
       if (tool === 'Analysis') query = analysisSection(split.extra)
     }
   }
@@ -412,7 +416,7 @@ async function openTool(key: string, tool: string, rest: string) {
   }, true)
 }
 
-function pick(item: string) {
+async function pick(item: string) {
   if (item.endsWith(':::')) {
     suppressMenu = true
     text.value = item
@@ -421,7 +425,10 @@ function pick(item: string) {
   }
   const book = bookNumber(item)
   if (book) {
-    store.openInArea1(store.currentBible, book, 1, 1)
+    const chapters = await store.chapterIdsFor(store.currentBible, book)
+    const chapter = chapters[0] ?? 1
+    const verse = await store.openingVerse(store.currentBible, book, chapter)
+    store.openInArea1(store.currentBible, book, chapter, verse)
     text.value = ''
     menu.value = false
     return

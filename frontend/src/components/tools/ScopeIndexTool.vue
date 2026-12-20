@@ -26,7 +26,7 @@
         </q-menu>
       </q-btn>
     </div>
-    <q-scroll-area ref="readerScroll" class="col q-pa-sm">
+    <q-scroll-area class="col q-pa-sm">
       <q-expansion-item
         v-model="mapOpen"
         icon="map"
@@ -188,7 +188,7 @@
       </q-expansion-item>
 
       <q-expansion-item
-        v-if="!vocabLoaded || vocab.version"
+        v-if="showTranslationVocab"
         :model-value="!!sectionOpen.translation"
         icon="translate"
         :label="store.t(isChapter ? 'Chapter Translation Vocabulary' : 'Book Translation Vocabulary')"
@@ -202,7 +202,7 @@
           <template v-else>
           <q-toggle v-model="hideCommon" dense color="primary" :label="store.t('Hide common words')" class="q-mb-sm" />
           <div v-if="!vocab.matched" class="text-caption text-grey q-mb-xs">
-            {{ store.t('Showing') }} {{ vocab.version }} ({{ store.windowBible() }} {{ store.t('is not in tagged translations') }})
+            {{ store.t('Showing') }} {{ vocab.version }} ({{ vocabBible() }} {{ store.t('is not in tagged translations') }})
           </div>
           <div class="text-caption text-weight-bold q-mb-xs">{{ store.t(isChapter ? 'Key Words in Chapter' : 'Key Words in Book') }}</div>
           <q-chip
@@ -239,8 +239,8 @@
         <q-btn flat dense no-caps icon="map" :label="store.t('Chapter Map')" @click="openChapterMap" />
         <q-btn flat dense no-caps icon="route" :label="store.t('Chapter Journey')" @click="openChapterJourney" />
         <q-btn flat dense no-caps icon="dashboard" :label="store.t('Chapter Study')" @click="openChapterTool('MultiTool', { query: 'Chapter Study', label: store.t('Chapter Study') })" />
-        <q-btn flat dense no-caps icon="format_list_numbered" :label="store.t('Verse Indexes')" @click="openChapterTool('Indexes', { label: store.t('Verse Indexes') })" />
-        <q-btn flat dense no-caps icon="collections_bookmark" :label="store.t('Book Indexes')" @click="openChapterTool('BookIndex', { label: store.t('Book Indexes') })" />
+        <q-btn flat dense no-caps icon="format_list_numbered" :label="store.t('Verse Indexes')" @click="openChapterTool('Indexes', { v: props.tab.v === 0 ? 0 : (props.tab.v || 1) })" />
+        <q-btn flat dense no-caps icon="collections_bookmark" :label="store.t('Book Indexes')" @click="openChapterTool('BookIndex')" />
         <q-btn flat dense no-caps icon="edit_note" :label="store.t('Chapter Note')" @click="openChapterNote" />
       </div>
       <div v-else class="row items-center q-gutter-xs q-mt-md">
@@ -248,7 +248,7 @@
         <q-btn flat dense no-caps icon="timeline" :label="store.t('Bible Timelines')" @click="openBookTool('Timelines')" />
         <q-btn v-for="section in bookSections" :key="section.label" flat dense no-caps :icon="section.icon" :label="store.t(section.label)" @click="openBookTool('Analysis', { query: section.label })" />
         <q-btn flat dense no-caps icon="dashboard" :label="store.t('Book Study')" @click="openBookTool('MultiTool', { query: 'Book Study', label: store.t('Book Study') })" />
-        <q-btn flat dense no-caps icon="list_alt" :label="store.t('Chapter Indexes')" @click="openBookTool('ChapterIndex', { label: store.t('Chapter Indexes') })" />
+        <q-btn flat dense no-caps icon="list_alt" :label="store.t('Chapter Indexes')" @click="openBookTool('ChapterIndex', { c: props.tab.c === 0 ? 0 : (props.tab.c || 1), v: props.tab.v === 0 ? 0 : (props.tab.v || 1) })" />
         <q-btn flat dense no-caps icon="edit_note" :label="store.t('Book Note')" @click="openBookTool('Notes', { c: 0, v: 0, label: `${store.bookName(props.tab.b)} ${store.t('Book Note')}` })" />
       </div>
     </q-scroll-area>
@@ -262,6 +262,7 @@ import 'leaflet/dist/leaflet.css'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
+import { isOriginalChapterBible, renameBible } from '../../utils/bibleOptions'
 import RelationGraph, { RelLink } from './RelationGraph.vue'
 
 interface Chip { id: string; label: string }
@@ -296,10 +297,12 @@ const bookSections = [
   { label: 'Summary', icon: 'summarize' },
 ]
 const data = ref<Record<string, Chip[]>>({})
-const readerScroll = ref<{ setScrollPosition?: (axis: 'vertical' | 'horizontal', offset: number, duration?: number) => void } | null>(null)
 const vocab = ref<Vocab>(emptyVocab())
 const hideCommon = ref(true)
 const shownTranslation = computed(() => (hideCommon.value && vocab.value.translation_top.length ? vocab.value.translation_top : vocab.value.translation_all))
+function vocabBible() {
+  return renameBible(store.currentBible) || store.windowBible()
+}
 
 interface ScopePerson { id: number; name: string; sex: string }
 interface ScopeEdge { from: number; to: number; relationship: string }
@@ -398,6 +401,11 @@ const mapBusy = ref(false)
 const sectionOpen = ref<Record<string, boolean>>({})
 const sectionLoaded = ref<Record<string, boolean>>({})
 const vocabLoaded = ref(false)
+const showTranslationVocab = computed(() => {
+  if (isOriginalChapterBible(vocabBible())) return false
+  if (!vocabLoaded.value) return true
+  return !!vocab.value.version
+})
 const graphLoaded = ref(false)
 const indexKeys = ['people', 'locations', 'topics', 'dictionaries', 'encyclopedia']
 let indexGeneration = 0
@@ -474,18 +482,10 @@ const visibleGroups = computed(() => {
 async function step(dir: 1 | -1) {
   const bible = props.tab.bible || store.currentBible
   if (isChapter.value) {
-    let book = props.tab.b
-    let chapter = props.tab.c + dir
-    if (chapter > await store.chapterCountFor(bible, book)) {
-      book = await store.neighborBook(bible, book, 1)
-      chapter = 1
-    } else if (chapter < 1) {
-      book = await store.neighborBook(bible, book, -1)
-      chapter = await store.chapterCountFor(bible, book)
-    }
-    props.tab.b = book
-    props.tab.c = chapter
-    store.followFromTool(book, chapter, 1)
+    const next = await store.stepPassage(bible, props.tab.b, props.tab.c, 1, dir, true)
+    props.tab.b = next.b
+    props.tab.c = next.c
+    store.followFromTool(next.b, next.c, next.v)
     return
   }
   props.tab.b = await store.neighborBook(bible, props.tab.b, dir)
@@ -493,19 +493,27 @@ async function step(dir: 1 | -1) {
 
 async function jump() {
   const raw = passage.value.trim()
-  const refs = (await callGo<{ b: number; c: number; v: number }[]>('CommentaryPassages', raw)) || []
+  let refs = (await callGo<{ b: number; c: number; v: number }[]>('CommentaryPassages', raw)) || []
+  if (!refs.length) refs = (await callGo<{ b: number; c: number; v: number }[]>('FindReferences', raw)) || []
+  const bible = props.tab.bible || store.currentBible
   if (refs.length) {
     props.tab.b = refs[0].b
-    if (isChapter.value) props.tab.c = refs[0].c
-    if (isChapter.value) store.followFromTool(props.tab.b, props.tab.c, 1)
+    if (isChapter.value) {
+      props.tab.c = refs[0].c
+      const verse = raw.includes(':') ? refs[0].v : await store.openingVerse(bible, props.tab.b, props.tab.c)
+      store.followFromTool(props.tab.b, props.tab.c, verse)
+    }
     return
   }
   if (raw && !/\d/.test(raw)) {
     const book = (await callGo<{ b: number; c: number; v: number }[]>('CommentaryPassages', `${raw} 1`)) || []
     if (book.length) {
       props.tab.b = book[0].b
-      if (isChapter.value) props.tab.c = 1
-      if (isChapter.value) store.followFromTool(props.tab.b, props.tab.c, 1)
+      if (isChapter.value) {
+        const chapters = await store.chapterIdsFor(bible, props.tab.b)
+        props.tab.c = chapters[0] ?? 1
+        store.followFromTool(props.tab.b, props.tab.c, await store.openingVerse(bible, props.tab.b, props.tab.c))
+      }
       return
     }
   }
@@ -601,7 +609,7 @@ async function ensureSection(key: string) {
 async function ensureVocab() {
   if (vocabLoaded.value) return
   const gen = indexGeneration
-  const words = (await callGo<Vocab>('GetScopeVocabulary', props.tab.b, scopeChapter(), store.windowBible())) || emptyVocab()
+  const words = (await callGo<Vocab>('GetScopeVocabulary', props.tab.b, scopeChapter(), vocabBible())) || emptyVocab()
   if (gen !== indexGeneration) return
   vocab.value = words
   vocabLoaded.value = true
@@ -662,7 +670,6 @@ async function load() {
   mapOpen.value = false
   clearPlaceMap()
   if (isChapter.value) void ensureCollections()
-  void nextTick(() => readerScroll.value?.setScrollPosition?.('vertical', 0, 0))
 }
 
 function rarity(count?: number) {
@@ -772,7 +779,7 @@ watch(chipFilter, async () => {
   sectionOpen.value = next
 })
 
-watch(() => [props.tab.title, props.tab.b, props.tab.c, store.windowBible()], load)
+watch(() => [props.tab.title, props.tab.b, props.tab.c, vocabBible()], load)
 onMounted(load)
 onActivated(() => {
   setTimeout(() => placeMap?.invalidateSize(), 50)

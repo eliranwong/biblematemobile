@@ -33,7 +33,6 @@ Click the hamburger/drawer icon in the top-left corner to open the **Left Drawer
 - **Tab Management**:
   - Click `+` to open a new Bible tab (choosing a translation) or a new Tool tab (choosing any tool or parallel Bible).
   - Drag or reorder tabs, close individual tabs, or **Close Other Tabs** from the tab menu.
-  - Toggle **Show Tabs** in Settings if you prefer a minimal single-tab view.
 - **Synchronized Navigation & Scrolling**:
   - When **Sync** is active, jumping to a verse in the Bible pane automatically updates synced Tool tabs (such as Commentary, Cross-references, Treasury, Morphology, Indexes, and Notes) and synced parallel Bible tabs.
   - **Synced Scrolling** aligns verse positions smoothly when scrolling parallel chapters.

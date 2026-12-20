@@ -514,7 +514,7 @@ func AttachMorphologyHits(resp *BibleSearchResponse, morphDB, query, source stri
 func morphologyHitTags(morphDB, query, source string, verses [][3]int) map[[3]int][]string {
 	want := make(map[[3]int]struct{}, len(verses))
 	for _, verse := range verses {
-		if verse[0] > 0 && verse[1] > 0 && verse[2] > 0 {
+		if verse[0] > 0 && verse[1] >= 0 && verse[2] >= 0 {
 			want[verse] = struct{}{}
 		}
 	}

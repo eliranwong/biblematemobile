@@ -49,6 +49,7 @@ var originalLanguageBibles = map[string]bool{
 	"AHGB": true, "AHGB-Int": true, "AHGB-Par": true, "AHGB-Dis": true, "AHGB-Lin": true,
 	"ORB": true, "OLB": true, "OPB": true, "OIB": true, "ODB": true,
 	"OHGB": true, "OHGBi": true, "LXX": true, "LXX1": true, "LXX1i": true, "LXX2": true, "LXX2i": true,
+	"ARLXX": true, "ARLXX-a": true, "ARLXX-Int": true, "ARLXX-Int-a": true, "ARLXX-Par": true, "ARLXX-Par-a": true,
 }
 
 var nonTranslationCols = map[string]bool{
@@ -81,12 +82,12 @@ var commonStopwords = map[string]bool{
 const punctStrip = ".,;:!?'\"()[]{}「」『』《》〈〉、。，；：！？（）【】“”‘’—–- \t\n\r"
 
 // FetchScopeVocabulary loads word lists for one chapter, or a whole book when chapter is 0.
-func FetchScopeVocabulary(morphDB, taggedDB, bible, uiLanguage string, book, chapter int) ScopeVocabulary {
+func FetchScopeVocabulary(morphDB, taggedDB, bible, uiLanguage string, book, chapter int, source string) ScopeVocabulary {
 	out := ScopeVocabulary{
 		Top: []VocabLemma{}, Rare: []VocabLemma{},
 		TranslationTop: []TransWord{}, TranslationAll: []TransWord{}, TranslationRare: []TransWord{},
 	}
-	out.Top, out.Rare = fetchOriginalVocabulary(morphDB, book, chapter)
+	out.Top, out.Rare = fetchOriginalVocabulary(morphDB, book, chapter, source)
 	if originalLanguageBibles[bible] {
 		return out
 	}
@@ -95,11 +96,21 @@ func FetchScopeVocabulary(morphDB, taggedDB, bible, uiLanguage string, book, cha
 	return out
 }
 
-func fetchOriginalVocabulary(morphDB string, book, chapter int) (top, rare []VocabLemma) {
+func fetchOriginalVocabulary(morphDB string, book, chapter int, source string) (top, rare []VocabLemma) {
 	top, rare = []VocabLemma{}, []VocabLemma{}
 	conn, err := OpenReadOnly(morphDB)
 	if err != nil {
 		return top, rare
+	}
+	cols := morphologyColumns(conn)
+	gloss := "''"
+	switch {
+	case cols["Gloss"]:
+		gloss = "COALESCE(Gloss,'')"
+	case cols["LiteralTranslation"]:
+		gloss = "COALESCE(LiteralTranslation,'')"
+	case cols["Interlinear"]:
+		gloss = "COALESCE(Interlinear,'')"
 	}
 	where := "WHERE Book=? AND LexicalEntry != ''"
 	args := []any{book}
@@ -109,7 +120,11 @@ func fetchOriginalVocabulary(morphDB string, book, chapter int) (top, rare []Voc
 		args = []any{book, chapter}
 		limit = 15
 	}
-	rows, err := conn.Query(`SELECT LexicalEntry, COALESCE(Lexeme,''), COALESCE(Gloss,''), COUNT(*) FROM morphology `+where+` GROUP BY LexicalEntry ORDER BY COUNT(*) DESC`, args...)
+	if source != "" && cols["Source"] {
+		where += " AND Source=?"
+		args = append(args, source)
+	}
+	rows, err := conn.Query(`SELECT LexicalEntry, COALESCE(Lexeme,''), `+gloss+`, COUNT(*) FROM morphology `+where+` GROUP BY LexicalEntry ORDER BY COUNT(*) DESC`, args...)
 	if err != nil {
 		return top, rare
 	}
@@ -134,7 +149,7 @@ func fetchOriginalVocabulary(morphDB string, book, chapter int) (top, rare []Voc
 	for i, item := range all {
 		entries[i] = item.Entry
 	}
-	rareMap := rareEntryCounts(conn, entries)
+	rareMap := rareEntryCounts(conn, entries, source, cols["Source"])
 	for _, item := range all {
 		if n, ok := rareMap[item.Entry]; ok {
 			item.RareCount = n
@@ -247,7 +262,7 @@ func fetchTranslationVocabulary(taggedDB, bible, uiLanguage string, book, chapte
 			}
 		}
 	}
-	rareMap := rareEntryCounts(conn, entries)
+	rareMap := rareEntryCounts(conn, entries, "", false)
 	for _, key := range order {
 		item := grouped[key]
 		for entry := range item.entries {
@@ -323,7 +338,25 @@ func translationColumns(conn *sql.DB) map[string]bool {
 	return cols
 }
 
-func rareEntryCounts(conn *sql.DB, entries []string) map[string]int {
+func morphologyColumns(conn *sql.DB) map[string]bool {
+	out := map[string]bool{}
+	rows, err := conn.Query(`PRAGMA table_info(morphology)`)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid, notnull, pk int
+		var name, ctype string
+		var dflt any
+		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err == nil {
+			out[name] = true
+		}
+	}
+	return out
+}
+
+func rareEntryCounts(conn *sql.DB, entries []string, source string, hasSource bool) map[string]int {
 	out := map[string]int{}
 	if len(entries) == 0 {
 		return out
@@ -332,9 +365,13 @@ func rareEntryCounts(conn *sql.DB, entries []string) map[string]int {
 	for i, e := range entries {
 		args[i] = e
 	}
-	placeholders := strings.TrimRight(strings.Repeat("?,", len(entries)), ",")
+	where := fmt.Sprintf(`LexicalEntry IN (%s)`, strings.TrimRight(strings.Repeat("?,", len(entries)), ","))
+	if source != "" && hasSource {
+		where += ` AND Source=?`
+		args = append(args, source)
+	}
 	rows, err := conn.Query(
-		fmt.Sprintf(`SELECT LexicalEntry, COUNT(*) FROM morphology WHERE LexicalEntry IN (%s) GROUP BY LexicalEntry HAVING COUNT(*) <= 3`, placeholders),
+		fmt.Sprintf(`SELECT LexicalEntry, COUNT(*) FROM morphology WHERE %s GROUP BY LexicalEntry HAVING COUNT(*) <= 3`, where),
 		args...,
 	)
 	if err != nil {

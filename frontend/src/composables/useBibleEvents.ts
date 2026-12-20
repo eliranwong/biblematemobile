@@ -1,6 +1,6 @@
 import { callGo } from '../bridge/wails'
 import { useAppStore } from '../stores/appStore'
-import { clearTooltipCache, hideTooltip, tooltipBibleNow } from './useTooltip'
+import { clearTooltipCache, hideTooltip, showAnchoredTooltip, tooltipBibleNow } from './useTooltip'
 import { useAudioDownload } from './useAudioDownload'
 
 export interface VerseClickContext {
@@ -246,6 +246,19 @@ function verseNumber(el: Element | null) {
   return match ? Number(match[3]) : 0
 }
 
+// Verse 0 is a real line in the Septuagint (Daniel's prologue, an Ode heading).
+// A selected verse of 0 means the chapter note, so the click only shows the line.
+function isVerseZero(vid: Element | null): vid is Element {
+  return !!vid?.id && /^v\d+\.\d+\.0$/.test(vid.id)
+}
+
+function showVerseZero(vid: Element) {
+  const el = vid as HTMLElement
+  el.scrollIntoView({ block: 'center', inline: 'nearest' })
+  el.classList.add('verse-flash')
+  window.setTimeout(() => el.classList.remove('verse-flash'), 1800)
+}
+
 export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: number, v: number, bible?: string, root?: HTMLElement | null) => void) {
   const store = useAppStore()
   const { promptAudioDownload } = useAudioDownload()
@@ -296,6 +309,13 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
     const ctx = clickRoot
     if (ctx?.b && ctx.c) verseSource = ctx
     const verse = verseNumber(vid)
+    if (isVerseZero(vid)) {
+      ev.preventDefault()
+      ev.stopPropagation()
+      if (ctx?.tabId) store.selectVerse(ctx.tabId, 0)
+      else showVerseZero(vid)
+      return
+    }
     if (ctx?.tabId && verse) store.selectVerse(ctx.tabId, verse)
   }, true)
 
@@ -507,7 +527,18 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
       case 'luV1':
       case 'luV2':
       case 'luV': {
-        const v = Number(args[0] || 1)
+        const raw = args[0]
+        if (raw === 0 || raw === '0') {
+          const ctx = verseSource
+          if (ctx?.tabId) store.selectVerse(ctx.tabId, 0)
+          else if (store.activeArea1Tab) store.selectVerse(store.activeArea1Tab, 0)
+          else {
+            const vid = lastClickEl?.closest?.('vid') || null
+            if (isVerseZero(vid)) showVerseZero(vid)
+          }
+          break
+        }
+        const v = Number(raw || 1)
         const ctx = verseSource
         if (ctx?.tabId && v > 0) store.selectVerse(ctx.tabId, v)
         else if (v > 0) store.selectVerse(store.activeArea1Tab, v)
@@ -545,6 +576,32 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
   w.cl = (id: string) => window.emitEvent?.('cl', [id])
   w.lgntdf = (id: string) => window.emitEvent?.('lgntdf', [id])
   w.word = (id: string) => window.emitEvent?.('word', [id])
+  const wordBible = () => {
+    const root = lastClickEl?.closest?.('[data-bm-bible]') as HTMLElement | null
+    return root?.dataset.bmBible || store.currentBible || ''
+  }
+  const showWordNote = async (module: string, id: string | number) => {
+    const html = await callGo<string>('GetBibleWordNote', String(module || ''), String(id ?? ''))
+    if (html) await showAnchoredTooltip(lastClickEl, html)
+  }
+  w.wordnote = (module: string, id: string | number) => { void showWordNote(module, id) }
+  w.biblenote = (module: string, id: string | number) => { void showWordNote(module, id) }
+  w.lxxmorph = (code: string) => {
+    void (async () => {
+      const html = await callGo<string>('GetParsingDescription', wordBible(), String(code || ''))
+      if (html) await showAnchoredTooltip(lastClickEl, html)
+    })()
+  }
+  w.searchBible = (module: string, item: string) => {
+    const query = String(item || '')
+    if (!query) return
+    store.openInArea2('Verses', { bible: String(module || ''), query, label: `${store.t('Search')}: ${query}` }, true)
+  }
+  w.searchVerse = (module: string, _item: string, b: number, c: number, v: number) => {
+    const book = Number(b)
+    const chapter = Number(c)
+    if (book > 0 && chapter > 0) store.openInArea1(String(module || store.currentBible), book, chapter, Number(v) || 1)
+  }
 }
 
 export function requestVerseMenu(b: number, c: number, v: number, bible?: string, root?: HTMLElement | null) {

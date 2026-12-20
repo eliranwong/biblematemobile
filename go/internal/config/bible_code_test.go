@@ -96,6 +96,68 @@ func TestOriginalReadersDoNotOpenOHGB(t *testing.T) {
 	}
 }
 
+func TestLiteralSeptuagintAudioUsesTheTranslation(t *testing.T) {
+	m := &Manager{Bibles: map[string]ResourceEntry{
+		"ABT-LXX-L":   {Path: "/data/bibles/ABT-LXX-L.bible"},
+		"ABT-LXX-L-a": {Path: "/data/bibles/ABT-LXX-L-a.bible"},
+	}}
+	if got := m.GetBiblePath("ABT-LXX-literal", false); got != "/data/bibles/ABT-LXX-L.bible" {
+		t.Fatalf("literal audio text = %s", got)
+	}
+	if got := m.GetBiblePath("ABT-LXX-L", false); got != "/data/bibles/ABT-LXX-L.bible" {
+		t.Fatalf("literal translation = %s", got)
+	}
+	if got := m.GetBiblePath("ABT-LXX-literal-a", false); got != "/data/bibles/ABT-LXX-L-a.bible" {
+		t.Fatalf("alternate literal audio text = %s", got)
+	}
+	audio, text, ok := LiteralSeptuagint("ABT-LXX-L-a")
+	if !ok || audio != "ABT-LXX-literal-a" || text != "ABT-LXX-L-a" {
+		t.Fatalf("module = %s %s %v", audio, text, ok)
+	}
+}
+
+func TestMarvelSeptuagintAudio(t *testing.T) {
+	if SeptuagintAudioModule("LXX1") != "LXX" || SeptuagintAudioModule("LXX1i") != "LXX" {
+		t.Fatal("LXX1 plays the main Septuagint recording")
+	}
+	if SeptuagintAudioModule("LXX2") != "LXX-a" || SeptuagintAudioModule("LXX2i") != "LXX-a" {
+		t.Fatal("LXX2 plays the alternate Septuagint recording")
+	}
+	if SeptuagintAudioModule("ARLXX") != "LXX" || SeptuagintAudioModule("ARLXX-a") != "LXX-a" {
+		t.Fatal("reader audio changed")
+	}
+	if IsSeptuagintReader("LXX1") || IsSeptuagintReader("LXX2") {
+		t.Fatal("the marvel files are not original-folder readers")
+	}
+}
+
+func TestOthersBiblesReplaceEmptyFiles(t *testing.T) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(home, "biblemate", "data", "bibles")
+	if _, err := os.Stat(filepath.Join(dir, "others", "LXX2i.bible")); err != nil {
+		t.Skip("optional Bibles are not installed")
+	}
+	got := scanBibles(dir)
+	for _, abb := range []string{"LXX1", "LXX1i", "LXX2", "LXX2i", "SBLGNT", "SBLGNTl", "ISV"} {
+		entry, ok := got[abb]
+		if !ok {
+			t.Fatalf("%s missing", abb)
+		}
+		if !strings.Contains(entry.Path, string(filepath.Separator)+"others"+string(filepath.Separator)) {
+			t.Fatalf("%s path = %s", abb, entry.Path)
+		}
+	}
+	if net, ok := got["NET"]; ok && strings.Contains(net.Path, string(filepath.Separator)+"others"+string(filepath.Separator)) {
+		t.Fatalf("NET path = %s", net.Path)
+	}
+	if got["LXX2i"].Title == "" || got["LXX2i"].Title == "LXX2i" {
+		t.Fatalf("LXX2i title = %q", got["LXX2i"].Title)
+	}
+}
+
 func TestBibleTitleUsesDetailsTitle(t *testing.T) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -121,8 +183,8 @@ func TestMissingMenuTogglesDefaultOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	fillMissingMenuToggles(raw, &fresh)
-	if !fresh.ShowAhgbBibles || fresh.ShowArlxxBibles || fresh.ShowArlxxABibles {
-		t.Fatalf("missing toggles = ahgb %v arlxx %v arlxx-a %v", fresh.ShowAhgbBibles, fresh.ShowArlxxBibles, fresh.ShowArlxxABibles)
+	if !fresh.ShowAhgbBibles || fresh.ShowArlxxBibles || fresh.ShowArlxxABibles || !fresh.Sync || !fresh.ShowTabs {
+		t.Fatalf("missing toggles = ahgb %v arlxx %v arlxx-a %v sync %v tabs %v", fresh.ShowAhgbBibles, fresh.ShowArlxxBibles, fresh.ShowArlxxABibles, fresh.Sync, fresh.ShowTabs)
 	}
 	off := []byte(`{"show_ahgb_bibles":false,"show_arlxx_bibles":false,"show_arlxx_a_bibles":false}`)
 	var saved UserSettings
@@ -130,7 +192,47 @@ func TestMissingMenuTogglesDefaultOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	fillMissingMenuToggles(off, &saved)
-	if saved.ShowAhgbBibles || saved.ShowArlxxBibles || saved.ShowArlxxABibles {
-		t.Fatalf("saved off toggles were turned on")
+	if saved.ShowAhgbBibles || saved.ShowArlxxBibles || saved.ShowArlxxABibles || !saved.Sync || !saved.ShowTabs {
+		t.Fatalf("saved off toggles were turned on, sync %v tabs %v", saved.Sync, saved.ShowTabs)
+	}
+	offSync := []byte(`{"sync":false}`)
+	var kept UserSettings
+	if err := json.Unmarshal(offSync, &kept); err != nil {
+		t.Fatal(err)
+	}
+	fillMissingMenuToggles(offSync, &kept)
+	if kept.Sync || !kept.ShowTabs {
+		t.Fatal("saved sync off was turned on, or tabs were hidden")
+	}
+	hidden := []byte(`{"show_tabs":false}`)
+	var hiddenTabs UserSettings
+	if err := json.Unmarshal(hidden, &hiddenTabs); err != nil {
+		t.Fatal(err)
+	}
+	fillMissingMenuToggles(hidden, &hiddenTabs)
+	if hiddenTabs.ShowTabs {
+		t.Fatal("saved hidden tabs were turned on")
+	}
+}
+
+func TestClausePathOrFallsBack(t *testing.T) {
+	m := &Manager{
+		Clauses: map[string]string{
+			"KJV": "/clauses/KJV.clause",
+			"NET": "/clauses/NET.clause",
+			"CUV": "/clauses/CUV.clause",
+		},
+	}
+	if got := m.ClausePathOr("CUV", "KJV", false); got != "/clauses/CUV.clause" {
+		t.Fatalf("installed clause = %q", got)
+	}
+	if got := m.ClausePathOr("WEB", "KJV", false); got != "/clauses/KJV.clause" {
+		t.Fatalf("missing clause fallback = %q", got)
+	}
+	if got := m.ClausePathOr("WEB", "NET", false); got != "/clauses/NET.clause" {
+		t.Fatalf("second line fallback = %q", got)
+	}
+	if got := m.ClausePathOr("WEB", "ASV", false); got != "" {
+		t.Fatalf("missing fallback = %q", got)
 	}
 }

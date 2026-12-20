@@ -51,6 +51,9 @@ func Parse(raw string) (Link, bool) {
 		link.Bible = bible
 		link.HasPassage = true
 	}
+	_, hasB := values["bb"]
+	_, hasC := values["bc"]
+	_, hasV := values["bv"]
 	if b, ok := atoi(first(values, "bb")); ok {
 		link.B = b
 		link.HasPassage = true
@@ -64,13 +67,15 @@ func Parse(raw string) (Link, bool) {
 		link.HasPassage = true
 	}
 	if link.HasPassage {
-		if link.B <= 0 {
+		// A missing book is Genesis. A missing chapter or verse is 1.
+		// Chapter 0 is the Septuagint preface. Verse 0 is an inscription.
+		if !hasB || link.B <= 0 {
 			link.B = 1
 		}
-		if link.C <= 0 {
+		if !hasC || link.C < 0 {
 			link.C = 1
 		}
-		if link.V <= 0 {
+		if !hasV || link.V < 0 {
 			link.V = 1
 		}
 	}
@@ -78,6 +83,9 @@ func Parse(raw string) (Link, bool) {
 		link.ToolBible = toolBible
 		link.HasToolPassage = true
 	}
+	_, hasTB := values["tb"]
+	_, hasTC := values["tc"]
+	_, hasTV := values["tv"]
 	if b, ok := atoi(first(values, "tb")); ok {
 		link.TB = b
 		link.HasToolPassage = true
@@ -91,23 +99,26 @@ func Parse(raw string) (Link, bool) {
 		link.HasToolPassage = true
 	}
 	if link.HasToolPassage {
-		if link.TB <= 0 {
-			link.TB = link.B
+		if !hasTB || link.TB <= 0 {
+			if link.B > 0 {
+				link.TB = link.B
+			} else {
+				link.TB = 1
+			}
 		}
-		if link.TB <= 0 {
-			link.TB = 1
+		if !hasTC || link.TC < 0 {
+			if hasC {
+				link.TC = link.C
+			} else {
+				link.TC = 1
+			}
 		}
-		if link.TC <= 0 {
-			link.TC = link.C
-		}
-		if link.TC <= 0 {
-			link.TC = 1
-		}
-		if link.TV <= 0 {
-			link.TV = link.V
-		}
-		if link.TV <= 0 {
-			link.TV = 1
+		if !hasTV || link.TV < 0 {
+			if hasV {
+				link.TV = link.V
+			} else {
+				link.TV = 1
+			}
 		}
 	}
 	if tool := ToolTitle(first(values, "tool")); tool != "" {

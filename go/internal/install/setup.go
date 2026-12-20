@@ -151,9 +151,9 @@ func ResolveBibleAudioLabel(bible string) string {
 
 func septuagintAudioModule(abb string) string {
 	switch strings.TrimSpace(abb) {
-	case "ARLXX", "ARLXX-Int", "ARLXX-Par", "LXX", "LXX-int", "LXX-Int":
+	case "ARLXX", "ARLXX-Int", "ARLXX-Par", "LXX", "LXX-int", "LXX-Int", "LXX1", "LXX1i":
 		return "LXX"
-	case "ARLXX-a", "ARLXX-Int-a", "ARLXX-Par-a", "LXX-a", "LXX-int-a", "LXX-Int-a":
+	case "ARLXX-a", "ARLXX-Int-a", "ARLXX-Par-a", "LXX-a", "LXX-int-a", "LXX-Int-a", "LXX2", "LXX2i":
 		return "LXX-a"
 	default:
 		return ""

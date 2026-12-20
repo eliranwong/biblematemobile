@@ -25,6 +25,25 @@ func TestParseBareQueryAndFlags(t *testing.T) {
 	}
 }
 
+func TestParseKeepsPrefaceInscriptionAndBookNote(t *testing.T) {
+	preface, ok := Parse("biblemate://?bb=25&bc=0&bv=1&bbt=LXX1")
+	if !ok || preface.B != 25 || preface.C != 0 || preface.V != 1 {
+		t.Fatalf("preface %#v", preface)
+	}
+	line, ok := Parse("biblemate://?bb=27&bc=5&bv=0")
+	if !ok || line.B != 27 || line.C != 5 || line.V != 0 {
+		t.Fatalf("inscription %#v", line)
+	}
+	note, ok := Parse("biblemate://?bb=25&bc=0&bv=1&tool=notes&tc=0&tv=0")
+	if !ok || note.Tool != "Notes" || note.TC != 0 || note.TV != 0 || note.C != 0 || note.V != 1 {
+		t.Fatalf("book note %#v", note)
+	}
+	plain, ok := Parse("biblemate://?bb=43")
+	if !ok || plain.B != 43 || plain.C != 1 || plain.V != 1 {
+		t.Fatalf("missing chapter %#v", plain)
+	}
+}
+
 func TestParseRejectsEmpty(t *testing.T) {
 	if _, ok := Parse("biblemate://"); ok {
 		t.Fatal("empty link should be rejected")

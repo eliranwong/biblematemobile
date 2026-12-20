@@ -90,7 +90,7 @@ const highlights = computed(() => {
   const rows = Object.entries(raw)
     .map(([key, color]) => {
       const [b, c, v] = key.split('.').map(Number)
-      if (!b || !c || !v) return null
+      if (!(b > 0) || !(c >= 0) || !(v >= 0)) return null
       return { key, b, c, v, color, label: `${store.bookName(b)} ${c}:${v}` }
     })
     .filter((row): row is { key: string; b: number; c: number; v: number; color: string; label: string } => !!row)
@@ -108,7 +108,7 @@ function colorLabel(color: string) {
 }
 
 function openBookmark(bm: any) {
-  store.openInArea1(bibleCode(bm.bible) || store.currentBible, bm.b, bm.c, bm.v || 1)
+  store.openInArea1(bibleCode(bm.bible) || store.currentBible, bm.b, bm.c === 0 ? 0 : (bm.c || 1), bm.v === 0 ? 0 : (bm.v || 1))
   store.libraryDialogOpen = false
 }
 
@@ -119,13 +119,13 @@ function openHighlight(hl: { b: number; c: number; v: number }) {
 
 function historyLabel(item: any) {
   const code = bibleCode(item.bible)
-  if (!item?.b || !item?.c) return item?.label || code
-  const ref = item.v > 0 ? `${store.bookName(item.b)} ${item.c}:${item.v}` : `${store.bookName(item.b)} ${item.c}`
+  if (!(item?.b > 0) || !(item?.c >= 0)) return item?.label || code
+  const ref = item.v === 0 || item.v > 0 ? `${store.bookName(item.b)} ${item.c}:${item.v}` : `${store.bookName(item.b)} ${item.c}`
   return code ? `${code} ${ref}` : ref
 }
 
 function openHistory(item: any) {
-  store.openInArea1(bibleCode(item.bible) || store.currentBible, item.b, item.c, item.v || 1)
+  store.openInArea1(bibleCode(item.bible) || store.currentBible, item.b, item.c === 0 ? 0 : (item.c || 1), item.v === 0 ? 0 : (item.v || 1))
   store.libraryDialogOpen = false
 }
 </script>

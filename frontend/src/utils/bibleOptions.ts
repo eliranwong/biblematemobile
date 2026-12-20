@@ -61,14 +61,60 @@ export function isSeptuagintReader(name: string) {
   }
 }
 
+// Books the Septuagint file contains beyond the Protestant canon.
+// Book 76 is a 1 Esdras citation; that file stores the text at book 77.
+const septuagintOnlyBooks = new Set([70, 73, 75, 76, 77, 79, 80, 81, 82, 83, 84, 87, 88, 89, 90, 91])
+
+function septuagintCanon(name: string) {
+  const named = renameBible(name)
+  return isSeptuagintReader(named) || named.startsWith('ABT-LXX')
+}
+
+// bibleContainingBook keeps a citation on a Bible that has that book.
+// A Septuagint reader has no New Testament. A Protestant Bible has no Baruch or Sirach.
+export function bibleContainingBook(opts: {
+  bible: string
+  book: number
+  installed: string[]
+  primary?: string
+  secondary?: string
+}) {
+  const named = renameBible(opts.bible || '')
+  const installed = new Set((opts.installed || []).map((name) => renameBible(name)))
+  const choose = (candidates: string[]) => {
+    for (const name of candidates) {
+      const next = renameBible(name)
+      if (next && installed.has(next)) return next
+    }
+    return named
+  }
+  if (opts.book >= 40 && opts.book <= 66 && septuagintCanon(named)) {
+    const primary = opts.primary && !septuagintCanon(opts.primary) ? opts.primary : ''
+    const secondary = opts.secondary && !septuagintCanon(opts.secondary) ? opts.secondary : ''
+    return choose([primary, secondary, 'NET', 'KJV', 'AHGB', ...installed].filter((name) => !!name && !septuagintCanon(name)))
+  }
+  if (septuagintOnlyBooks.has(opts.book) && !septuagintCanon(named)) {
+    const greek = originalBibleOrder.includes(named)
+    const order = greek
+      ? ['ARLXX', 'ARLXX-Int', 'ARLXX-Par', 'ARLXX-a', 'ARLXX-Int-a', 'ARLXX-Par-a', 'ABT-LXX', 'ABT-LXX-L', 'ABT-LXX-a', 'ABT-LXX-L-a']
+      : ['ABT-LXX', 'ABT-LXX-L', 'ABT-LXX-a', 'ABT-LXX-L-a', 'ARLXX', 'ARLXX-Int', 'ARLXX-Par', 'ARLXX-a', 'ARLXX-Int-a', 'ARLXX-Par-a']
+    const extras = [...installed].filter((name) => septuagintCanon(name) && !order.includes(name))
+    return choose([...order, ...extras])
+  }
+  return named
+}
+
 export function isOriginalChapterBible(name: string) {
   const named = renameBible(name)
   return originalBibleOrder.includes(named) || isSeptuagintReader(named)
 }
 
 export function septuagintAudioModule(name: string) {
+  const named = renameBible(name).toLowerCase()
+  if (named === 'lxx1' || named === 'lxx1i') return 'LXX'
+  if (named === 'lxx2' || named === 'lxx2i') return 'LXX-a'
   if (!isSeptuagintReader(name)) return ''
-  return renameBible(name).toLowerCase().endsWith('-a') ? 'LXX-a' : 'LXX'
+  return named.endsWith('-a') ? 'LXX-a' : 'LXX'
 }
 
 export function isOriginalTextBible(name: string) {

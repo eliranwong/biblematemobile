@@ -50,7 +50,7 @@
           v-for="(bm, idx) in (store.settings.bookmarks || []).slice(0, 10)"
           :key="idx"
           clickable
-          @click="store.openInArea1(bibleCode(bm.bible) || store.currentBible, bm.b, bm.c, bm.v || 1)"
+          @click="store.openInArea1(bibleCode(bm.bible) || store.currentBible, bm.b, bm.c === 0 ? 0 : (bm.c || 1), bm.v === 0 ? 0 : (bm.v || 1))"
         >
           <q-item-section avatar><q-icon name="bookmark" size="xs" /></q-item-section>
           <q-item-section>{{ store.bookmarkLabel(bm) }}</q-item-section>

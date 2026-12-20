@@ -9,6 +9,21 @@ export function savedAudioRate(value: unknown) {
   return audioRates.some((rate) => Math.abs(rate - n) < 0.001) ? n : 1
 }
 
+let chosenRate = 1
+let seeded = false
+
+export function currentAudioRate() {
+  return chosenRate
+}
+
+export function seedAudioRate(value: unknown) {
+  if (!seeded) {
+    seeded = true
+    chosenRate = savedAudioRate(value)
+  }
+  return chosenRate
+}
+
 let menuEl: HTMLDivElement | null = null
 let menuAudio: HTMLAudioElement | null = null
 let menuChange: ((rate: number) => void) | null = null
@@ -76,6 +91,8 @@ function markMenu(rate: number) {
 
 export function applyAudioRate(rate: number) {
   const next = savedAudioRate(rate)
+  chosenRate = next
+  seeded = true
   applying = true
   document.querySelectorAll('audio').forEach((node) => {
     const audio = node as HTMLAudioElement
@@ -104,11 +121,20 @@ function showMenu(anchor: HTMLElement, audio: HTMLAudioElement, onChange: (rate:
   menu.style.top = `${top}px`
 }
 
+function holdRate(audio: HTMLAudioElement) {
+  applying = true
+  audio.defaultPlaybackRate = chosenRate
+  if (Math.abs(audio.playbackRate - chosenRate) > 0.001) audio.playbackRate = chosenRate
+  applying = false
+}
+
 export function attachAudioRateMenu(audio: HTMLAudioElement, rate: number, onChange: (rate: number) => void, label = 'Playback Speed') {
-  const next = savedAudioRate(rate)
+  if (!seeded) {
+    chosenRate = savedAudioRate(rate)
+    seeded = true
+  }
   audio.classList.add('bm-audio')
-  audio.defaultPlaybackRate = next
-  if (Math.abs(audio.playbackRate - next) > 0.001) audio.playbackRate = next
+  holdRate(audio)
   let host = audio.parentElement
   if (!host?.classList.contains('bm-audio-host')) {
     host = document.createElement('span')
@@ -136,6 +162,8 @@ export function attachAudioRateMenu(audio: HTMLAudioElement, rate: number, onCha
       applyAudioRate(picked)
       onChange(picked)
     })
+    audio.addEventListener('loadedmetadata', () => holdRate(audio))
+    audio.addEventListener('play', () => holdRate(audio))
     host.appendChild(button)
   }
   button.setAttribute('aria-label', label)

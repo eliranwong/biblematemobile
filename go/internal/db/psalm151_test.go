@@ -147,10 +147,16 @@ func TestSeptuagintListsTheStoredFallbacks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, b := range []int{72, 76, 85, 86, 192} {
+	for _, b := range []int{72, 85, 86, 192} {
 		if !hasBook(books, b) {
 			t.Fatalf("Septuagint list dropped book %d", b)
 		}
+	}
+	if hasBook(books, 76) {
+		t.Fatal("Septuagint listed 1 Esdras twice: book 76 and the stored book 77")
+	}
+	if !hasBook(books, 77) {
+		t.Fatal("Septuagint list dropped the stored 1 Esdras")
 	}
 	chapters, err := GetBibleChapterList(lxx, 72)
 	if err != nil || len(chapters) != 1 || chapters[0] != 1 {

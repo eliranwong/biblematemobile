@@ -2532,3 +2532,20 @@ func TestEntityDashRangeStaysOneLink(t *testing.T) {
 		t.Fatal("Lange 2 Kings 13:1 did not keep Isaiah 40:29–31 together")
 	}
 }
+
+func TestCommentarySameBookCueOpensThatVerse(t *testing.T) {
+	got := prepareVerseCommentary("", `Cf. 6:51, 10:11, 15 and at 17:5 and see on 3:16`, "eng", 43, 1)
+	for _, want := range []string{"[43,6,51]", "[43,10,11]", "[43,10,15]", "[43,17,5]", "[43,3,16]"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s in %s", want, got)
+		}
+	}
+	romans := prepareVerseCommentary("", `See Rom. 8:28 and 10:19`, "eng", 43, 1)
+	if strings.Contains(romans, "[43,10,19]") || !strings.Contains(romans, "[45,8,28]") || !strings.Contains(romans, "[45,10,19]") {
+		t.Fatalf("romans = %s", romans)
+	}
+	plain := prepareVerseCommentary("", `upon 3:16 and that 1:1 and at 99:1`, "eng", 43, 1)
+	if strings.Contains(plain, "[43,3,16]") || strings.Contains(plain, "[43,1,1]") || strings.Contains(plain, "[43,99,1]") {
+		t.Fatalf("plain words were linked: %s", plain)
+	}
+}

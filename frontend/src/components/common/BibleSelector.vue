@@ -28,6 +28,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { callGo } from '../../bridge/wails'
 import { useAppStore } from '../../stores/appStore'
+import { renameBible } from '../../utils/bibleOptions'
 
 const props = defineProps<{
   area?: 1 | 2
@@ -50,7 +51,8 @@ const localVerse = ref(props.v)
 
 const passageLabel = computed(() => {
   const shortBook = store.bookName(props.b) || store.bookName(props.b, true) || `Book ${props.b}`
-  return `${props.bible} · ${shortBook} ${props.c}:${props.v || 1}`
+  const verse = props.v === 0 ? 0 : (props.v || 1)
+  return `${props.bible} · ${shortBook} ${props.c}:${verse}`
 })
 
 function openBibleSelection() {
@@ -93,11 +95,17 @@ async function refreshOutline(emitOnChange = true) {
   const books = (await callGo<number[]>('GetBibleBookList', bible)) || []
   if (token !== outlineToken) return
   bookIds.value = books.length ? books : fallbackBooks
+  await store.noteEsdrasStorage(bible, bookIds.value)
   let changed = false
   if (!bookIds.value.includes(localBook.value)) {
-    localBook.value = bookIds.value[0]
-    localChapter.value = 1
-    localVerse.value = 1
+    // A 1 Esdras citation is book 76. The Septuagint file keeps that text at book 77.
+    if (localBook.value === 76 && store.esdrasAs77[renameBible(bible)]) {
+      localBook.value = 77
+    } else {
+      localBook.value = bookIds.value[0]
+      localChapter.value = 1
+      localVerse.value = 1
+    }
     changed = true
   }
   const chapters = (await callGo<number[]>('GetBibleChapterList', bible, localBook.value)) || []
@@ -105,14 +113,15 @@ async function refreshOutline(emitOnChange = true) {
   chapterIds.value = chapters.length ? chapters : staticChapters(localBook.value)
   if (!chapterIds.value.includes(localChapter.value)) {
     localChapter.value = chapterIds.value[0]
-    localVerse.value = 1
+    localVerse.value = -1
     changed = true
   }
   const verses = (await callGo<number[]>('GetBibleVerseList', bible, localBook.value, localChapter.value)) || []
   if (token !== outlineToken) return
   verseIds.value = verses.length ? verses : staticVerses(localBook.value, localChapter.value)
   if (!verseIds.value.includes(localVerse.value)) {
-    localVerse.value = verseIds.value[0] || 1
+    const first = verseIds.value[0]
+    localVerse.value = first === 0 ? 0 : (first || 1)
     changed = true
   }
   if (changed && emitOnChange) emitChange()
@@ -127,46 +136,46 @@ function emitChange() {
   })
 }
 
+async function showChapter(book: number, chapter: number) {
+  localBook.value = book
+  localChapter.value = chapter
+  localVerse.value = await store.openingVerse(localBible.value, book, chapter)
+  await refreshOutline(false)
+  emitChange()
+}
+
 function prevChapter() {
   const chapters = chapterList.value
   const idx = chapters.indexOf(localChapter.value)
   if (idx > 0) {
-    localChapter.value = chapters[idx - 1]
-    localVerse.value = 1
-    emitChange()
+    void showChapter(localBook.value, chapters[idx - 1])
     return
   }
   const books = bookIds.value.length ? bookIds.value : fallbackBooks
   const bi = books.indexOf(localBook.value)
-  localBook.value = bi > 0 ? books[bi - 1] : books[books.length - 1]
-  void refreshOutline(false).then(() => {
-    const last = chapterIds.value[chapterIds.value.length - 1]
-    if (!last || (localChapter.value === last && localVerse.value === 1)) {
-      emitChange()
-      return
-    }
-    localChapter.value = last
-    localVerse.value = 1
-    void refreshOutline(false).then(() => emitChange())
-  })
+  const prevBook = bi > 0 ? books[bi - 1] : books[books.length - 1]
+  void (async () => {
+    localBook.value = prevBook
+    await refreshOutline(false)
+    await showChapter(prevBook, chapterIds.value[chapterIds.value.length - 1] ?? 1)
+  })()
 }
 
 function nextChapter() {
   const chapters = chapterList.value
   const idx = chapters.indexOf(localChapter.value)
   if (idx >= 0 && idx < chapters.length - 1) {
-    localChapter.value = chapters[idx + 1]
-    localVerse.value = 1
-    emitChange()
+    void showChapter(localBook.value, chapters[idx + 1])
     return
   }
   const books = bookIds.value.length ? bookIds.value : fallbackBooks
   const bi = books.indexOf(localBook.value)
-  localBook.value = bi >= 0 && bi < books.length - 1 ? books[bi + 1] : books[0]
-  localChapter.value = 1
-  localVerse.value = 1
-  emitChange()
-  void refreshOutline()
+  const nextBook = bi >= 0 && bi < books.length - 1 ? books[bi + 1] : books[0]
+  void (async () => {
+    localBook.value = nextBook
+    await refreshOutline(false)
+    await showChapter(nextBook, chapterIds.value[0] ?? 1)
+  })()
 }
 
 watch(

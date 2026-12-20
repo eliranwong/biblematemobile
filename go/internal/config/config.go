@@ -179,6 +179,7 @@ type UserSettings struct {
 	ShowArlxxBibles            bool              `json:"show_arlxx_bibles"`
 	ShowArlxxABibles           bool              `json:"show_arlxx_a_bibles"`
 	Notes                      bool              `json:"notes"`
+	Sync                       bool              `json:"sync"`
 	SearchCaseSensitivity      bool              `json:"search_case_sensitivity"`
 	SearchMode                 int               `json:"search_mode"`
 	TopSimilarEntries          int               `json:"top_similar_entries"`
@@ -271,13 +272,14 @@ func DefaultUserSettings() UserSettings {
 		ShowArlxxBibles:         false,
 		ShowArlxxABibles:        false,
 		Notes:                   true,
+		Sync:                    true,
 		SearchMode:              1,
 		TopSimilarEntries:       5,
 		TopSimilarVerses:        20,
 		DefaultNumberOfTabs1:    3,
 		DefaultNumberOfTabs2:    3,
-		LayoutSwapButton:        true,
-		BibleSelectButton:       true,
+		LayoutSwapButton:        false,
+		BibleSelectButton:       false,
 		ShowTabs:                true,
 		ShowFocusButton:         true,
 		CheckLibraryOnLaunch:    true,
@@ -461,8 +463,15 @@ func IsSeptuagintReader(abb string) bool {
 }
 
 // SeptuagintAudioModule is the verse-audio folder for a Septuagint reader.
-// The audio libraries are still named LXX and LXX-a.
+// The audio libraries are still named LXX and LXX-a. LXX1 uses the main
+// recording and LXX2 uses the alternate recording.
 func SeptuagintAudioModule(abb string) string {
+	switch strings.ToLower(strings.TrimSpace(abb)) {
+	case "lxx1", "lxx1i":
+		return "LXX"
+	case "lxx2", "lxx2i":
+		return "LXX-a"
+	}
 	if !IsSeptuagintReader(abb) {
 		return ""
 	}
@@ -470,6 +479,19 @@ func SeptuagintAudioModule(abb string) string {
 		return "LXX-a"
 	}
 	return "LXX"
+}
+
+// LiteralSeptuagint pairs the literal English Septuagint with its recording.
+// The Bible file is ABT-LXX-L. The audio folder is ABT-LXX-literal.
+func LiteralSeptuagint(abb string) (audio, text string, ok bool) {
+	switch strings.TrimSpace(abb) {
+	case "ABT-LXX-L", "ABT-LXX-literal":
+		return "ABT-LXX-literal", "ABT-LXX-L", true
+	case "ABT-LXX-L-a", "ABT-LXX-literal-a":
+		return "ABT-LXX-literal-a", "ABT-LXX-L-a", true
+	default:
+		return "", "", false
+	}
 }
 
 // IsOriginalChapter reports a chapter whose HTML lives in data/original.
@@ -531,6 +553,7 @@ func fixBibleRow(row map[string]any) {
 // fillMissingMenuToggles turns AHGB on when a saved file has no choice yet.
 // A bool that is absent unmarshals as false, which would hide that group.
 // ARLXX and ARLXX-a stay off until a saved true turns them on.
+// Sync stays on until a saved false turns it off.
 func fillMissingMenuToggles(raw []byte, s *UserSettings) {
 	var present map[string]json.RawMessage
 	if json.Unmarshal(raw, &present) != nil {
@@ -538,6 +561,12 @@ func fillMissingMenuToggles(raw []byte, s *UserSettings) {
 	}
 	if _, ok := present["show_ahgb_bibles"]; !ok {
 		s.ShowAhgbBibles = true
+	}
+	if _, ok := present["sync"]; !ok {
+		s.Sync = true
+	}
+	if _, ok := present["show_tabs"]; !ok {
+		s.ShowTabs = true
 	}
 }
 
@@ -689,17 +718,30 @@ func (m *Manager) ScanResources() {
 
 func scanBibles(dir string) map[string]ResourceEntry {
 	out := map[string]ResourceEntry{}
+	add := func(f string) {
+		if skipOrigBiblesRe.MatchString(f) {
+			return
+		}
+		info, err := os.Stat(f)
+		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+			return
+		}
+		abb := strings.TrimSuffix(filepath.Base(f), ".bible")
+		title := getBibleTitle(f, abb)
+		out[abb] = ResourceEntry{Abb: abb, Title: title, Path: f}
+	}
+	// A copy under others fills in when the main file is missing or empty.
+	// A real file in the main folder replaces that copy.
+	others, _ := filepath.Glob(filepath.Join(dir, "others", "*.bible"))
+	for _, f := range others {
+		add(f)
+	}
 	files, err := filepath.Glob(filepath.Join(dir, "*.bible"))
 	if err != nil {
 		return out
 	}
 	for _, f := range files {
-		if skipOrigBiblesRe.MatchString(f) {
-			continue
-		}
-		abb := strings.TrimSuffix(filepath.Base(f), ".bible")
-		title := getBibleTitle(f, abb)
-		out[abb] = ResourceEntry{Abb: abb, Title: title, Path: f}
+		add(f)
 	}
 	return out
 }
@@ -833,6 +875,9 @@ func (m *Manager) GetBiblePath(abb string, custom bool) string {
 	default:
 		abb = RenameBible(abb)
 	}
+	if _, text, ok := LiteralSeptuagint(abb); ok {
+		abb = text
+	}
 	switch abb {
 	case "AHGB", "AHGB-Int", "AHGB-Par", "AHGB-Dis", "AHGB-Lin":
 		p := m.GetOriginalDBPath(abb)
@@ -944,6 +989,15 @@ func (m *Manager) GetClausePath(abb string, custom bool) string {
 		}
 	}
 	return m.Clauses[abb]
+}
+
+// ClausePathOr returns the clause file for abb. When that Bible has no clause
+// file, it returns the fallback file, matching the web parallel reader.
+func (m *Manager) ClausePathOr(abb, fallback string, custom bool) string {
+	if p := m.GetClausePath(abb, custom); p != "" {
+		return p
+	}
+	return m.GetClausePath(fallback, custom)
 }
 
 func (m *Manager) GetCommentaryList(custom bool) []string {

@@ -332,11 +332,14 @@ lat {
 vid {
   font-weight: 700;
   font-size: 0.75em;
-  color: var(--bm-ref-color);
+  color: navy;
   vertical-align: top;
   cursor: pointer;
   margin-right: 4px;
   user-select: none;
+}
+body.body--dark vid {
+  color: #f2c522;
 }
 vid:hover {
   text-decoration: underline;
@@ -669,15 +672,24 @@ na { color: var(--bm-gloss-color); font-weight: 650; }
 
 /* Lexicon entries store a numeric palette (color='0'..'5'). Browsers ignore those
    values, so the headword, gloss, morphology, and transliteration all looked the same. */
-font[color="0"] { color: #4b5563; }
-font[color="1"] { color: var(--bm-gloss-color); font-weight: 650; }
-font[color="3"] { color: #8a5a12; }
-font[color="4"] { color: #1e3a8a; }
-font[color="5"] { color: #6b7280; }
-body.body--dark font[color="0"] { color: #d1d5db; }
-body.body--dark font[color="3"] { color: #f9a8d4; }
-body.body--dark font[color="4"] { color: #7dd3fc; }
-body.body--dark font[color="5"] { color: #9ca3af; }
+font[color="0"],
+font.c0 { color: #4b5563; }
+font[color="1"],
+font.c1 { color: var(--bm-gloss-color); font-weight: 650; }
+font[color="3"],
+font.c3 { color: #8a5a12; }
+font[color="4"],
+font.c4 { color: #1e3a8a; }
+font[color="5"],
+font.c5 { color: #6b7280; }
+body.body--dark font[color="0"],
+body.body--dark font.c0 { color: #d1d5db; }
+body.body--dark font[color="3"],
+body.body--dark font.c3 { color: #f9a8d4; }
+body.body--dark font[color="4"],
+body.body--dark font.c4 { color: #7dd3fc; }
+body.body--dark font[color="5"],
+body.body--dark font.c5 { color: #9ca3af; }
 
 .tooltip-word {
   cursor: help;
@@ -800,7 +812,7 @@ body.body--dark font[color="5"] { color: #9ca3af; }
   border-radius: 2px;
 }
 body.body--dark .bm-clause-on {
-  background-color: rgba(212, 143, 40, 0.5);
+  background-color: #5a64b0;
 }
 
 .verse-flash {

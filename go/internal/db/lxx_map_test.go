@@ -195,6 +195,24 @@ func TestLXXMorphologyVerse(t *testing.T) {
 	if got := LXXMorphSource([]string{"LXX", "LXX-a"}); got != "main" {
 		t.Fatalf("mixed source = %s", got)
 	}
+	if !LXXAlternate("LXX2") || !LXXAlternate("LXX2i") || LXXAlternate("LXX1") || LXXAlternate("LXX1i") {
+		t.Fatal("LXX2 is the alternate Greek text")
+	}
+	if got := LXXMorphSource([]string{"LXX2"}); got != "alternate" {
+		t.Fatalf("LXX2 source = %s", got)
+	}
+	alt := FetchMorphologySource(path, 6, 15, 21, "alternate")
+	main := FetchMorphologySource(path, 6, 15, 21, "main")
+	var altText, mainText string
+	for _, w := range alt {
+		altText += w.Word + " "
+	}
+	for _, w := range main {
+		mainText += w.Word + " "
+	}
+	if !strings.Contains(altText, "Καβσεηλ") || strings.Contains(mainText, "Καβσεηλ") {
+		t.Fatalf("Joshua 15:21 alternate=%q main=%q", altText, mainText)
+	}
 }
 
 func TestLXXWordTooltip(t *testing.T) {

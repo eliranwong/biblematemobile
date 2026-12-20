@@ -1633,11 +1633,47 @@ func TestAddBibleWordTooltips(t *testing.T) {
 	out2 := AddBibleWordTooltips(in2, "ORB")
 	note := `<sup><ref onclick='bn(43, 3, 3, "[1]")'>&oplus;</ref></sup>`
 	marked := AddBibleWordTooltips(note, "BSB")
-	if !strings.Contains(marked, `data-word="bn,BSB,43,3,3,[1]"`) || !strings.Contains(marked, ">&oplus;</ref>") {
+	if !strings.Contains(marked, `data-word="bn,BSB,43,3,3,[1]"`) || !strings.Contains(marked, ">1</ref>") || strings.Contains(marked, "oplus") {
 		t.Fatalf("footnote marker: %s", marked)
+	}
+	heading := AddBibleWordTooltips(`<u><b><ref onclick='document.title="Ps 23"'>Ps 23</ref></b></u>`, "CSB")
+	if strings.Contains(heading, "document.title") || strings.Contains(heading, "<ref") || !strings.Contains(heading, "<u><b>Ps 23</b></u>") {
+		t.Fatalf("psalm heading: %s", heading)
+	}
+	kept := AddBibleWordTooltips(`<ref onclick='document.title="BIBLE:::John 3:16"'>John 3:16</ref>`, "CSB")
+	if !strings.Contains(kept, `BIBLE:::John 3:16`) {
+		t.Fatalf("bible command: %s", kept)
+	}
+	psalm := AddBibleWordTooltips(`<sup><ref onclick='bn(19, 23, 1, "[†1-6]")'>&oplus;</ref></sup><sup><ref onclick='bn(19, 23, 1, "ⓓ")'>&oplus;</ref></sup>`, "ESV2016")
+	if !strings.Contains(psalm, ">†1-6</ref>") || !strings.Contains(psalm, ">ⓓ</ref>") || strings.Contains(psalm, "oplus") {
+		t.Fatalf("psalm marks: %s", psalm)
 	}
 	if out2 != `<grk id="w050393" data-word="w050393" class="tooltip-word c10398 G1510">Ἦν</grk>` {
 		t.Fatalf("expected merged class attribute, got %s", out2)
+	}
+}
+
+func TestCSBPsalmHeadingIsText(t *testing.T) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := home + "/biblemate/data/bibles/CSB.bible"
+	if _, err := os.Stat(path); err != nil {
+		t.Skip("CSB is not installed")
+	}
+	conn, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	var scripture string
+	if err := conn.QueryRow(`SELECT Scripture FROM Bible WHERE Book=19 AND Chapter=23`).Scan(&scripture); err != nil {
+		t.Fatal(err)
+	}
+	out := AddBibleWordTooltips(scripture, "CSB")
+	if strings.Contains(out, "document.title") || !strings.Contains(out, ">Ps 23</b>") || !strings.Contains(out, "The Good Shepherd") {
+		t.Fatalf("Psalm 23 heading: %s", out[:400])
 	}
 }
 
@@ -1658,5 +1694,37 @@ func TestParseTextLinksCrossBookDash(t *testing.T) {
 	}
 	if strings.Contains(got, `bcv(43,5,1)`) || strings.Contains(got, `>1 Kings 16:29-2</ref>`) {
 		t.Fatalf("cross book swallowed the next number: %s", got)
+	}
+}
+
+func TestNavigationLineKeepsPrefaceAndInscription(t *testing.T) {
+	preface, ok := NavigationLine("eng", "Lam 0:1")
+	if !ok || preface.Book != 25 || preface.Chapter != 0 || preface.Verse != 1 {
+		t.Fatalf("preface = %+v %v", preface, ok)
+	}
+	short, ok := NavigationLine("eng", "Lamentations 0")
+	if !ok || short.Chapter != 0 || short.Verse != 1 {
+		t.Fatalf("chapter only = %+v %v", short, ok)
+	}
+	inscription, ok := NavigationLine("eng", "Dan 5:0")
+	if !ok || inscription.Book != 27 || inscription.Chapter != 5 || inscription.Verse != 0 {
+		t.Fatalf("inscription = %+v %v", inscription, ok)
+	}
+	chinese, ok := NavigationLine("tc", "哀歌 0:1")
+	if !ok || chinese.Book != 25 || chinese.Chapter != 0 || chinese.Verse != 1 {
+		t.Fatalf("chinese = %+v %v", chinese, ok)
+	}
+	for _, query := range []string{"John 0:1", "John 3:16", "see Lam 0:1", "Lam 0:1-2"} {
+		if _, ok := NavigationLine("eng", query); ok {
+			t.Fatalf("%s should stay out of navigation", query)
+		}
+	}
+	p := NewVerseParser("eng")
+	if refs := p.ExtractAllReferences("Lam 0:1. Dan 5:0.", false); len(refs) != 0 {
+		t.Fatalf("commentary parser accepted a stored line: %+v", refs)
+	}
+	linked := p.ParseText("The preface is Lam 0:1 and the heading is Dan 5:0.")
+	if strings.Contains(linked, "bcv(25,0,1)") || strings.Contains(linked, "bcv(27,5,0)") {
+		t.Fatalf("stored line became a citation: %s", linked)
 	}
 }

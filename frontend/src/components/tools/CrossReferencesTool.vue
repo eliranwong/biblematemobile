@@ -161,7 +161,7 @@ import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
 import { downloadBarChart } from '../../utils/chartImage'
-import { verseComparisonBibles } from '../../utils/bibleOptions'
+import { renameBible, verseComparisonBibles } from '../../utils/bibleOptions'
 import { containsFolded } from '../../utils/textFold'
 import { bookNameSuggestions } from '../../utils/bookSuggest'
 
@@ -332,10 +332,14 @@ function referenceForTab() {
   return `${store.bookName(props.tab.b)} ${props.tab.c}:${props.tab.v}`
 }
 
+function xrefBible() {
+  return renameBible(props.tab.bible || '') || renameBible(store.currentBible) || store.windowBible()
+}
+
 async function load(q: string, scroll = false) {
   loading.value = true
   try {
-    const res = await callGo<{ verses: XrefVerse[]; query?: string; book_counts?: Record<string, number>; chapter_counts?: Record<string, number>; limit_reached?: boolean }>('GetXrefs', store.windowBible(), props.tab.b, props.tab.c, props.tab.v, q)
+    const res = await callGo<{ verses: XrefVerse[]; query?: string; book_counts?: Record<string, number>; chapter_counts?: Record<string, number>; limit_reached?: boolean }>('GetXrefs', xrefBible(), props.tab.b, props.tab.c, props.tab.v, q)
     verses.value = res?.verses || []
     fullBookCounts.value = res?.book_counts || {}
     fullChapterCounts.value = res?.chapter_counts || {}
@@ -375,7 +379,7 @@ function clearChartFilter() {
 
 async function loadEveryCitation() {
   if (!limited.value) return
-  const res = await callGo<{ verses: XrefVerse[] }>('GetXrefsAll', store.windowBible(), props.tab.b, props.tab.c, props.tab.v, query.value.trim())
+  const res = await callGo<{ verses: XrefVerse[] }>('GetXrefsAll', xrefBible(), props.tab.b, props.tab.c, props.tab.v, query.value.trim())
   if (res?.verses?.length) verses.value = res.verses
   limited.value = false
 }
@@ -470,7 +474,7 @@ function plain(html: string) {
 async function exportAs(fmt: 'txt' | 'docx' | 'xlsx', allMatches = false) {
   let rows = visible.value
   if (allMatches) {
-    const res = await callGo<{ verses: XrefVerse[] }>('GetXrefsAll', store.windowBible(), props.tab.b, props.tab.c, props.tab.v, query.value.trim())
+    const res = await callGo<{ verses: XrefVerse[] }>('GetXrefsAll', xrefBible(), props.tab.b, props.tab.c, props.tab.v, query.value.trim())
     rows = res?.verses || []
   }
   if (!rows.length) return
@@ -537,10 +541,9 @@ async function refreshFromTab(scroll = false) {
 }
 
 watch(
-  () => [props.tab.title, props.tab.b, props.tab.c, props.tab.v, store.windowBible(), store.settings.dark_mode],
-  (next, prev) => {
-    const scroll = !prev || next[0] !== prev[0] || next[1] !== prev[1] || next[2] !== prev[2] || next[3] !== prev[3] || next[4] !== prev[4]
-    refreshFromTab(scroll)
+  () => [props.tab.title, props.tab.b, props.tab.c, props.tab.v, xrefBible(), store.settings.dark_mode],
+  () => {
+    refreshFromTab(false)
   },
 )
 onMounted(refreshFromTab)

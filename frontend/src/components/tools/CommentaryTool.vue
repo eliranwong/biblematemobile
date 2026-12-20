@@ -304,7 +304,7 @@ watch(
   () => [props.tab.b, props.tab.c, props.tab.v, props.tab.query],
   () => {
     passage.value = applyQuery(props.tab.query || '') || defaultPassage()
-    load(true)
+    load()
   }
 )
 watch(() => store.settings.dark_mode, () => load())

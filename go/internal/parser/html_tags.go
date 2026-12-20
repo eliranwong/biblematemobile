@@ -113,11 +113,39 @@ func PresentVerseHTML(content, bible string) string {
 	return AddBibleWordTooltips(content, bible)
 }
 
+// chapterTitleSingleRe matches a heading whose click only sets the window title.
+// The Christian Standard Bible stores each psalm heading that way: Ps 23.
+var chapterTitleSingleRe = regexp.MustCompile(`(?i)<ref\b[^>]*onclick='document\.title="([^"]*)"'[^>]*>(.*?)</ref>`)
+var chapterTitleDoubleRe = regexp.MustCompile(`(?i)<ref\b[^>]*onclick="document\.title='([^']*)'"[^>]*>(.*?)</ref>`)
+
+// unwrapChapterTitleCommands leaves a psalm heading as text. The stored click
+// only assigned document.title, so the heading looked like a link and did nothing.
+func unwrapChapterTitleCommands(content string) string {
+	if !strings.Contains(content, "document.title") {
+		return content
+	}
+	for _, re := range []*regexp.Regexp{chapterTitleSingleRe, chapterTitleDoubleRe} {
+		content = re.ReplaceAllStringFunc(content, func(m string) string {
+			parts := re.FindStringSubmatch(m)
+			if len(parts) != 3 {
+				return m
+			}
+			title := strings.TrimSpace(parts[1])
+			if strings.HasPrefix(title, "BIBLE:::") || strings.HasPrefix(title, "BOOK:::") || title != strings.TrimSpace(parts[2]) {
+				return m
+			}
+			return parts[2]
+		})
+	}
+	return content
+}
+
 // AddBibleWordTooltips attaches tooltip-word attributes to tagged words, Strong's numbers, and study notes.
 func AddBibleWordTooltips(content, version string) string {
 	if content == "" {
 		return ""
 	}
+	content = unwrapChapterTitleCommands(content)
 	content = revealStyleToggles(content)
 	content = revealISVParallels(content)
 	content = repairSplitParagraphMarks(content)
@@ -166,7 +194,7 @@ func AddBibleWordTooltips(content, version string) string {
 		content = replaceLex(lexDoubleRe, content)
 	}
 
-	return isolateHebrewVerse(markParagraphInitials(content))
+	return isolateHebrewVerse(markParagraphInitials(revealFootnoteMarks(content)))
 }
 
 // isolateHebrewVerse keeps a Hebrew verse in order. An English chapter that only
@@ -490,26 +518,55 @@ func linkCrossRefTags(content string) string {
 	})
 }
 
-// NormalizeChapterBreaks matches the web translation reader: a double break becomes
-// one paragraph break, a single break is removed, and a poetry indent keeps its break.
-// A paragraph mark after a verse number starts that verse on a new line. A paragraph
-// mark later in the verse starts a new line there.
+// NormalizeChapterBreaks repairs markup in translation chapters while preserving
+// authored line breaks (<br>) and paragraph breaks (<br><br>).
+// A paragraph mark after a verse number starts that verse on a new paragraph. A paragraph
+// mark later in the verse starts a new paragraph there.
 func NormalizeChapterBreaks(content string) string {
 	if content == "" {
 		return content
 	}
+	content = wrapBareVerses(content)
 	content = repairSplitParagraphMarks(content)
 	content = linkCrossRefTags(content)
 	content = machineRangeRe.ReplaceAllString(content, "")
 	content = strings.ReplaceAll(content, "</vid> <pb/><br>", "</vid> ")
 	content = verseParagraphRe.ReplaceAllString(content, "<br><br>$1 ")
 	content = paragraphMarkRe.ReplaceAllString(content, "<br><br>")
-	content = strings.ReplaceAll(content, "<br>&emsp;&emsp;", "<br><br>&emsp;&emsp;")
-	content = strings.ReplaceAll(content, "<br><br><br>&emsp;&emsp;", "<br><br>&emsp;&emsp;")
-	content = strings.ReplaceAll(content, "<br><br>", "<hr>")
-	content = strings.ReplaceAll(content, "<br>", "")
-	content = strings.ReplaceAll(content, "<hr>", "<br>")
 	return content
+}
+
+// wrapBareVerses gives LXX1 and LXX2 a verse element. Those chapters store
+// each verse number and then a line break, with no verse wrapper, so removing
+// the break would run the chapter together and leave the verse menu nothing to open.
+var bareVerseBreakRe = regexp.MustCompile(`(?i)<br\s*/?>\s*(<vid\b)`)
+
+func wrapBareVerses(content string) string {
+	if strings.Contains(content, "<verse>") || strings.Contains(content, "<verse ") || !strings.Contains(content, "<vid") {
+		return content
+	}
+	content = bareVerseBreakRe.ReplaceAllString(content, `</verse> <verse>$1`)
+	content = strings.TrimSpace(content)
+	if !strings.HasPrefix(content, "<verse>") {
+		content = "<verse>" + content
+	}
+	if !strings.HasSuffix(content, "</verse>") {
+		content += "</verse>"
+	}
+	return content
+}
+
+// keepLayerBreaks holds the line breaks that stack an interlinear word or a
+// clause label. The chapter formatter removes every other single break.
+var layerBreakRe = regexp.MustCompile(`(?s)<div class="int">.*?</div>|<div class=['"]p['"]>.*?</div>`)
+
+func keepLayerBreaks(content string) string {
+	if !strings.Contains(content, `<div class="int">`) && !strings.Contains(content, `class="p"`) && !strings.Contains(content, "class='p'") {
+		return content
+	}
+	return layerBreakRe.ReplaceAllStringFunc(content, func(m string) string {
+		return strings.ReplaceAll(m, "<br>", "\u0001")
+	})
 }
 
 // MarkChapterNotesHTML places a note mark after each verse number that has a saved note.

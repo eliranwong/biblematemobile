@@ -360,7 +360,7 @@
           <q-btn flat dense no-caps icon="translate" :label="store.t('Morphology')" @click="openVerseTool('Morphology')" />
           <q-btn flat dense no-caps icon="compare" :label="store.t('Verse Comparison')" @click="openComparison" />
           <q-btn flat dense no-caps icon="dashboard" :label="store.t('Verse Deep Dive')" @click="openVerseTool('MultiTool', { query: 'Verse Deep Dive', label: store.t('Verse Deep Dive') })" />
-          <q-btn flat dense no-caps icon="list_alt" :label="store.t('Chapter Indexes')" @click="openVerseTool('ChapterIndex', { label: store.t('Chapter Indexes') })" />
+          <q-btn flat dense no-caps icon="list_alt" :label="store.t('Chapter Indexes')" @click="openVerseTool('ChapterIndex')" />
           <q-btn flat dense no-caps icon="edit_note" :label="store.t('Verse Note')" @click="openVerseTool('Notes', { label: `${store.bookName(props.tab.b)} ${props.tab.c}:${props.tab.v || 1} ${store.t('Verse Note')}` })" />
         </div>
       </div>
@@ -430,7 +430,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { bindAudioPlayer, claimAudioPlayer, resolveAudioSrc, unbindAudioPlayer } from '../../composables/audioPlayback'
-import { attachAudioRateMenu, audioRates, savedAudioRate } from '../../composables/audioRate'
+import { attachAudioRateMenu, currentAudioRate, savedAudioRate, seedAudioRate } from '../../composables/audioRate'
 import { useQuasar } from 'quasar'
 import { marked } from 'marked'
 import { callGo } from '../../bridge/wails'
@@ -662,54 +662,41 @@ function openCollection(title: 'Promises' | 'Parallels', item: CollectionHit) {
   store.openInArea2(title, { query: item.key, b: props.tab.b, c: props.tab.c, v: props.tab.v, label: item.topic }, true)
 }
 
-async function stepStudy(dir: 1 | -1) {
-  const bible = props.tab.bible || store.currentBible
-  let book = props.tab.b
-  let chapter = props.tab.c
-  let verse = props.tab.v
-  if (props.tab.title === 'Summary') {
-    chapter += dir
-    if (chapter > await store.chapterCountFor(bible, book)) {
-      book = await store.neighborBook(bible, book, 1)
-      chapter = 1
-    } else if (chapter < 1) {
-      book = await store.neighborBook(bible, book, -1)
-      chapter = await store.chapterCountFor(bible, book)
-    }
-    verse = 1
-  } else {
-    verse += dir
-    if (verse > await store.verseCountFor(bible, book, chapter)) {
-      verse = 1
-      chapter += 1
-      if (chapter > await store.chapterCountFor(bible, book)) {
-        book = await store.neighborBook(bible, book, 1)
-        chapter = 1
-      }
-    } else if (verse < 1) {
-      chapter -= 1
-      if (chapter < 1) {
-        book = await store.neighborBook(bible, book, -1)
-        chapter = await store.chapterCountFor(bible, book)
-      }
-      verse = await store.verseCountFor(bible, book, chapter)
-    }
+async function bibleForPassage() {
+  const asked = renameBible(props.tab.bible || '') || renameBible(store.currentBible)
+  const chapters = (await callGo<number[]>('GetBibleChapterList', asked, props.tab.b)) || []
+  if (chapters.length) return asked
+  const pane = renameBible(store.currentBible)
+  if (pane && pane !== asked) {
+    const paneChapters = (await callGo<number[]>('GetBibleChapterList', pane, props.tab.b)) || []
+    if (paneChapters.length) return pane
   }
-  props.tab.b = book
-  props.tab.c = chapter
-  props.tab.v = verse
-  if (props.tab.title === 'Summary' || props.tab.title === 'Indexes') store.followFromTool(book, chapter, verse)
+  return asked
+}
+
+async function stepStudy(dir: 1 | -1) {
+  const bible = await bibleForPassage()
+  const byChapter = props.tab.title === 'Summary'
+  const next = await store.stepPassage(bible, props.tab.b, props.tab.c, props.tab.v, dir, byChapter)
+  props.tab.b = next.b
+  props.tab.c = next.c
+  props.tab.v = next.v
+  if (props.tab.title === 'Summary' || props.tab.title === 'Indexes') store.followFromTool(next.b, next.c, props.tab.v)
 }
 
 async function jumpStudy() {
-  const refs = (await callGo<{ b: number; c: number; v: number }[]>('CommentaryPassages', passage.value)) || []
+  const raw = passage.value.trim()
+  let refs = (await callGo<{ b: number; c: number; v: number }[]>('CommentaryPassages', raw)) || []
+  if (!refs.length) refs = (await callGo<{ b: number; c: number; v: number }[]>('FindReferences', raw)) || []
   if (!refs.length) {
     $q.notify({ message: store.t('No passage in that reference'), type: 'warning' })
     return
   }
   props.tab.b = refs[0].b
   props.tab.c = refs[0].c
-  props.tab.v = props.tab.title === 'Summary' ? 1 : refs[0].v || 1
+  const bible = await bibleForPassage()
+  const typed = raw.includes(':')
+  props.tab.v = typed ? (refs[0].v === 0 ? 0 : (refs[0].v || 1)) : await store.openingVerse(bible, props.tab.b, props.tab.c)
   if (props.tab.title === 'Summary' || props.tab.title === 'Indexes') store.followFromTool(props.tab.b, props.tab.c, props.tab.v)
 }
 
@@ -782,11 +769,27 @@ watch(audioVersions, (codes) => {
   filteredAudio.value = labeledBibleOptions(codes, store.resources.bible_names)
 }, { immediate: true })
 const originalReaders = new Set(['AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin'])
+function literalAudioModule(name: string) {
+  const named = renameBible(name)
+  if (named === 'ABT-LXX-L' || named === 'ABT-LXX-literal') return 'ABT-LXX-literal'
+  if (named === 'ABT-LXX-L-a' || named === 'ABT-LXX-literal-a') return 'ABT-LXX-literal-a'
+  return ''
+}
 function defaultAudioVersion() {
   const installed = store.resources.audio || []
-  const asked = props.tab.bible || ''
-  if (asked && installed.includes(asked) && !originalReaders.has(asked)) return asked
-  if (originalReaders.has(renameBible(store.currentBible)) && installed.includes('AHGB')) return 'AHGB'
+  const asked = renameBible(props.tab.bible || '')
+  const askedSept = septuagintAudioModule(asked)
+  if (askedSept) return askedSept
+  if (originalReaders.has(asked)) return 'AHGB'
+  const askedLiteral = literalAudioModule(asked)
+  if (askedLiteral && installed.includes(askedLiteral)) return askedLiteral
+  if (asked && installed.includes(asked)) return asked
+  const pane = renameBible(store.currentBible)
+  if (originalReaders.has(pane)) return 'AHGB'
+  const paneSept = septuagintAudioModule(pane)
+  if (paneSept) return paneSept
+  const paneLiteral = literalAudioModule(pane)
+  if (paneLiteral && installed.includes(paneLiteral)) return paneLiteral
   const windowBible = store.windowBible()
   if (installed.includes(windowBible)) return windowBible
   if (installed.includes('NET')) return 'NET'
@@ -809,7 +812,8 @@ const currentTrackIndex = ref(-1)
 const clipIndex = ref(0)
 const isPlaying = ref(false)
 const loopMedia = ref(props.tab.title === 'Podcast' ? store.settings.loop_podcast !== false : store.settings.loop_audio !== false)
-const mediaRate = ref(savedAudioRate(store.settings.media_rate))
+seedAudioRate(store.settings.media_rate)
+const mediaRate = ref(currentAudioRate())
 const audioPlayerEl = ref<HTMLAudioElement | null>(null)
 
 const timelinePeriods = computed(() =>
@@ -942,9 +946,8 @@ async function onTrackEnded() {
 }
 
 function applyRate(rate?: number) {
-  const next = typeof rate === 'number' && audioRates.some((item) => Math.abs(item - rate) < 0.001)
-    ? rate
-    : savedAudioRate(store.settings.media_rate)
+  if (typeof rate !== 'number') seedAudioRate(store.settings.media_rate)
+  const next = typeof rate === 'number' ? savedAudioRate(rate) : currentAudioRate()
   mediaRate.value = next
   if (audioPlayerEl.value) {
     audioPlayerEl.value.defaultPlaybackRate = next
@@ -957,6 +960,12 @@ function chooseRate(rate: number) {
   store.settings.media_rate = mediaRate.value
   store.saveSettings()
 }
+
+watch(() => store.settings.media_rate, (value) => {
+  const next = savedAudioRate(value)
+  if (Math.abs(mediaRate.value - next) < 0.001) return
+  applyRate(next)
+})
 
 function saveLoop(v: boolean) {
   if (props.tab.title === 'Podcast') store.settings.loop_podcast = v
@@ -1042,25 +1051,30 @@ function placeMedia(title: string, opts: Partial<TabItem>) {
     if (opts.v != null) props.tab.v = opts.v
     if (opts.bible) props.tab.bible = opts.bible
     if (opts.label) props.tab.label = opts.label
-    store.followFromTool(props.tab.b, props.tab.c, props.tab.v || 1)
+    // A podcast overview is chapter 0. The Bible text for that book starts at chapter 1.
+    const followChapter = title === 'Podcast' && props.tab.c === 0 ? 1 : props.tab.c
+    store.followFromTool(props.tab.b, followChapter, props.tab.v === 0 ? 0 : (props.tab.v || 1))
     return
   }
   store.openInArea2(title, opts, inPane())
 }
 
-function goMediaBook(book: number) {
+async function goMediaBook(book: number) {
   const b = Number(book)
   if (b < 1) return
   if (props.tab.title === 'Podcast') {
-    placeMedia('Podcast', { b, c: 1, v: 1, label: store.bookName(b, true) })
+    const list = (await callGo<AudioTrack[]>('GetPodcastFilesByBook', b)) || []
+    placeMedia('Podcast', { b, c: list[0]?.verse ?? 1, v: 1, label: store.bookName(b, true) })
     return
   }
-  placeMedia('Audio', { b, c: 1, v: 1, bible: selectedAudio.value, label: `${store.bookName(b)} 1` })
+  const chapters = (await callGo<number[]>('GetBibleChapterList', selectedAudio.value, b)) || []
+  const c = chapters.length ? chapters[0] : 1
+  placeMedia('Audio', { b, c, v: 1, bible: selectedAudio.value, label: `${store.bookName(b)} ${c}` })
 }
 
 function goAudioChapter(chapter: number) {
   const c = Number(chapter)
-  if (c < 1) return
+  if (!Number.isFinite(c) || c < 0) return
   placeMedia('Audio', { b: props.tab.b, c, v: 1, bible: selectedAudio.value, label: `${store.bookName(props.tab.b)} ${c}` })
 }
 
@@ -1095,10 +1109,12 @@ async function stepPassage(dir: number) {
     if (b > 66) b = 1
     if (b < 1) b = 66
     let chapter = 1
+    const neighbor = (await callGo<AudioTrack[]>('GetPodcastFilesByBook', b)) || []
     if (dir < 0) {
-      const prev = (await callGo<AudioTrack[]>('GetPodcastFilesByBook', b)) || []
-      const last = [...prev].reverse().find((t) => t.verse > 0) || prev[prev.length - 1]
+      const last = [...neighbor].reverse().find((t) => t.verse > 0) || neighbor[neighbor.length - 1]
       chapter = last?.verse ?? 1
+    } else {
+      chapter = neighbor[0]?.verse ?? 1
     }
     placeMedia('Podcast', { b, c: chapter, v: 1, label: store.bookName(b, true) })
     return
@@ -1125,9 +1141,11 @@ async function stepPassage(dir: number) {
   }
   const next = dir > 0 ? books[(bi + 1) % books.length] : books[(bi - 1 + books.length) % books.length]
   let chapter = 1
+  const neighbor = (await callGo<number[]>('GetBibleChapterList', selectedAudio.value, next)) || []
   if (dir < 0) {
-    const prev = (await callGo<number[]>('GetBibleChapterList', selectedAudio.value, next)) || []
-    chapter = prev.length ? prev[prev.length - 1] : Number(store.booksData.chapters[String(next)] || 1)
+    chapter = neighbor.length ? neighbor[neighbor.length - 1] : Number(store.booksData.chapters[String(next)] || 1)
+  } else if (neighbor.length) {
+    chapter = neighbor[0]
   }
   placeMedia('Audio', {
     b: next,
@@ -1269,8 +1287,6 @@ async function load(scroll = false) {
       const book = Number(props.tab.query || props.tab.b)
       const html = (await callGo<string>('GetStudyArticle', bible, book)) || ''
       htmlContent.value = html || store.t('No study article for this book.')
-      await nextTick()
-      studyHost.value?.scrollIntoView({ block: 'start' })
       break
     }
     case 'Books':
@@ -1318,7 +1334,7 @@ async function load(scroll = false) {
         const target = props.tab.bible || store.currentBible
         const installed = store.resources.audio || []
         const named = renameBible(target)
-        const mapped = septuagintAudioModule(named) || (originalReaders.has(named) ? 'AHGB' : target)
+        const mapped = septuagintAudioModule(named) || literalAudioModule(named) || (originalReaders.has(named) ? 'AHGB' : target)
         if (!installed.includes(mapped)) {
           void promptAudioDownload(target, true)
         }
@@ -1424,7 +1440,7 @@ function openVerseTool(title: string, extra: Partial<TabItem> = {}) {
   store.openInNextArea2(title, {
     b: props.tab.b,
     c: props.tab.c,
-    v: props.tab.v || 1,
+    v: props.tab.v === 0 ? 0 : (props.tab.v || 1),
     bible: store.currentBible,
     label: `${store.bookName(props.tab.b)} ${props.tab.c}:${props.tab.v}`,
     ...extra,
@@ -1505,10 +1521,9 @@ async function exportChronology(fmt: 'txt' | 'xlsx') {
 
 watch(
   () => [props.tab.title, props.tab.b, props.tab.c, props.tab.v, props.tab.query, store.settings.dark_mode],
-  (next, prev) => {
+  () => {
     if (props.tab.title === 'Audio' || props.tab.title === 'Podcast') return
-    const scroll = !prev || next[0] !== prev[0] || next[1] !== prev[1] || next[2] !== prev[2] || next[3] !== prev[3] || next[4] !== prev[4]
-    load(scroll)
+    load(false)
   }
 )
 watch(selectedAudio, (version) => {
@@ -1546,7 +1561,7 @@ watch(
 )
 watch(audioPlayerEl, (el) => {
   if (!el) return
-  attachAudioRateMenu(el, mediaRate.value, (next) => chooseRate(next), store.t('Playback Speed'))
+  attachAudioRateMenu(el, currentAudioRate(), (next) => chooseRate(next), store.t('Playback Speed'))
 })
 onMounted(() => {
   filteredBibleBooks.value = bibleBooks.value
@@ -1555,7 +1570,7 @@ onMounted(() => {
       audioPlayerEl.value?.pause()
       isPlaying.value = false
     })
-    if (audioPlayerEl.value) attachAudioRateMenu(audioPlayerEl.value, mediaRate.value, (next) => chooseRate(next), store.t('Playback Speed'))
+    if (audioPlayerEl.value) attachAudioRateMenu(audioPlayerEl.value, currentAudioRate(), (next) => chooseRate(next), store.t('Playback Speed'))
   }
   load()
 })

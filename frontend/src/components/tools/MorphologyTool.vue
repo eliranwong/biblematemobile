@@ -22,7 +22,7 @@
         </q-menu>
       </q-btn>
     </div>
-    <q-scroll-area ref="readerScroll" class="col q-pa-sm">
+    <q-scroll-area class="col q-pa-sm">
       <q-card v-for="w in words" :key="w.word_id" flat bordered class="q-mb-sm">
         <q-card-section class="q-py-sm">
           <div class="row items-baseline q-gutter-sm">
@@ -64,10 +64,10 @@
             <q-btn flat dense no-caps color="secondary" :label="store.t('Forms')" @click="openLex(septuagint ? 'MorphologyLXX' : 'Morphology', formId(w))">
               <q-tooltip>{{ store.t('Word forms & morphology') }}</q-tooltip>
             </q-btn>
-            <q-btn v-if="hasLex('ConcordanceMorphology')" flat dense no-caps color="secondary" :label="store.t('By Form')" @click="openLex('ConcordanceMorphology', formId(w))">
+            <q-btn v-if="hasLex('ConcordanceMorphology') && !septuagintForm(w)" flat dense no-caps color="secondary" :label="store.t('By Form')" @click="openLex('ConcordanceMorphology', formId(w))">
               <q-tooltip>{{ store.t('Concordance grouped by form') }}</q-tooltip>
             </q-btn>
-            <q-btn v-if="hasLex('ConcordanceBook')" flat dense no-caps color="secondary" :label="store.t('By Book')" @click="openLex('ConcordanceBook', formId(w))">
+            <q-btn v-if="hasLex('ConcordanceBook') && !septuagintForm(w)" flat dense no-caps color="secondary" :label="store.t('By Book')" @click="openLex('ConcordanceBook', formId(w))">
               <q-tooltip>{{ store.t('Concordance grouped by book') }}</q-tooltip>
             </q-btn>
             <q-btn flat dense no-caps color="secondary" :label="store.t('Lexicon')" @click="openLex(strongLex(w), strongId(w))">
@@ -82,7 +82,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
@@ -109,10 +109,6 @@ const props = defineProps<{ tab: TabItem }>()
 const store = useAppStore()
 const $q = useQuasar()
 const words = ref<MorphWord[]>([])
-const readerScroll = ref<{ setScrollPosition?: (axis: 'vertical' | 'horizontal', offset: number, duration?: number) => void } | null>(null)
-function scrollStudyTop() {
-  void nextTick(() => readerScroll.value?.setScrollPosition?.('vertical', 0, 0))
-}
 const passage = ref('')
 const selected = reactive<Record<number, boolean[]>>({})
 const readerBible = computed(() => store.activeTab1?.bible || props.tab.bible || store.settings.primary_bible || '')
@@ -167,6 +163,10 @@ function formId(w: MorphWord) {
   return lexicalIds(w)[0] || ''
 }
 
+function septuagintForm(w: MorphWord) {
+  return formId(w).toUpperCase().startsWith('L')
+}
+
 function strongId(w: MorphWord) {
   const ids = lexicalIds(w)
   return ids[ids.length - 1] || ''
@@ -177,6 +177,12 @@ function hasLex(name: string) {
 }
 
 function strongLex(w: MorphWord) {
+  const id = strongId(w).toUpperCase()
+  if (id.startsWith('L')) {
+    if (hasLex('MorphologyLXX')) return 'MorphologyLXX'
+    if (hasLex('LXX')) return 'LXX'
+    return 'MorphologyLXX'
+  }
   if (septuagint.value || w.b >= 40) return store.settings.greek_lexicon || 'TBESG'
   return store.settings.hebrew_lexicon || 'TBESH'
 }
@@ -216,30 +222,12 @@ function openLex(module: string, id: string) {
 }
 
 async function step(dir: 1 | -1) {
-  const bible = props.tab.bible || store.currentBible
-  let book = props.tab.b
-  let chapter = props.tab.c
-  let verse = props.tab.v + dir
-  if (dir > 0 && verse > await store.verseCountFor(bible, book, chapter)) {
-    verse = 1
-    chapter += 1
-    if (chapter > await store.chapterCountFor(bible, book)) {
-      book = await store.neighborBook(bible, book, 1)
-      chapter = 1
-    }
-  }
-  if (dir < 0 && verse < 1) {
-    chapter -= 1
-    if (chapter < 1) {
-      book = await store.neighborBook(bible, book, -1)
-      chapter = await store.chapterCountFor(bible, book)
-    }
-    verse = await store.verseCountFor(bible, book, chapter)
-  }
-  props.tab.b = book
-  props.tab.c = chapter
-  props.tab.v = verse
-  store.followFromTool(book, chapter, verse)
+  const bible = readerBible.value || props.tab.bible || store.currentBible
+  const next = await store.stepPassage(bible, props.tab.b, props.tab.c, props.tab.v, dir)
+  props.tab.b = next.b
+  props.tab.c = next.c
+  props.tab.v = next.v
+  store.followFromTool(next.b, next.c, next.v)
 }
 
 async function jump() {
@@ -254,11 +242,10 @@ async function jump() {
   store.followFromTool(props.tab.b, props.tab.c, props.tab.v)
 }
 
-async function load(scroll = false) {
+async function load() {
   passage.value = `${store.bookName(props.tab.b, true)} ${props.tab.c}:${props.tab.v}`
   words.value = (await callGo<MorphWord[]>('GetMorphology', props.tab.b, props.tab.c, props.tab.v, readerBible.value)) || []
   for (const key of Object.keys(selected)) delete selected[Number(key)]
-  if (scroll) scrollStudyTop()
 }
 
 function morphologyText() {
@@ -283,6 +270,6 @@ async function exportExcel() {
   if (saved) $q.notify({ message: `${store.t('Saved to')} ${saved}`, type: 'positive' })
 }
 
-watch(() => [props.tab.b, props.tab.c, props.tab.v, readerBible.value], () => load(true))
+watch(() => [props.tab.b, props.tab.c, props.tab.v, readerBible.value], () => load())
 onMounted(load)
 </script>

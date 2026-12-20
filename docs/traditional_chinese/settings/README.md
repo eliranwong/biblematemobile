@@ -27,7 +27,6 @@
 | **ARLXX 聖經** | `show_arlxx_bibles` | `false` | 在左側選單顯示 ARLXX、ARLXX-Int 和 ARLXX-Par。 |
 | **ARLXX-a 聖經** | `show_arlxx_a_bibles` | `false` | 在左側選單顯示 ARLXX-a、ARLXX-Int-a 和 ARLXX-Par-a。 |
 | **筆記標記** | `notes` | `true` | 在已有儲存筆記的經節旁顯示標記。 |
-| **顯示分頁** | `show_tabs` | `true` | 顯示聖經區與工具區的分頁列；關閉可呈現極簡的單頁檢視。 |
 | **繼續播放** | `keep_audio_playing` | `false` | 切換工具區分頁時，讓**聖經語音**與**聖經廣播**（包含**多工具工作區**內的播放）繼續播放，直到開始另一段錄音。 |
 | **專注按鈕** | `show_focus_button` | `false` *（桌面）* / `true` *（行動）* | 顯示或隱藏可拖曳的浮動**專注模式（Focus Mode）**按鈕（僅控制按鈕顯示，不直接切換專注模式）。 |
 | **全螢幕** | *（視窗狀態）* | `false` | 使視窗填滿螢幕，再選一次即可退出全螢幕。也可直接點擊頂部工具列的**全螢幕**按鈕切換。 |

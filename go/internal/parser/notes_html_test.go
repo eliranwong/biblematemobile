@@ -12,24 +12,33 @@ import (
 func TestNormalizeChapterBreaks(t *testing.T) {
 	in := `<verse><u><b>Title</b></u><br><br><vid>1</vid> text<br>more</verse> <verse><vid>2</vid> next<br>&emsp;&emsp;line</verse>`
 	got := NormalizeChapterBreaks(in)
-	if strings.Contains(got, "<br><br>") || strings.Contains(got, "<hr>") || strings.Contains(got, "text<br>") {
-		t.Fatalf("breaks not folded: %s", got)
-	}
-	if !strings.Contains(got, "Title</b></u><br><vid>1</vid> textmore") {
-		t.Fatalf("paragraph break missing: %s", got)
+	if !strings.Contains(got, "Title</b></u><br><br><vid>1</vid> text<br>more") {
+		t.Fatalf("line/paragraph breaks not preserved: %s", got)
 	}
 	if !strings.Contains(got, "next<br>&emsp;&emsp;line") {
 		t.Fatalf("poetry indent lost its break: %s", got)
+	}
+	layers := NormalizeChapterBreaks(`<verse><vid>1</vid> <div class="int"><wform><grk>ἐν</grk></wform><br><wsbl>en</wsbl><br><wgloss>in;<br>at</wgloss></div></verse><br><verse><vid>2</vid> line<br>next</verse>`)
+	if !strings.Contains(layers, "</wform><br><wsbl>en</wsbl><br><wgloss>in;<br>at</wgloss>") || !strings.Contains(layers, "</verse><br><verse>") || !strings.Contains(layers, "line<br>next") {
+		t.Fatalf("interlinear/verse breaks not preserved: %s", layers)
+	}
+	bare := NormalizeChapterBreaks(`<vid id="v1.1.1">1</vid> <grk>ἐν</grk> <br><vid id="v1.1.2">2</vid> <grk>ἡ</grk>`)
+	if !strings.Contains(bare, `<verse><vid id="v1.1.1">1</vid> <grk>ἐν</grk> </verse> <verse><vid id="v1.1.2">2</vid> <grk>ἡ</grk></verse>`) || strings.Contains(bare, "<br>") {
+		t.Fatalf("bare verses: %s", bare)
+	}
+	clause := NormalizeChapterBreaks(`<div class='p'><funcinfo>Predicate</funcinfo><br><grk>Βίβλος</grk></div><br></verse>`)
+	if !strings.Contains(clause, "</funcinfo><br><grk>Βίβλος</grk>") || !strings.Contains(clause, "</div><br>") {
+		t.Fatalf("clause label break: %s", clause)
 	}
 	if NormalizeChapterBreaks(`</vid> <pb/><br>`) != "</vid> " {
 		t.Fatal("page break after a verse number should be removed")
 	}
 	started := NormalizeChapterBreaks(`<verse><vid id="v43.3.15">15</vid> end.</verse> <verse><vid id="v43.3.16">16</vid> <pb/>For God</verse>`)
-	if strings.Contains(started, "<pb") || !strings.Contains(started, "<br><verse><vid id=\"v43.3.16\">16</vid> For God") {
+	if strings.Contains(started, "<pb") || !strings.Contains(started, "<br><br><verse><vid id=\"v43.3.16\">16</vid> For God") {
 		t.Fatalf("verse paragraph: %s", started)
 	}
 	mid := NormalizeChapterBreaks(`<verse><vid>20</vid> animals. <pb/>But the man</verse>`)
-	if strings.Contains(mid, "<pb") || !strings.Contains(mid, "animals. <br>But the man") {
+	if strings.Contains(mid, "<pb") || !strings.Contains(mid, "animals. <br><br>But the man") {
 		t.Fatalf("mid-verse paragraph: %s", mid)
 	}
 	psalm := NormalizeChapterBreaks(`<verse><u><b>BOOK I</b></u><br><u><b><x>230 1-41</x></b></u><br><br><vid>1</vid> Blessed</verse>`)
@@ -37,15 +46,15 @@ func TestNormalizeChapterBreaks(t *testing.T) {
 		t.Fatalf("psalm division code: %s", psalm)
 	}
 	nasb := NormalizeChapterBreaks(`<verse><vid>1</vid> one day. <<en id="wh65">p</en></verse> <verse><vid>2</vid> A second`)
-	if strings.Contains(nasb, "<<") || strings.Contains(nasb, ">p</en>") || !strings.Contains(nasb, "day. <br></verse> <verse><vid>2</vid>") {
+	if strings.Contains(nasb, "<<") || strings.Contains(nasb, ">p</en>") || !strings.Contains(nasb, "day. <br><br></verse> <verse><vid>2</vid>") {
 		t.Fatalf("nasb paragraph token: %s", nasb)
 	}
 	command := NormalizeChapterBreaks(`<verse><vid>13</vid> You shall not murder</en>. <pb</verse> <verse><vid>14</vid> You shall not commit adultery</en>. <pb/</verse>`)
-	if strings.Contains(command, "<pb") || !strings.Contains(command, "murder</en>. <br></verse>") || !strings.Contains(command, "adultery</en>. <br></verse>") {
+	if strings.Contains(command, "<pb") || !strings.Contains(command, "murder</en>. <br><br></verse>") || !strings.Contains(command, "adultery</en>. <br><br></verse>") {
 		t.Fatalf("unclosed paragraph mark: %s", command)
 	}
 	life := NormalizeChapterBreaks(`<verse><vid>14</vid> <en id="wh114741">of his life. <pb</en>/</verse>`)
-	if strings.Contains(life, "<pb") || strings.Contains(life, "life. <pb") || !strings.Contains(life, "of his life. </en><br>") {
+	if strings.Contains(life, "<pb") || strings.Contains(life, "life. <pb") || !strings.Contains(life, "of his life. </en><br><br>") {
 		t.Fatalf("paragraph mark inside the word: %s", life)
 	}
 	closed := AddBibleWordTooltips(`created. <<en id="wh2135">pb</en>/`, "NASB1995")

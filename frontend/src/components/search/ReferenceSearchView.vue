@@ -754,7 +754,7 @@ async function selectItem(item: { key: string; label: string; extra?: any }) {
     case 'Promises':
     case 'Parallels': {
       const table = props.tab.title === 'Promises' ? 'PROMISES' : 'PARALLEL'
-      const res = await callGo<{ topic?: string; verses?: { b: number; c: number; v: number; ref: string; content: string }[] }>('GetCollectionVerses', table, item.key, store.windowBible())
+      const res = await callGo<{ topic?: string; verses?: { b: number; c: number; v: number; ref: string; content: string }[] }>('GetCollectionVerses', table, item.key, store.currentBible || store.windowBible())
       const verses = res?.verses || []
       const topic = (res?.topic || '').replace(/[&<>]/g, (ch) => (ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : '&gt;'))
       const heading = topic ? `<div class="text-h6 q-mb-sm">${topic}</div>` : ''

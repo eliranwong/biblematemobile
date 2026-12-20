@@ -18,7 +18,7 @@ Listen to Scripture chapters, word-by-word Hebrew/Greek pronunciation, and Bible
 - **Numeric Track Sorting**: Tracks are sorted numerically (`1`, `2`, …, `10`) rather than alphabetically.
 - **BHS5 & OGNT Word-by-Word Playback**: Supports word-by-word sequential verse playback for Hebrew and Greek audio.
 - **Playback Controls**:
-  - Variable speed: **`0.5×`**, **`0.75×`**, **`1×`**, **`1.25×`**, **`1.5×`**, **`1.75×`**, and **`2×`** (saved in `media_rate`).
+  - Variable speed: **`0.5×`**, **`0.75×`**, **`1×`**, **`1.25×`**, **`1.5×`**, **`1.75×`**, and **`2×`** (saved in `media_rate`). The last speed you choose is used for word audio in a tooltip, Bible Audio, and the Bible Podcast.
   - **Loop Audio** toggle (`loop_audio`).
   - **Keep Audio** (`keep_audio_playing` in **Settings → Appearance**): Keeps **Bible Audio** and **Bible Podcast** (including inside **Multi-Tool Workspace**) playing in the background when you switch to another tab in the Tool Area, until another recording starts.
   - Auto-advance to the next verse/chapter.

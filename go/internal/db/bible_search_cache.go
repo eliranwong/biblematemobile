@@ -723,7 +723,7 @@ func fetchRawVersesByRef(dbPath string, refs [][3]int) map[[3]int]string {
 	need := make(map[[3]int]bool, len(refs))
 	bookSet := map[int]bool{}
 	for _, r := range refs {
-		if r[0] > 0 && r[1] > 0 && r[2] > 0 {
+		if r[0] > 0 && r[1] >= 0 && r[2] >= 0 {
 			need[r] = true
 			bookSet[r[0]] = true
 		}

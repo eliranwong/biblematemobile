@@ -1097,6 +1097,44 @@ func citeTail(s string) bool {
 
 var markedZhangRe = regexp.MustCompile(`^第?(\d{1,3})章第?(\d{1,3})(?:(?:至|到|[-－~～])第?(\d{1,3}))?[節节]`)
 var markedJieRe = regexp.MustCompile(`^第(\d{1,3})[節节]$`)
+var navLineRe = regexp.MustCompile(`^(\d{1,3})(?:\s*:\s*(\d{1,3}))?$`)
+
+// NavigationLine reads one passage typed into search or a Go box.
+// Lamentations chapter 0 is the Septuagint preface. Verse 0 is an inscription.
+// A sentence, a range, and an empty number such as John 0:1 stay out, so
+// commentary text is unchanged.
+func NavigationLine(lang, query string) (VerseRef, bool) {
+	_ = NewVerseParser(lang)
+	norm := strings.TrimSpace(strings.NewReplacer("：", ":").Replace(normalizeFullwidth(query)))
+	norm = arabicBook(normalizeRomanBooks(norm))
+	if norm == "" || strings.ContainsAny(norm, ";\n/") {
+		return VerseRef{}, false
+	}
+	book, rest := matchLeadingBook(norm)
+	if book <= 0 {
+		return VerseRef{}, false
+	}
+	rest = strings.TrimSpace(chineseMarkedRest(rest, book))
+	m := navLineRe.FindStringSubmatch(rest)
+	if m == nil {
+		return VerseRef{}, false
+	}
+	chapter, _ := strconv.Atoi(m[1])
+	verse := 1
+	if m[2] != "" {
+		verse, _ = strconv.Atoi(m[2])
+	}
+	if chapter == 0 {
+		if book != 25 || verse < 1 {
+			return VerseRef{}, false
+		}
+		return VerseRef{Book: book, Chapter: 0, Verse: verse}, true
+	}
+	if verse == 0 && chapter > 0 && realVerse(book, chapter, 1) {
+		return VerseRef{Book: book, Chapter: chapter, Verse: 0}, true
+	}
+	return VerseRef{}, false
+}
 
 // CommentaryTargets turns a reference string into passages.
 // A chapter such as "John 3" is returned with verse 0, meaning the whole chapter.
