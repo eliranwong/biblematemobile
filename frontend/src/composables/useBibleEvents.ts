@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import { callGo } from '../bridge/wails'
 import { useAppStore } from '../stores/appStore'
 import { clearTooltipCache, hideTooltip, showAnchoredTooltip, tooltipBibleNow } from './useTooltip'
@@ -18,6 +19,8 @@ let lastClickEl: Element | null = null
 let lastSelection = ''
 let biblePick = ''
 let toolPick = ''
+let biblePickBCV: { b: number; c: number; v: number } | null = null
+let toolPickBCV: { b: number; c: number; v: number } | null = null
 let lastLiveArea: 'bible' | 'tool' | '' = ''
 let pointerDown = false
 let downArea: 'bible' | 'tool' | '' = ''
@@ -136,38 +139,128 @@ function currentPick(): { area: 'bible' | 'tool' | ''; text: string } {
   return { area: areaOf(el), text }
 }
 
+export const hasWordSelection = ref(false)
+
+function updateSelectionFlag() {
+  hasWordSelection.value = !!(usableSearchText(biblePick) || usableSearchText(toolPick))
+}
+
+function bcvFromNode(node: Node | null): { b: number; c: number; v: number } | null {
+  if (!node) return null
+  const el = node instanceof Element ? node : node.parentElement
+  if (!el) return null
+  const direct = el.closest('vid')?.id || ''
+  const dm = direct.match(/^v(\d+)\.(\d+)\.(\d+)$/)
+  if (dm) return { b: Number(dm[1]), c: Number(dm[2]), v: Number(dm[3]) }
+  const root = el.closest('[data-bm-bible], .bm-chapter') as HTMLElement | null
+  if (!root) return null
+  const vids = root.querySelectorAll('vid[id^="v"]')
+  let best: { b: number; c: number; v: number } | null = null
+  for (let i = 0; i < vids.length; i++) {
+    const vid = vids[i]
+    const pos = vid.compareDocumentPosition(node)
+    if (pos === 0 || (pos & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 || (pos & Node.DOCUMENT_POSITION_CONTAINED_BY) !== 0) {
+      const m = vid.id.match(/^v(\d+)\.(\d+)\.(\d+)$/)
+      if (m) best = { b: Number(m[1]), c: Number(m[2]), v: Number(m[3]) }
+    } else {
+      break
+    }
+  }
+  return best
+}
+
+function liveSelectionBCV(): { b: number; c: number; v: number } | null {
+  const sel = window.getSelection()
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return null
+  return bcvFromNode(sel.getRangeAt(0).startContainer)
+}
+
 function rememberSelection() {
   const live = currentPick()
   if (live.text) {
-    if (live.area === 'bible') biblePick = live.text
-    else if (live.area === 'tool') toolPick = live.text
+    const bcv = liveSelectionBCV()
+    if (live.area === 'bible') {
+      biblePick = live.text
+      biblePickBCV = bcv
+    } else if (live.area === 'tool') {
+      toolPick = live.text
+      toolPickBCV = bcv
+    }
     if (live.area) lastLiveArea = live.area
     lastSelection = live.text
+    updateSelectionFlag()
     return
   }
   // The click that opens a menu collapses the highlight. Keep the text
   // from each pane, and forget a pane only when the click landed in it.
   if (pointerDown) {
-    if (downArea === 'bible') biblePick = ''
-    else if (downArea === 'tool') toolPick = ''
+    if (downArea === 'bible') {
+      biblePick = ''
+      biblePickBCV = null
+    } else if (downArea === 'tool') {
+      toolPick = ''
+      toolPickBCV = null
+    }
+    updateSelectionFlag()
     return
   }
-  // Focusing the header search box collapses the highlight. Keep both panes.
-  if (document.activeElement?.closest('.bm-quick-search, .q-header')) return
-  if (lastLiveArea === 'bible') biblePick = ''
-  else if (lastLiveArea === 'tool') toolPick = ''
+  // Focusing the header search box or lookup controls collapses the highlight. Keep both panes.
+  if (document.activeElement?.closest('.bm-quick-search, .q-header, .bm-lookup-fab, .bm-english-lookup')) return
+  if (lastLiveArea === 'bible') {
+    biblePick = ''
+    biblePickBCV = null
+  } else if (lastLiveArea === 'tool') {
+    toolPick = ''
+    toolPickBCV = null
+  }
   lastLiveArea = ''
+  updateSelectionFlag()
+}
+
+function liveSelectionRect(area: 'bible' | 'tool'): DOMRect | null {
+  const sel = window.getSelection()
+  if (!sel || sel.rangeCount === 0 || !sel.toString().trim()) return null
+  const node = sel.anchorNode
+  const el = node instanceof Element ? node : node?.parentElement || null
+  if (areaOf(el) !== area) return null
+  const rect = sel.getRangeAt(0).getBoundingClientRect()
+  if (!rect || (rect.width === 0 && rect.height === 0)) return null
+  return rect
+}
+
+// Bible text wins when both panes have a selection.
+export function selectionForLookup(): { text: string; rect: DOMRect | null } {
+  const live = currentPick()
+  const bible = live.area === 'bible' && live.text ? live.text : biblePick
+  const tool = live.area === 'tool' && live.text ? live.text : toolPick
+  if (usableSearchText(bible)) {
+    return { text: bible, rect: liveSelectionRect('bible') }
+  }
+  if (usableSearchText(tool)) {
+    return { text: tool, rect: liveSelectionRect('tool') }
+  }
+  return { text: '', rect: null }
 }
 
 // Bible text wins when both panes have a selection. A single English letter
 // is ignored, so a stray verse number does not become the search.
-export function selectionForSearch() {
+export function selectionForSearchWithArea(): { text: string; area: 'bible' | 'tool' | ''; bcv: { b: number; c: number; v: number } | null } {
   const live = currentPick()
   const bible = live.area === 'bible' && live.text ? live.text : biblePick
   const tool = live.area === 'tool' && live.text ? live.text : toolPick
-  if (usableSearchText(bible)) return bible
-  if (usableSearchText(tool)) return tool
-  return ''
+  if (usableSearchText(bible)) {
+    const bcv = (live.area === 'bible' && live.text ? liveSelectionBCV() : null) || biblePickBCV
+    return { text: bible, area: 'bible', bcv }
+  }
+  if (usableSearchText(tool)) {
+    const bcv = (live.area === 'tool' && live.text ? liveSelectionBCV() : null) || toolPickBCV
+    return { text: tool, area: 'tool', bcv }
+  }
+  return { text: '', area: '', bcv: null }
+}
+
+export function selectionForSearch() {
+  return selectionForSearchWithArea().text
 }
 
 export function selectedText() {
@@ -263,24 +356,47 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
   const store = useAppStore()
   const { promptAudioDownload } = useAudioDownload()
 
-  document.addEventListener('mousedown', (ev) => {
+  let lastTouchTime = 0
+  let pointerEndTimer: number | null = null
+  const onPointerStart = (target: Element | null) => {
+    if (pointerEndTimer !== null) {
+      window.clearTimeout(pointerEndTimer)
+      pointerEndTimer = null
+    }
     pointerDown = true
-    const target = ev.target as Element | null
-    // The tool + button and the empty-tab list sit in the tool pane. A click
-    // there opens a tool, so it must not wipe the selection it should search.
-    const launching = !!target?.closest('.bm-tool-launch')
-    downArea = launching ? '' : areaOf(target)
+    // Clicking/tapping a button, toolbar, or floating lookup/launch control must
+    // never wipe the saved selection that the button is about to search or look up.
+    const keepSelection = !!target?.closest?.('.bm-tool-launch, .bm-lookup-fab, .bm-english-lookup, .bm-quick-search, .q-header, .q-footer, button, .q-btn')
+    downArea = keepSelection ? '' : areaOf(target)
     const live = currentPick()
     if (live.area === 'bible' && live.text) biblePick = live.text
     else if (live.area === 'tool' && live.text) toolPick = live.text
-  }, true)
-  document.addEventListener('mouseup', () => {
-    window.setTimeout(() => {
+  }
+  const onPointerEnd = () => {
+    if (pointerEndTimer !== null) window.clearTimeout(pointerEndTimer)
+    pointerEndTimer = window.setTimeout(() => {
       pointerDown = false
-    }, 0)
+      pointerEndTimer = null
+    }, 120)
+  }
+
+  document.addEventListener('touchstart', (ev) => {
+    lastTouchTime = Date.now()
+    onPointerStart(ev.target as Element | null)
+  }, { passive: true, capture: true })
+  document.addEventListener('touchend', onPointerEnd, { passive: true, capture: true })
+  document.addEventListener('touchcancel', onPointerEnd, { passive: true, capture: true })
+  document.addEventListener('pointerdown', (ev) => {
+    onPointerStart(ev.target as Element | null)
   }, true)
+  document.addEventListener('pointerup', onPointerEnd, true)
+  document.addEventListener('mousedown', (ev) => {
+    onPointerStart(ev.target as Element | null)
+  }, true)
+  document.addEventListener('mouseup', onPointerEnd, true)
   document.addEventListener('selectionchange', rememberSelection)
   document.addEventListener('mouseup', rememberSelection)
+  document.addEventListener('touchend', rememberSelection, { passive: true })
   document.addEventListener('keyup', rememberSelection)
   document.addEventListener('select', rememberSelection, true)
 
@@ -320,6 +436,13 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
   }, true)
 
   document.addEventListener('contextmenu', (ev) => {
+    // On touch devices (Android/iOS), long-pressing a word fires `contextmenu`.
+    // Do not hijack it so native text selection works; Verse Tools stays
+    // accessible via the Verse Tools toolbar button (and mouse right-click).
+    const pointerType = (ev as PointerEvent).pointerType
+    if (pointerType === 'touch' || pointerType === 'pen' || (!pointerType && Date.now() - lastTouchTime < 1500)) {
+      return
+    }
     const target = ev.target as Element | null
     const verse = target?.closest?.('verse')
     if (!verse) return

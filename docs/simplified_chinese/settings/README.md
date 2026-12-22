@@ -20,7 +20,7 @@
 | **深色模式** | `dark_mode` | `true` | 以深色显示窗口，并自动调整传统注释书的 HTML 配色以保持清晰可读。*（注：顶部工具栏现已改为全屏按钮，深浅色模式请在此切换。）* |
 | **圣经网格** | `simple_bible_menu` | `false` | 使用书卷 → 篇章 → 节三步骤网格菜单，适合移动设备屏幕。 |
 | **主区对比** | `compare_chapter_in_bible_area` | `false` | 在圣经区域而非工具区域开启**整章对照**。 |
-| **悬停提示** | `hover_tooltip` | `true` | 鼠标停留在字词上时显示简短的原文／Strong's 编号说明。 |
+| **悬停提示** | `hover_tooltip` | `false` | 鼠标停留在字词上时显示简短的原文／Strong's 编号说明。 |
 | **反向逐词对照** | `reverse_interlinear` | `false` | 在译本里，于每个已标记的 `wh`、`wl` 或 `w` 词后，以上标显示形态学资料里的 `FormattedWord`。在 **AHGB**、**ARLXX** 和 **ARLXX-a** 里，以同样方式显示英文释义：AHGB 用 `morphology.sqlite` 的 `Translation`，ARLXX 与 ARLXX-a 用 `morphologyLXX.sqlite` 的 `RefinedTranslation`。释义是空白的词保持原样。`~/biblemate/data/original/` 里的其他版本维持不变。若同时打开**对应用词**，译本上的顺序是译文、这个词形、然后对应词。 |
 | **较大逐词对照** | `bigger_interlinear` | `false` | 反向逐词对照的词、AHGB／ARLXX／ARLXX-a 的英文释义，以及对应用词，都与它们所跟随的词同样大小，各跟在一个空格之后，不再是上标。在这三个读本里，释义与希伯来文或希腊文单词同样大小。 |
 | **AHGB 圣经** | `show_ahgb_bibles` | `true` | 在左侧菜单显示 AHGB、AHGB-Int、AHGB-Par、AHGB-Dis 和 AHGB-Lin。 |
@@ -46,8 +46,8 @@
 
 | 选项 | 配置键 | 默认值 | 范围 | 说明 |
 |---|---|---|---|---|
-| **相似文章** | `top_similar_entries` | `5` | `3`–`30` | 语义参考搜索中返回的最接近文章数量上限。 |
-| **相似经文** | `top_similar_verses` | `20` | `5`–`100` | 语义经文搜索中返回的最接近经节数量上限。 |
+| **相似文章** | `top_similar_entries` | `20` | `3`–`100` | 语义参考搜索中返回的最接近文章数量上限。 |
+| **相似经文** | `top_similar_verses` | `20` | `5`–`200` | 语义经文搜索中返回的最接近经节数量上限。 |
 
 ---
 

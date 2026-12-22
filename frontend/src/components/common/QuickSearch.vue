@@ -37,14 +37,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { callGo } from '../../bridge/wails'
-import { selectionForSearch } from '../../composables/useBibleEvents'
+import { selectionForSearchWithArea } from '../../composables/useBibleEvents'
 import { useAppStore } from '../../stores/appStore'
 import { verseComparisonBibles } from '../../utils/bibleOptions'
 import { shareActiveArea } from '../../utils/print'
 import { isMacPlatform, shortcutKeyFor, tooltipWithShortcut } from '../../utils/shortcuts'
-import { toolLabel, toolOptions } from '../../utils/toolMenu'
+import { noteTabPayload, toolLabel, toolOptions } from '../../utils/toolMenu'
 
 const store = useAppStore()
 const text = ref('')
@@ -84,6 +84,7 @@ const toolTitles: Record<string, string> = {
   notepad: 'Notepad',
   parousia: 'Parousia',
   parousia_zh: 'Parousia',
+  wordstudy: 'WordStudy',
   chat: 'Agents',
   partner: 'Agents',
   agent: 'Agents',
@@ -111,7 +112,6 @@ const toolTitles: Record<string, string> = {
   topics: 'Topics',
   characters: 'Characters',
   locations: 'Locations',
-  names: 'Names',
   dictionaries: 'Dictionaries',
   encyclopedias: 'Encyclopedias',
   lexicons: 'Lexicons',
@@ -172,9 +172,37 @@ const catalog = computed(() => {
   ]
 })
 
+interface PaletteCmd {
+  label: string
+  run: () => void
+}
+
+const paletteCommands = computed<PaletteCmd[]>(() => [
+  { label: '> Dark Mode', run: () => { store.settings.dark_mode = !store.settings.dark_mode; store.applyTheme(); void store.saveSettings() } },
+  { label: '> Focus Mode', run: () => { store.toggleMinimalMode() } },
+  { label: '> Fullscreen', run: () => { void callGo('ToggleFullscreen') } },
+  { label: '> Settings', run: () => { store.settingsDialogOpen = true } },
+  { label: '> Study Hub (Highlights & Notes)', run: () => { store.openInArea2('StudyHub', { label: store.t('Study Hub') }, true) } },
+  { label: '> Memory Verses', run: () => { store.openInArea2('StudyHub', { query: 'memory', label: store.t('Memory Verses') }, true) } },
+  { label: '> Study Sessions', run: () => { store.openInArea2('StudyHub', { query: 'sessions', label: store.t('Sessions') }, true) } },
+  { label: '> Passage Overview', run: () => { store.openInArea2('MultiTool', { query: 'Passage Overview', label: store.t('Passage Overview') }, true) } },
+  { label: '> Add Verse Note', run: () => { const here = store.currentBCV; store.focusNotes(noteTabPayload('VerseNote', here, store.bookName(here.b), store.t(toolLabel.VerseNote))) } },
+  { label: '> BibleMate Agents', run: () => { store.openInArea2('Agents', { label: store.t('BibleMate Agents') }, true) } },
+  { label: '> Keyboard Shortcuts', run: () => { store.shortcutsDialogOpen = true } },
+  { label: '> Rescan Data', run: () => { void store.rescanResources() } },
+])
+
 const suggestions = computed(() => {
-  const q = text.value.trim().toLowerCase()
+  const raw = text.value.trim()
+  const q = raw.toLowerCase()
   if (q.length < 1) return []
+  if (q.startsWith('>')) {
+    const needle = q.slice(1).trim()
+    return paletteCommands.value
+      .filter((c) => !needle || c.label.toLowerCase().includes(needle))
+      .map((c) => c.label)
+      .slice(0, 10)
+  }
   const seen = new Set<string>()
   const out: string[] = []
   for (const item of catalog.value) {
@@ -218,6 +246,25 @@ function onKey(e: KeyboardEvent) {
       suggestIndex.value = suggestIndex.value <= 0 ? n - 1 : suggestIndex.value - 1
     }
     void nextTick(scrollActive)
+    return
+  }
+  if (e.key === 'Tab') {
+    const item = menu.value && suggestIndex.value >= 0 ? suggestions.value[suggestIndex.value] : ''
+    if (!item) return
+    e.preventDefault()
+    const filled = item.endsWith(' ') ? item : `${item} `
+    suppressMenu = true
+    text.value = filled
+    menu.value = false
+    suggestIndex.value = -1
+    void nextTick(() => {
+      suppressMenu = false
+      const input = field.value?.$el?.querySelector('input')
+      if (input instanceof HTMLInputElement) {
+        input.focus()
+        input.setSelectionRange(filled.length, filled.length)
+      }
+    })
     return
   }
   if (e.key !== 'Enter') return
@@ -281,12 +328,27 @@ function canonicalBible(token: string) {
 
 async function run() {
   let raw = text.value.trim().replace(/\uFF1A/g, ':')
-  if (!raw) raw = selectionForSearch()
+  let fromArea: 'bible' | 'tool' | '' = ''
+  if (!raw) {
+    const picked = selectionForSearchWithArea()
+    raw = picked.text
+    fromArea = picked.area
+  }
   if (!raw) return
   suppressMenu = true
   menu.value = false
   try {
     const lower = raw.toLowerCase()
+    if (lower.startsWith('>')) {
+      const needle = lower.slice(1).trim()
+      const hit = paletteCommands.value.find((c) => c.label.toLowerCase() === lower)
+        || paletteCommands.value.find((c) => needle && c.label.toLowerCase().includes(needle))
+      if (hit) {
+        hit.run()
+        text.value = ''
+        return
+      }
+    }
     if (lower === '.shortcuts' || lower === '.keys') {
       store.shortcutsDialogOpen = true
       text.value = ''
@@ -336,7 +398,7 @@ async function run() {
         text.value = ''
         return
       }
-      const tool = key && !key.startsWith('parousia') ? toolTitles[key] : ''
+      const tool = key ? toolTitles[key] : ''
       if (tool) {
         await openTool(key, tool, rest)
         text.value = ''
@@ -356,7 +418,13 @@ async function run() {
     if (refs.length === 1) {
       store.openInArea1(store.bibleForPassage(store.currentBible, refs[0].b), refs[0].b, refs[0].c, refs[0].v)
     } else {
-      store.openInArea2('Verses', { query: raw, label: `${store.t('Search')}: ${raw.slice(0, 32)}` }, true)
+      const toolTab = fromArea === 'tool' ? store.activeTab2 : undefined
+      const isToolBible = !!(toolTab?.bible && ['Bible', 'AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin'].includes(toolTab.title))
+      store.openInArea2('Verses', {
+        query: raw,
+        label: `${store.t('Search')}: ${raw.slice(0, 32)}`,
+        ...(isToolBible ? { bible: toolTab!.bible } : {}),
+      }, true)
     }
     text.value = ''
   } finally {
@@ -417,6 +485,11 @@ async function openTool(key: string, tool: string, rest: string) {
 }
 
 async function pick(item: string) {
+  if (item.startsWith('>')) {
+    text.value = item
+    void run()
+    return
+  }
   if (item.endsWith(':::')) {
     suppressMenu = true
     text.value = item
@@ -436,4 +509,18 @@ async function pick(item: string) {
   text.value = item
   void run()
 }
+
+function onPaletteKey(ev: KeyboardEvent) {
+  if ((ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'k') {
+    ev.preventDefault()
+    text.value = '> '
+    menu.value = true
+    void nextTick(() => {
+      document.querySelector<HTMLInputElement>('.bm-quick-search input')?.focus()
+    })
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', onPaletteKey, true))
+onUnmounted(() => window.removeEventListener('keydown', onPaletteKey, true))
 </script>

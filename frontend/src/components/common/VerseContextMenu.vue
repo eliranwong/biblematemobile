@@ -50,6 +50,10 @@
           <q-item-section avatar><q-icon name="dashboard" /></q-item-section>
           <q-item-section>{{ store.t('Verse Deep Dive') }}</q-item-section>
         </q-item>
+        <q-item clickable v-close-popup @click="passageOverview">
+          <q-item-section avatar><q-icon name="view_quilt" /></q-item-section>
+          <q-item-section>{{ store.t('Passage Overview') }}</q-item-section>
+        </q-item>
         <q-item clickable v-close-popup @click="openTool('Indexes')">
           <q-item-section avatar><q-icon name="format_list_numbered" /></q-item-section>
           <q-item-section>{{ store.t('Verse Indexes') }}</q-item-section>
@@ -76,9 +80,11 @@
           round
           size="sm"
           :style="{ backgroundColor: item.swatch }"
-          :title="store.t(item.label)"
+          :title="store.highlightCategoryLabel(String(colorKey))"
           @click="highlight(String(colorKey))"
-        />
+        >
+          <q-tooltip>{{ store.highlightCategoryLabel(String(colorKey)) }}</q-tooltip>
+        </q-btn>
         <q-btn flat dense round icon="format_color_reset" size="sm" @click="highlight('')">
           <q-tooltip>{{ store.t('Clear Highlight') }}</q-tooltip>
         </q-btn>
@@ -197,6 +203,10 @@ function openJourney() {
 
 function deepDive() {
   store.openInArea2('MultiTool', passageOpts({ query: 'Verse Deep Dive', label: store.t('Verse Deep Dive') }), true)
+}
+
+function passageOverview() {
+  store.openInArea2('MultiTool', passageOpts({ query: 'Passage Overview', label: store.t('Passage Overview') }), true)
 }
 
 function highlight(color: string) {

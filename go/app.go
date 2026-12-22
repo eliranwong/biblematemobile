@@ -25,6 +25,7 @@ import (
 	"BibleMateMobile/internal/notes"
 	"BibleMateMobile/internal/parser"
 	"BibleMateMobile/internal/staticdata"
+	"BibleMateMobile/internal/tts"
 
 	"github.com/skip2/go-qrcode"
 )
@@ -258,6 +259,7 @@ func (a *App) runLibrary(req install.Request) install.Report {
 	req.DataDir = a.cfg.DataDir
 	req.CustomDir = a.cfg.CustomDir
 	req.CustomToken = a.cfg.GetSettings().DeveloperDataToken
+	req.SelectiveMode = true
 	req.BeforeReplace = func() { db.CloseAll() }
 	req.Progress = func(p install.Progress) {
 		a.emit("library-progress", p)
@@ -265,6 +267,47 @@ func (a *App) runLibrary(req install.Request) install.Report {
 	report := install.Prepare(ctx, req)
 	a.cfg.ScanResources()
 	return report
+}
+
+// ListInstallableModules returns all dynamically discovered Bibles, Commentaries,
+// or Books from the public GitHub data repo (and accordbible/data_custom when a
+// Developer Data Token is configured) merged with locally installed modules.
+func (a *App) ListInstallableModules(category string, refresh bool) []install.ModuleInfo {
+	token := strings.TrimSpace(a.cfg.GetSettings().DeveloperDataToken)
+	list := install.ListModulesWithCustom(context.Background(), a.cfg.DataDir, a.cfg.CustomDir, token, category, refresh)
+	if list == nil {
+		return []install.ModuleInfo{}
+	}
+	return list
+}
+
+// InstallDataModule downloads and extracts a single Bible, Commentary, or Book
+// module on demand into ~/biblemate/data/ (or ~/biblemate/data_custom/ when custom
+// is true or automatically resolved from custom catalog), emitting "module-progress".
+func (a *App) InstallDataModule(category, name string, custom bool) (string, error) {
+	req := install.Request{
+		UserDir:     a.cfg.UserDir,
+		DataDir:     a.cfg.DataDir,
+		CustomDir:   a.cfg.CustomDir,
+		CustomToken: a.cfg.GetSettings().DeveloperDataToken,
+		Progress: func(p install.Progress) {
+			a.emit("module-progress", p)
+		},
+	}
+	path, err := install.InstallModuleWithCustom(context.Background(), req, category, name, custom)
+	if err == nil {
+		a.cfg.ScanResources()
+	}
+	return path, err
+}
+
+// DeleteDataModule deletes a locally installed optional Bible, Commentary, or Book
+// module (public or custom) to free storage space and rescans resources.
+func (a *App) DeleteDataModule(category, name string, custom bool) (int64, error) {
+	db.CloseAll()
+	freed, err := install.DeleteModuleWithCustom(a.cfg.DataDir, a.cfg.CustomDir, category, name, custom)
+	a.cfg.ScanResources()
+	return freed, err
 }
 
 // --- Settings & Resources ---
@@ -488,6 +531,11 @@ func (a *App) GetBibleChapterHTML(bible string, b, c int) string {
 		dbPath = a.cfg.GetOriginalDBPath(bible)
 	} else {
 		dbPath = a.cfg.GetBiblePath(bible, custom)
+		if dbPath == "" && bible != "" {
+			if installedPath, err := a.InstallDataModule("bibles", bible, false); err == nil && installedPath != "" {
+				dbPath = installedPath
+			}
+		}
 	}
 	if dbPath == "" {
 		return ""
@@ -512,6 +560,121 @@ func (a *App) GetBibleChapterHTML(bible string, b, c int) string {
 		content = parser.MarkChapterNotesHTML(content, b, c, a.notes.GetChapterNotesVerses(b, c))
 	}
 	return content
+}
+
+func (a *App) lookupDBPath(filename string) string {
+	dbPath := filepath.Join(a.cfg.DataDir, "lookup", filename)
+	if a.cfg.IsCustomAuthorized() {
+		customPath := filepath.Join(a.cfg.CustomDir, "lookup", filename)
+		if _, err := os.Stat(customPath); err == nil {
+			dbPath = customPath
+		}
+	}
+	return dbPath
+}
+
+// LookupEnglishWord resolves an English word, biblical name, or short phrase
+// against ~/biblemate/data/lookup/english.sqlite.
+func (a *App) LookupEnglishWord(word string) db.WordNetLookupResult {
+	dbPath := a.lookupDBPath("english.sqlite")
+	res, err := db.LookupEnglishWord(dbPath, word)
+	if err != nil {
+		return db.WordNetLookupResult{Query: strings.TrimSpace(word), Entries: []db.WordNetEntry{}}
+	}
+	return res
+}
+
+// SpeakEnglish pronounces an English word or phrase offline when running on desktop/preview.
+// On native Android/iOS, the frontend uses the native OS TTS Capacitor plugin directly.
+func (a *App) SpeakEnglish(text, accent string) tts.SpeakResult {
+	if strings.TrimSpace(accent) == "" {
+		accent = a.cfg.GetSettings().EnglishAccent
+	}
+	dirs := []string{}
+	if a.cfg.IsCustomAuthorized() && a.cfg.CustomDir != "" {
+		dirs = append(dirs, filepath.Join(a.cfg.CustomDir, "tts"))
+	}
+	if a.cfg.DataDir != "" {
+		dirs = append(dirs, filepath.Join(a.cfg.DataDir, "tts"))
+	}
+	return tts.SpeakEnglish(text, accent, dirs)
+}
+
+// LookupChineseWord resolves a Traditional or Simplified Chinese word/character
+// against ~/biblemate/data/lookup/chinese.sqlite (MOEDict + CC-CEDICT) and
+// biblical names in ~/biblemate/data/lookup/english.sqlite.
+func (a *App) LookupChineseWord(word string) db.ChineseLookupResult {
+	dbPath := a.lookupDBPath("chinese.sqlite")
+	res, err := db.LookupChineseWord(dbPath, word)
+	if err != nil {
+		res = db.ChineseLookupResult{Query: strings.TrimSpace(word), Moedict: []db.ChineseMoedictEntry{}, Cedict: []db.ChineseCedictEntry{}}
+	}
+	enPath := a.lookupDBPath("english.sqlite")
+	if names := db.LookupBibleNamesByChinese(enPath, word); len(names) > 0 {
+		res.BibleNames = names
+		res.Missing = false
+	}
+	return res
+}
+
+// SpeakChinese pronounces a Chinese word or phrase offline in Mandarin or Cantonese.
+func (a *App) SpeakChinese(text, accent string) tts.SpeakResult {
+	if strings.TrimSpace(accent) == "" {
+		accent = a.cfg.GetSettings().ChineseAccent
+	}
+	dirs := []string{}
+	if a.cfg.IsCustomAuthorized() && a.cfg.CustomDir != "" {
+		dirs = append(dirs, filepath.Join(a.cfg.CustomDir, "tts"))
+	}
+	if a.cfg.DataDir != "" {
+		dirs = append(dirs, filepath.Join(a.cfg.DataDir, "tts"))
+	}
+	return tts.SpeakChinese(text, accent, dirs)
+}
+
+// LookupOriginalWord resolves a Hebrew or Greek word against morphology.sqlite and morphologyLXX.sqlite.
+func (a *App) LookupOriginalWord(word string) db.OriginalLookupResult {
+	custom := a.cfg.IsCustomAuthorized()
+	morphPath := a.cfg.ResolveDB("morphology.sqlite", custom)
+	lxxPath := a.cfg.ResolveDB("morphologyLXX.sqlite", custom)
+	res, err := db.LookupOriginalWord(morphPath, lxxPath, word)
+	if err != nil {
+		return db.OriginalLookupResult{Query: strings.TrimSpace(word), Entries: []db.OriginalWordEntry{}}
+	}
+	return res
+}
+
+// WarmOriginalLookup pre-warms the Hebrew/Greek morphology lookup index in the background.
+func (a *App) WarmOriginalLookup() {
+	custom := a.cfg.IsCustomAuthorized()
+	morphPath := a.cfg.ResolveDB("morphology.sqlite", custom)
+	lxxPath := a.cfg.ResolveDB("morphologyLXX.sqlite", custom)
+	db.WarmOriginalIndex(morphPath, lxxPath)
+}
+
+// GetWordStudy builds a comprehensive original-language Word Study report for a Strong's/Lexical ID or Hebrew/Greek word.
+func (a *App) GetWordStudy(query string) db.WordStudyReport {
+	custom := a.cfg.IsCustomAuthorized()
+	morphPath := a.cfg.ResolveDB("morphology.sqlite", custom)
+	lxxPath := a.cfg.ResolveDB("morphologyLXX.sqlite", custom)
+	mapPath := a.cfg.ResolveDB("mapping_BHSA_LXX.sqlite", custom)
+	rep, err := db.GetWordStudy(morphPath, lxxPath, mapPath, query)
+	if err != nil {
+		return db.WordStudyReport{Query: strings.TrimSpace(query)}
+	}
+	return rep
+}
+
+// SpeakOriginal pronounces a Hebrew ("hebrew") or Greek ("greek") word or phrase offline.
+func (a *App) SpeakOriginal(text, lang string) tts.SpeakResult {
+	dirs := []string{}
+	if a.cfg.IsCustomAuthorized() && a.cfg.CustomDir != "" {
+		dirs = append(dirs, filepath.Join(a.cfg.CustomDir, "tts"))
+	}
+	if a.cfg.DataDir != "" {
+		dirs = append(dirs, filepath.Join(a.cfg.DataDir, "tts"))
+	}
+	return tts.SpeakOriginal(text, lang, dirs)
 }
 
 // GetBibleWordNote returns the word card for an LXX or SBL Greek word.
@@ -719,11 +882,7 @@ func (a *App) searchBible(query string, bibles []string, bookFilter []int, mode 
 	if refs, ok, _ := db.IndexEntryRefs(filepath.Join(a.cfg.DataDir, "data", "biblePeople.data"), filepath.Join(a.cfg.DataDir, "indexes2.sqlite"), query, s.UiLanguage, 0); ok {
 		return db.LoadIndexedVerses(paths, refs, s.UiLanguage, limit)
 	}
-	var queryVector []float32
-	if mode == 3 {
-		queryVector, _ = db.EmbedQuery(query, s.OllamaServer)
-	}
-	return db.SearchBibleContent(query, paths, bookFilter, mode, s.TopSimilarVerses, caseSensitive, limit, s.UiLanguage, true, filepath.Join(a.cfg.DataDir, "vectors", "bible.db"), queryVector)
+	return db.SearchBibleContent(query, paths, bookFilter, mode, s.TopSimilarVerses, caseSensitive, limit, s.UiLanguage, true, a.lookupDBPath("english.sqlite"), nil)
 }
 
 // --- Tooltips ---
@@ -783,6 +942,11 @@ func (a *App) GetCommentarySpan(module string, b, c int, verses []int) string {
 func (a *App) commentaryHTML(module string, b, c int, verses []int) string {
 	s := a.cfg.GetSettings()
 	dbPath := a.cfg.GetCommentaryPath(module, a.cfg.IsCustomAuthorized())
+	if dbPath == "" && strings.TrimSpace(module) != "" {
+		if installedPath, err := a.InstallDataModule("commentaries", module, false); err == nil && installedPath != "" {
+			dbPath = installedPath
+		}
+	}
 	if dbPath == "" {
 		return ""
 	}
@@ -971,15 +1135,14 @@ func (a *App) GetCollectionList(table, query string) CollectionSearch {
 		return CollectionSearch{Entries: list}
 	}
 	table = db.SafeCollectionTable(table)
-	vec, err := db.EmbedQuery(query, a.cfg.GetSettings().OllamaServer)
-	if err != nil || table == "" {
+	if table == "" {
 		return CollectionSearch{Entries: list}
 	}
 	top := a.cfg.GetSettings().TopSimilarEntries
 	if top <= 0 {
 		top = 5
 	}
-	hits := db.SearchStudySimilar(filepath.Join(a.cfg.DataDir, "vectors", "collection.db"), table, vec, top)
+	hits := db.SearchStudyFuzzy(db.StudyTitlesPath(a.cfg.DataDir, "collection.db"), table, a.lookupDBPath("english.sqlite"), query, top)
 	keys := make([]string, 0, len(hits))
 	for _, hit := range hits {
 		keys = append(keys, hit.Path)
@@ -1061,15 +1224,14 @@ func (a *App) studyTitleOrSimilar(dbPath, table, query string, limit int) StudyS
 	if len(hits) > 0 || strings.TrimSpace(query) == "" {
 		return StudySearch{Hits: hits}
 	}
-	vec, err := db.EmbedQuery(query, a.cfg.GetSettings().OllamaServer)
-	if err != nil {
-		return StudySearch{Hits: hits}
-	}
 	top := a.cfg.GetSettings().TopSimilarEntries
 	if top <= 0 {
 		top = 5
 	}
-	similar := db.SearchStudySimilar(dbPath, table, vec, top)
+	similar := db.SearchStudyFuzzy(dbPath, table, a.lookupDBPath("english.sqlite"), query, top)
+	if len(similar) == 0 {
+		similar = db.SearchStudyContentFallback(a.cfg.DataDir, dbPath, table, query, top)
+	}
 	if similar == nil {
 		similar = []db.StudyHit{}
 	}
@@ -1077,19 +1239,19 @@ func (a *App) studyTitleOrSimilar(dbPath, table, query string, limit int) StudyS
 }
 
 func (a *App) ListDictionaryTitles(offset, limit int) []db.StudyHit {
-	return db.ListStudyTitles(filepath.Join(a.cfg.DataDir, "vectors", "dictionary.db"), "Dictionary", offset, limit)
+	return db.ListStudyTitles(db.StudyTitlesPath(a.cfg.DataDir, "dictionary.db"), "Dictionary", offset, limit)
 }
 
 func (a *App) SearchDictionaryTitles(query string, limit int) StudySearch {
-	return a.studyTitleOrSimilar(filepath.Join(a.cfg.DataDir, "vectors", "dictionary.db"), "Dictionary", query, limit)
+	return a.studyTitleOrSimilar(db.StudyTitlesPath(a.cfg.DataDir, "dictionary.db"), "Dictionary", query, limit)
 }
 
 func (a *App) ListEncyclopediaTitles(table string, offset, limit int) []db.StudyHit {
-	return db.ListStudyTitles(filepath.Join(a.cfg.DataDir, "vectors", "encyclopedia.db"), table, offset, limit)
+	return db.ListStudyTitles(db.StudyTitlesPath(a.cfg.DataDir, "encyclopedia.db"), table, offset, limit)
 }
 
 func (a *App) SearchEncyclopediaTitles(table, query string, limit int) StudySearch {
-	return a.studyTitleOrSimilar(filepath.Join(a.cfg.DataDir, "vectors", "encyclopedia.db"), table, query, limit)
+	return a.studyTitleOrSimilar(db.StudyTitlesPath(a.cfg.DataDir, "encyclopedia.db"), table, query, limit)
 }
 
 func (a *App) SearchEXLBTitles(kind, query string, limit int) StudySearch {
@@ -1445,43 +1607,21 @@ func (a *App) SearchBibleNames(query string) []db.StudyHit {
 	if query == "" {
 		return nil
 	}
-	lang := a.cfg.GetSettings().UiLanguage
-	table := "exlbn"
-	if lang == "tc" || lang == "sc" {
-		table += "_" + lang
-	}
-	vec, err := db.EmbedQuery(query, a.cfg.GetSettings().OllamaServer)
-	if err != nil {
-		return nil
-	}
-	top := a.cfg.GetSettings().TopSimilarEntries
-	if top <= 0 {
-		top = 5
-	}
-	hits := db.SearchStudySimilar(filepath.Join(a.cfg.DataDir, "vectors", "exlbn.db"), table, vec, top)
-	names := staticdata.Get().BibleNames
-	for i := range hits {
-		if meaning, ok := names[hits[i].Path]; ok && meaning != "" {
-			hits[i].Title = meaning
-			continue
+	lq := strings.ToLower(query)
+	var hits []db.StudyHit
+	for _, n := range staticdata.ListBibleNames() {
+		if strings.Contains(strings.ToLower(n.Name), lq) || strings.Contains(strings.ToLower(n.Meaning), lq) {
+			hits = append(hits, db.StudyHit{Path: n.Name, Title: n.Meaning})
+			if len(hits) >= 20 {
+				break
+			}
 		}
-		hits[i].Title = db.NameMeaning(hits[i].Path, hits[i].Title)
 	}
 	return hits
 }
 
 func (a *App) GetBibleNames(query string) map[string]string {
-	s := a.cfg.GetSettings()
 	q := strings.TrimSpace(query)
-	if s.UiLanguage == "tc" || s.UiLanguage == "sc" {
-		found := db.NameIndex(filepath.Join(a.cfg.DataDir, "vectors", "exlbn.db"), "exlbn_"+s.UiLanguage, q)
-		if len(found) > 0 || q != "" {
-			if found == nil {
-				found = map[string]string{}
-			}
-			return found
-		}
-	}
 	out := map[string]string{}
 	lq := strings.ToLower(q)
 	for _, n := range staticdata.ListBibleNames() {
@@ -1949,6 +2089,11 @@ func (a *App) GetChapterExport(bible string, b, c int) ChapterExport {
 		dbPath = a.cfg.GetOriginalDBPath(bible)
 	} else {
 		dbPath = a.cfg.GetBiblePath(bible, custom)
+		if dbPath == "" && bible != "" {
+			if installedPath, err := a.InstallDataModule("bibles", bible, false); err == nil && installedPath != "" {
+				dbPath = installedPath
+			}
+		}
 	}
 	raw := ""
 	if dbPath != "" {

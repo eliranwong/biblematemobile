@@ -91,6 +91,7 @@ const defaultTabKey: Record<string, string> = {
   API: 'API Query Console',
   Study: 'Introduction',
   Parousia: 'Parousia',
+  WordStudy: 'Word Study',
   Agents: 'BibleMate Agents',
 }
 
@@ -247,6 +248,7 @@ export const useAppStore = defineStore('app', {
       }
       this.settings = settings
       this.syncScrollEnabled = settings?.sync !== false
+      this.bibleSelectTargetArea = settings?.bible_target_area === 2 ? 2 : 1
       this.resources = resources
       this.translations = translations
       this.booksData = booksData
@@ -406,6 +408,13 @@ export const useAppStore = defineStore('app', {
       return dict[key] || key
     },
 
+    highlightCategoryLabel(colorKey: string): string {
+      const custom = String(this.settings?.highlight_labels?.[colorKey] || '').trim()
+      if (custom) return custom
+      const fallback = this.highlightPalette?.[colorKey]?.label || colorKey
+      return this.t(fallback)
+    },
+
     tabCaption(tab: TabItem): string {
       if (tab.title === 'PickBible') return tab.label && tab.label !== 'PickBible' ? tab.label : this.t('Bible Translation')
       if (tab.title === 'PickTool') return tab.label && tab.label !== 'PickTool' ? tab.label : this.t('Tool')
@@ -535,7 +544,20 @@ export const useAppStore = defineStore('app', {
       setCssVar('negative', this.settings.negative_color || '#ff384f')
       const size = Math.min(200, Math.max(50, Number(this.settings.font_size) || 100))
       document.documentElement.style.fontSize = `${size}%`
+      const lh = Math.min(2.4, Math.max(1.2, Number(this.settings.line_height) || 1.6))
+      document.documentElement.style.setProperty('--bm-line-height', String(lh))
+      const mw = Number(this.settings.max_reading_width) || 0
+      document.documentElement.style.setProperty('--bm-max-reading-width', mw >= 400 ? `${mw}px` : 'none')
       document.body.classList.toggle('bm-bigger-interlinear', this.settings.bigger_interlinear === true)
+    },
+
+    setBibleTargetArea(area: 1 | 2) {
+      const next: 1 | 2 = area === 2 ? 2 : 1
+      this.bibleSelectTargetArea = next
+      if (this.settings.bible_target_area !== next) {
+        this.settings.bible_target_area = next
+        void this.saveSettings()
+      }
     },
 
     async saveSettings() {
@@ -780,37 +802,12 @@ export const useAppStore = defineStore('app', {
 
     ensureDefaultTabs() {
       const before = this.area1Tabs.length + this.area2Tabs.length
-      const bibleTabs = defaultTabCount(this.settings.default_number_of_tabs1)
-      const toolTabs = defaultTabCount(this.settings.default_number_of_tabs2)
       if (this.area1Tabs.length === 0) {
         const pb = this.settings.primary_bible || 'NET'
         this.area1Tabs.push({ id: this.nextTabId(1), label: `${pb} Gen 1`, title: 'Bible', bible: pb, b: 1, c: 1, v: 1 })
       }
-      while (this.area1Tabs.length < bibleTabs) {
-        const n = this.area1Tabs.length + 1
-        this.area1Tabs.push({
-          id: this.nextTabId(1),
-          title: 'PickBible',
-          label: `${this.t('Bible')} ${n}`,
-          bible: '',
-          b: 1,
-          c: 1,
-          v: 1,
-        })
-      }
       if (this.area2Tabs.length === 0) {
         this.area2Tabs.push({ id: this.nextTabId(2), label: 'Commentary', title: 'Commentary', b: 1, c: 1, v: 1 })
-      }
-      while (this.area2Tabs.length < toolTabs) {
-        const n = this.area2Tabs.length + 1
-        this.area2Tabs.push({
-          id: this.nextTabId(2),
-          title: 'PickTool',
-          label: `${this.t('Tool')} ${n}`,
-          b: 1,
-          c: 1,
-          v: 1,
-        })
       }
       return this.area1Tabs.length + this.area2Tabs.length > before
     },

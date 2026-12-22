@@ -15,8 +15,30 @@
         @blur="queryFocused = false; suggestOpen = false"
       >
         <template #append>
-          <q-btn flat dense round size="sm" icon="history" @click="restoreLast">
-            <q-tooltip>{{ store.t('Restore last entry') }}</q-tooltip>
+          <q-btn flat dense round size="sm" icon="history">
+            <q-tooltip>{{ store.t('Search history') }}</q-tooltip>
+            <q-menu>
+              <q-list dense style="min-width: 220px; max-width: 320px">
+                <q-item v-if="!searchHistory.length" dense>
+                  <q-item-section class="text-caption text-grey">{{ store.t('No recent searches') }}</q-item-section>
+                </q-item>
+                <q-item
+                  v-for="(item, hi) in searchHistory"
+                  :key="hi + ':' + item"
+                  clickable
+                  v-close-popup
+                  @click="pickHistory(item)"
+                >
+                  <q-item-section class="ellipsis">{{ item }}</q-item-section>
+                </q-item>
+                <template v-if="searchHistory.length">
+                  <q-separator />
+                  <q-item clickable v-close-popup @click="clearSearchHistory">
+                    <q-item-section class="text-caption text-grey text-center">{{ store.t('Clear history') }}</q-item-section>
+                  </q-item>
+                </template>
+              </q-list>
+            </q-menu>
           </q-btn>
         </template>
         <q-menu v-model="suggestOpen" no-focus no-refocus fit anchor="bottom left" self="top left">
@@ -32,7 +54,7 @@
         :options="[
           { label: store.t('Literal'), value: 1 },
           { label: store.t('Regex'), value: 2 },
-          { label: store.t('Semantic'), value: 3 },
+          { label: store.t('Smart'), value: 3 },
         ]"
         emit-value
         map-options
@@ -135,6 +157,25 @@
         </template>
       </q-select>
       </div>
+    </div>
+
+    <div v-if="searchMode === 3 && smartExpansions.length" class="row items-center q-px-sm q-pb-xs q-gutter-xs bm-smart-chips">
+      <span class="text-caption text-grey-6">{{ store.t('Expanded') }}:</span>
+      <template v-for="grp in smartExpansions" :key="grp.term">
+        <span class="text-caption text-weight-medium">{{ grp.term }} →</span>
+        <q-chip
+          v-for="exp in grp.expansions"
+          :key="grp.term + ':' + exp"
+          dense
+          removable
+          outline
+          size="sm"
+          color="secondary"
+          @remove="excludeSmartTerm(exp)"
+        >
+          {{ exp }}
+        </q-chip>
+      </template>
     </div>
 
     <div v-if="hasHits" class="row items-center q-px-sm q-py-xs q-gutter-xs">
@@ -361,11 +402,70 @@ const selectedBibles = ref<string[]>([preferredSearchBible()])
 const savedMode = Number(store.settings.search_mode)
 const searchMode = ref(savedMode === 2 || savedMode === 3 ? savedMode : 1)
 const caseSensitive = ref(!!store.settings.search_case_sensitivity)
-const scope = ref<'all' | 'ot' | 'nt'>('all')
-const pinnedBooks = ref<number[] | null>(null)
-const pickedBooks = ref<number[]>([])
+const SEARCH_SCOPE_KEY = 'bm_verse_search_scope'
+interface SavedSearchScope {
+  scope: 'all' | 'ot' | 'nt'
+  books: number[]
+}
+function loadSavedScope(): SavedSearchScope {
+  try {
+    const raw = localStorage.getItem(SEARCH_SCOPE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      const s = parsed?.scope === 'ot' || parsed?.scope === 'nt' ? parsed.scope : 'all'
+      const books = Array.isArray(parsed?.books)
+        ? [...new Set(parsed.books.map((n: unknown) => Number(n)).filter((n: number) => Number.isInteger(n) && n > 0))] as number[]
+        : []
+      return { scope: s, books }
+    }
+  } catch {}
+  return { scope: 'all', books: [] }
+}
+function saveSearchScope() {
+  try {
+    const payload: SavedSearchScope = {
+      scope: scope.value,
+      books: pinnedBooks.value ? [...pinnedBooks.value] : [],
+    }
+    localStorage.setItem(SEARCH_SCOPE_KEY, JSON.stringify(payload))
+  } catch {}
+}
+
+const initialScope = loadSavedScope()
+const scope = ref<'all' | 'ot' | 'nt'>(initialScope.scope)
+const pinnedBooks = ref<number[] | null>(initialScope.books.length ? initialScope.books : null)
+const pickedBooks = ref<number[]>([...initialScope.books])
 const bookChoices = ref<{ label: string; value: number }[]>([])
-const lastQuery = ref('')
+const SEARCH_HISTORY_KEY = 'bm_verse_search_history'
+function loadSearchHistory(): string[] {
+  try {
+    const raw = localStorage.getItem(SEARCH_HISTORY_KEY)
+    const arr = raw ? JSON.parse(raw) : []
+    if (Array.isArray(arr)) return arr.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 20)
+  } catch {}
+  return []
+}
+const searchHistory = ref<string[]>(loadSearchHistory())
+function pushSearchHistory(q: string) {
+  const clean = q.trim()
+  if (!clean) return
+  const next = [clean, ...searchHistory.value.filter((x) => x !== clean)].slice(0, 20)
+  searchHistory.value = next
+  try {
+    localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(next))
+  } catch {}
+}
+function pickHistory(item: string) {
+  query.value = item
+  void runSearch()
+}
+function clearSearchHistory() {
+  searchHistory.value = []
+  try {
+    localStorage.removeItem(SEARCH_HISTORY_KEY)
+  } catch {}
+}
+const lastQuery = ref(searchHistory.value[0] || '')
 let ignoreScopeEvent = 0
 const loading = ref(false)
 const results = ref<VerseHit[]>([])
@@ -523,6 +623,18 @@ function highlightQuery(html: string, q: string) {
   const needle = q.trim()
   if (shortQuery(needle) || needle.includes(':::')) return html
   if (searchMode.value !== 2 && needle.includes(':')) return html
+
+  if (searchMode.value === 3 && (smartExactTerms.value.length || smartExpandedTerms.value.length)) {
+    let out = html
+    if (smartExactTerms.value.length) {
+      out = highlightTermList(out, smartExactTerms.value, 'bm-hit')
+    }
+    if (smartExpandedTerms.value.length) {
+      out = highlightTermList(out, smartExpandedTerms.value, 'bm-hit bm-hit-soft')
+    }
+    return out
+  }
+
   let re: RegExp
   try {
     if (searchMode.value === 2) {
@@ -535,12 +647,35 @@ function highlightQuery(html: string, q: string) {
   } catch {
     return html
   }
+  return applyRegexHighlight(html, re, 'bm-hit')
+}
+
+function highlightTermList(html: string, terms: string[], cls: string) {
+  const parts = terms
+    .filter((t) => t && t.length >= 2)
+    .sort((a, b) => b.length - a.length)
+    .map((t) => {
+      const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      return /^[a-z0-9]+$/i.test(t) ? `\\b${esc}\\b` : esc
+    })
+  if (!parts.length) return html
+  try {
+    return applyRegexHighlight(html, new RegExp(parts.join('|'), 'gi'), cls)
+  } catch {
+    return html
+  }
+}
+
+function applyRegexHighlight(html: string, re: RegExp, cls: string) {
   const host = document.createElement('div')
   host.innerHTML = html
   const nodes: Text[] = []
   const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT)
   let current: Node | null
-  while ((current = walker.nextNode())) nodes.push(current as Text)
+  while ((current = walker.nextNode())) {
+    if ((current as Text).parentElement?.closest('mark')) continue
+    nodes.push(current as Text)
+  }
   if (!nodes.length) return html
   const full = nodes.map((node) => node.data).join('')
   const ranges: { start: number; end: number }[] = []
@@ -558,11 +693,11 @@ function highlightQuery(html: string, q: string) {
     else ranges.push({ start, end })
   }
   if (!ranges.length) return html
-  for (let i = ranges.length - 1; i >= 0; i--) wrapTextRange(nodes, ranges[i].start, ranges[i].end)
+  for (let i = ranges.length - 1; i >= 0; i--) wrapTextRange(nodes, ranges[i].start, ranges[i].end, cls)
   return host.innerHTML
 }
 
-function wrapTextRange(nodes: Text[], start: number, end: number) {
+function wrapTextRange(nodes: Text[], start: number, end: number, cls = 'bm-hit') {
   let offset = 0
   for (const node of nodes) {
     const len = node.data.length
@@ -577,7 +712,7 @@ function wrapTextRange(nodes: Text[], start: number, end: number) {
     const cut = localEnd - localStart
     if (cut < target.data.length) target.splitText(cut)
     const mark = document.createElement('mark')
-    mark.className = 'bm-hit'
+    mark.className = cls
     parent.insertBefore(mark, target)
     mark.appendChild(target)
   }
@@ -705,7 +840,9 @@ function filterBooks(val: string, update: (fn: () => void) => void) {
 
 function onBooksPicked(val: number[] | null) {
   const ids = (val || []).filter((id) => id > 0)
+  pickedBooks.value = ids
   pinnedBooks.value = ids.length ? ids : null
+  saveSearchScope()
   if (query.value.trim()) void runSearch()
 }
 
@@ -749,9 +886,6 @@ function installedBible(token: string) {
 
 function applyIncomingQuery(raw: string) {
   ignoreScopeEvent++
-  pinnedBooks.value = null
-  pickedBooks.value = []
-  scope.value = 'all'
   const idx = raw.indexOf(':::')
   if (idx <= 0) {
     query.value = raw
@@ -764,13 +898,14 @@ function applyIncomingQuery(raw: string) {
   const books: number[] = []
   let ot = false
   let nt = false
+  let all = false
   let known = head.length > 0
   for (const token of head) {
     const key = token.toLowerCase()
     const bible = installedBible(token)
     if (key === 'ot') ot = true
     else if (key === 'nt') nt = true
-    else if (key === 'all') { ot = true; nt = true }
+    else if (key === 'all') all = true
     else if (bible) bibles.push(bible)
     else if (names.has(key)) books.push(names.get(key) as number)
     else known = false
@@ -783,14 +918,21 @@ function applyIncomingQuery(raw: string) {
   if (bibles.length) selectedBibles.value = [...new Set(bibles)]
   query.value = raw.slice(idx + 3).trim()
   const uniqueBooks = [...new Set(books)]
-  if (uniqueBooks.length && !ot && !nt) {
-    pinnedBooks.value = uniqueBooks
-    pickedBooks.value = uniqueBooks
-  } else if (ot && !nt) scope.value = 'ot'
-  else if (nt && !ot) scope.value = 'nt'
-  else if (uniqueBooks.length) {
-    pinnedBooks.value = uniqueBooks
-    pickedBooks.value = uniqueBooks
+  const hasExplicitScope = uniqueBooks.length > 0 || ot || nt || all
+  if (hasExplicitScope) {
+    pinnedBooks.value = null
+    pickedBooks.value = []
+    scope.value = 'all'
+    if (uniqueBooks.length && !ot && !nt && !all) {
+      pinnedBooks.value = uniqueBooks
+      pickedBooks.value = uniqueBooks
+    } else if (ot && !nt) scope.value = 'ot'
+    else if (nt && !ot) scope.value = 'nt'
+    else if (!all && uniqueBooks.length) {
+      pinnedBooks.value = uniqueBooks
+      pickedBooks.value = uniqueBooks
+    }
+    saveSearchScope()
   }
   queueMicrotask(() => { ignoreScopeEvent = Math.max(0, ignoreScopeEvent - 1) })
 }
@@ -799,6 +941,7 @@ function onScopePick() {
   if (ignoreScopeEvent > 0) return
   pinnedBooks.value = null
   pickedBooks.value = []
+  saveSearchScope()
   runSearch()
 }
 
@@ -819,8 +962,20 @@ function ensureSeptuagintBible() {
       ? 'ARLXX'
       : installed.includes('LXX')
         ? 'LXX'
-      : installed.find((name) => isLXXBible(name)) || ''
+        : installed.find((name) => isLXXBible(name)) || ''
   if (pick) selectedBibles.value = [pick]
+}
+
+const smartExpansions = ref<{ term: string; expansions: string[] }[]>([])
+const smartExactTerms = ref<string[]>([])
+const smartExpandedTerms = ref<string[]>([])
+
+function excludeSmartTerm(term: string) {
+  const token = `-${term}`
+  if (!query.value.split(/\s+/).includes(token)) {
+    query.value = `${query.value.trim()} ${token}`.trim()
+  }
+  void runSearch()
 }
 
 async function runSearch() {
@@ -831,6 +986,7 @@ async function runSearch() {
   const q = query.value.trim()
   if (!q) return
   lastQuery.value = q
+  pushSearchHistory(q)
   loading.value = true
   bookFilter.value = null
   chapterFilter.value = null
@@ -838,6 +994,9 @@ async function runSearch() {
   try {
     const res = await callGo<any>('SearchBible', q, selectedBibles.value, scopeBooks(), searchMode.value, caseSensitive.value)
     results.value = res?.results || []
+    smartExpansions.value = res?.smart_expansions || []
+    smartExactTerms.value = res?.smart_exact_terms || []
+    smartExpandedTerms.value = res?.smart_expanded_terms || []
     bookCounts.value = asCountMap(res?.book_counts)
     chapterCounts.value = res?.chapter_counts || {}
     hitCounts.value = asCountMap(res?.hit_counts)
@@ -851,7 +1010,7 @@ async function runSearch() {
       })
     }
     if (searchMode.value === 3 && !results.value.length) {
-      $q.notify({ message: store.t('No similar verses. Semantic search uses the local paraphrase-multilingual model.'), type: 'warning' })
+      $q.notify({ message: store.t('No matching verses found.'), type: 'warning' })
     }
     await loadMorphology()
   } finally {
@@ -1126,6 +1285,14 @@ onMounted(() => {
   background-color: orange;
   color: #1f2937;
   border-radius: 3px;
+}
+:deep(.bm-hit-soft) {
+  background-color: rgba(184, 177, 88, 0.38);
+  color: inherit;
+  border-radius: 3px;
+}
+.bm-smart-chips {
+  flex-wrap: wrap;
 }
 :deep(.bm-diff) {
   background-color: rgba(245, 158, 11, 0.3);

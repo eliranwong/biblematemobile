@@ -71,7 +71,6 @@ A query is a keyword, then ` + "`:::`" + `, then its options. An option marked w
 * topics — topics:::{entry} — topics:::NAV100
 * characters — characters:::{entry} — characters:::BP100
 * locations — locations:::{entry} — locations:::BL100
-* names — names:::{name} — names:::Joshua
 * dictionaries — dictionaries:::{entry} — dictionaries:::EAS100
 * encyclopedias — encyclopedias:::{entry} — encyclopedias:::ISBE100
 * lexicons — lexicons:::{lexicon}*:::{entry} — lexicons:::H1
@@ -185,8 +184,6 @@ func (e *Engine) executeRaw(rawQuery, lang string, custom bool) string {
 		return e.getEXLB("exlbl", rest, lang)
 	case "characters":
 		return e.getEXLB("exlbp", rest, lang)
-	case "names":
-		return e.getNames(rest, lang)
 	case "dictionaries":
 		return studyMarkdown(db.FetchDataEntry(filepath.Join(e.Cfg.DataDir, "data", "dictionary.data"), "Dictionary", rest))
 	case "encyclopedias":
@@ -300,13 +297,11 @@ func (e *Engine) searchVerses(q string, mode int, lang string, custom bool) stri
 		}
 	}
 	top := e.Cfg.GetSettings().TopSimilarVerses
-	var queryVector []float32
-	vectorPath := ""
+	englishDB := ""
 	if mode == 3 {
-		vectorPath = filepath.Join(e.Cfg.DataDir, "vectors", "bible.db")
-		queryVector, _ = db.EmbedQuery(query, e.Cfg.GetSettings().OllamaServer)
+		englishDB = filepath.Join(e.Cfg.DataDir, "lookup", "english.sqlite")
 	}
-	res := db.SearchBibleContent(query, paths, books, mode, top, false, e.Cfg.GetSettings().VersesLimit, lang, false, vectorPath, queryVector)
+	res := db.SearchBibleContent(query, paths, books, mode, top, false, e.Cfg.GetSettings().VersesLimit, lang, false, englishDB, nil)
 	var lines []string
 	for _, r := range res.Results {
 		lines = append(lines, fmt.Sprintf("(%s) %s", r.Ref, r.Content))
@@ -468,20 +463,6 @@ func (e *Engine) getEXLB(table, q, lang string) string {
 		return "[NO_CONTENT]"
 	}
 	return studyMarkdown(html)
-}
-
-func (e *Engine) getNames(q, lang string) string {
-	tbl := "exlbn"
-	if lang == "tc" || lang == "sc" {
-		tbl += "_" + lang
-	}
-	conn, err := db.OpenReadOnly(filepath.Join(e.Cfg.DataDir, "vectors", "exlbn.db"))
-	if err != nil {
-		return ""
-	}
-	var entry string
-	_ = conn.QueryRow(fmt.Sprintf("SELECT entry FROM %s WHERE path=? LIMIT 1", tbl), q).Scan(&entry)
-	return entry
 }
 
 func (e *Engine) getEncyclopedia(q string) string {

@@ -19,7 +19,8 @@
         <div class="text-h6 ellipsis">{{ dialogTitle }}</div>
         <q-space />
         <q-btn-toggle
-          v-model="store.bibleSelectTargetArea"
+          :model-value="store.bibleSelectTargetArea"
+          @update:model-value="val => store.setBibleTargetArea(val)"
           dense
           no-caps
           toggle-color="primary"

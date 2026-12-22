@@ -64,6 +64,9 @@
             <q-btn flat dense no-caps color="secondary" :label="store.t('Forms')" @click="openLex(septuagint ? 'MorphologyLXX' : 'Morphology', formId(w))">
               <q-tooltip>{{ store.t('Word forms & morphology') }}</q-tooltip>
             </q-btn>
+            <q-btn v-if="formId(w)" flat dense no-caps color="secondary" :label="store.t('Word Study')" @click="openWordStudy(w)">
+              <q-tooltip>{{ store.t('Original Word Study') }}</q-tooltip>
+            </q-btn>
             <q-btn v-if="hasLex('ConcordanceMorphology') && !septuagintForm(w)" flat dense no-caps color="secondary" :label="store.t('By Form')" @click="openLex('ConcordanceMorphology', formId(w))">
               <q-tooltip>{{ store.t('Concordance grouped by form') }}</q-tooltip>
             </q-btn>
@@ -219,6 +222,12 @@ function searchIn(w: MorphWord, bible: string) {
 function openLex(module: string, id: string) {
   if (!id) return
   store.openInArea2('Lexicons', { query: `${module}:::${id}`, label: id }, true)
+}
+
+function openWordStudy(w: MorphWord) {
+  const id = formId(w) || w.lexeme
+  if (!id) return
+  store.openInArea2('WordStudy', { query: id, label: `${store.t('Word Study')}: ${w.lexeme || id}` }, true)
 }
 
 async function step(dir: 1 | -1) {

@@ -19,13 +19,10 @@
           <q-tooltip>{{ store.t('Bookmarks & History') }}</q-tooltip>
         </q-btn>
 
-        <q-btn flat dense round icon="menu_book" @click="openBiblePicker(1)" class="q-mr-xs">
-          <q-tooltip>{{ store.t('Bible') }}</q-tooltip>
+        <q-btn flat dense round icon="menu_book" @click="openBiblePicker()" class="q-mr-xs">
+          <q-tooltip>{{ shortcutHint('Bible Menu', 'bibleMenu') }}</q-tooltip>
         </q-btn>
         <template v-if="!isPhone">
-          <q-btn flat dense round icon="vertical_split" @click="openBiblePicker(2)" class="q-mr-xs">
-            <q-tooltip>{{ store.t('Parallel Bible') }}</q-tooltip>
-          </q-btn>
           <q-btn flat dense round icon="compare" @click="store.openInArea2('CompareChapter', {}, false)" class="q-mr-xs">
             <q-tooltip>{{ store.t('Chapter Comparison') }}</q-tooltip>
           </q-btn>
@@ -97,7 +94,7 @@
           <template #before>
             <div v-show="layout !== 3" data-bm-area="1" class="column full-height no-wrap">
               <div class="row items-center bm-tabbar bm-minimal-hide">
-                <q-tabs v-show="store.settings.show_tabs !== false" v-model="store.activeArea1Tab" dense align="left" class="col text-secondary bm-area-tabs" inline-label outside-arrows mobile-arrows>
+                <q-tabs v-model="store.activeArea1Tab" dense align="left" class="col text-secondary bm-area-tabs" inline-label outside-arrows mobile-arrows>
                   <q-tab v-for="t in store.area1Tabs" :key="t.id" :name="t.id" :label="store.tabCaption(t)" no-caps>
                     <q-btn v-if="store.area1Tabs.length > 1" flat dense round icon="close" size="xs" class="q-ml-xs" @click.stop="store.closeTab(1, t.id)" />
                   </q-tab>
@@ -118,12 +115,6 @@
                   <q-tooltip>{{ store.t('Bibles') }}</q-tooltip>
                   <q-menu>
                     <q-list dense style="min-width: 180px">
-                      <template v-if="store.settings.show_tabs === false">
-                        <q-item v-for="t in store.area1Tabs" :key="'show1-' + t.id" clickable v-close-popup :active="store.activeArea1Tab === t.id" @click="store.activeArea1Tab = t.id">
-                          <q-item-section>{{ store.tabCaption(t) }}</q-item-section>
-                        </q-item>
-                        <q-separator class="q-my-xs" />
-                      </template>
                       <q-item clickable v-close-popup :disable="store.area1Tabs.length < 2" @click="store.moveTab(1, -1)">
                         <q-item-section>{{ store.t('Move tab left') }}</q-item-section>
                       </q-item>
@@ -164,7 +155,7 @@
           <template #after>
             <div v-show="layout !== 1" data-bm-area="2" class="column full-height no-wrap">
               <div class="row items-center bm-tabbar bm-minimal-hide">
-                <q-tabs v-show="store.settings.show_tabs !== false" v-model="store.activeArea2Tab" dense align="left" class="col text-secondary bm-area-tabs" inline-label outside-arrows mobile-arrows>
+                <q-tabs v-model="store.activeArea2Tab" dense align="left" class="col text-secondary bm-area-tabs" inline-label outside-arrows mobile-arrows>
                   <q-tab v-for="t in store.area2Tabs" :key="t.id" :name="t.id" :label="store.tabCaption(t)" no-caps>
                     <q-btn v-if="store.area2Tabs.length > 1" flat dense round icon="close" size="xs" class="q-ml-xs" @click.stop="store.closeTab(2, t.id)">
                       <q-tooltip>{{ store.t('Close') }}</q-tooltip>
@@ -189,7 +180,7 @@
                   <q-menu>
                     <q-list dense class="scroll" style="min-width: 240px; max-height: 420px">
                       <template v-for="id in studyToolIds" :key="id">
-                        <q-separator v-if="id === 'BookNote' || id === 'MultiTool'" class="q-my-xs" />
+                        <q-separator v-if="id === 'BookNote' || id === 'StudyHub'" class="q-my-xs" />
                         <q-item clickable v-close-popup class="bm-tool-launch" @click="addArea2Tab(id)">
                           <q-item-section>{{ store.t(toolLabel[id] || id) }}</q-item-section>
                         </q-item>
@@ -216,12 +207,6 @@
                   <q-tooltip>{{ store.t('Tools') }}</q-tooltip>
                   <q-menu>
                     <q-list dense style="min-width: 180px">
-                      <template v-if="store.settings.show_tabs === false">
-                        <q-item v-for="t in store.area2Tabs" :key="'show2-' + t.id" clickable v-close-popup :active="store.activeArea2Tab === t.id" @click="store.activeArea2Tab = t.id">
-                          <q-item-section>{{ store.tabCaption(t) }}</q-item-section>
-                        </q-item>
-                        <q-separator class="q-my-xs" />
-                      </template>
                       <q-item clickable v-close-popup :disable="store.area2Tabs.length < 2" @click="store.moveTab(2, -1)">
                         <q-item-section>{{ store.t('Move tab left') }}</q-item-section>
                       </q-item>
@@ -257,6 +242,8 @@
                   <CompareChapterTool v-else-if="t.title === 'CompareChapter'" :tab="t" />
                   <MultiTool v-else-if="t.title === 'MultiTool' && !keepMedia" :tab="t" />
                   <NotesTool v-else-if="t.title === 'Notes' || t.title === 'Notepad'" :tab="t" />
+                  <StudyHubTool v-else-if="t.title === 'StudyHub'" :tab="t" />
+                  <WordStudyTool v-else-if="t.title === 'WordStudy'" :tab="t" />
                   <VerseSearchView v-else-if="t.title === 'Verses'" :tab="t" />
                   <AiChatView v-else-if="['Agents', 'Chat', 'Partner', 'Agent', 'Workspace'].includes(t.title)" :tab="t" />
                   <ReferenceToolsView v-else-if="['Chronology', 'Timelines', 'Books', 'Indexes', 'Summary', 'Analysis', 'Audio', 'Podcast', 'Study'].includes(t.title) && !(keepMedia && (t.title === 'Audio' || t.title === 'Podcast'))" :tab="t" />
@@ -288,6 +275,16 @@
             </div>
           </template>
         </q-splitter>
+        <q-page-sticky v-if="store.settings.bible_select_button === true" position="bottom-right" :offset="bibleFabPos">
+          <q-btn fab-mini color="primary" icon="menu_book" style="cursor: grab; touch-action: none" @pointerdown="startFabDrag($event, 'bible')" @click="onBibleFab">
+            <q-tooltip>{{ store.t('Bible Menu') }}</q-tooltip>
+          </q-btn>
+        </q-page-sticky>
+        <q-page-sticky v-if="store.settings.layout_swap_button === true" position="bottom-right" :offset="swapFabPos">
+          <q-btn fab-mini color="primary" icon="swap_horiz" style="cursor: grab; touch-action: none" @pointerdown="startFabDrag($event, 'swap')" @click="onSwapFab">
+            <q-tooltip>{{ store.t('Swap Layout') }}</q-tooltip>
+          </q-btn>
+        </q-page-sticky>
       </q-page>
     </q-page-container>
 
@@ -339,6 +336,9 @@
     </q-dialog>
     <VerseContextMenu ref="verseCtxMenu" @highlighted="() => {}" />
     <TooltipPopup />
+    <EnglishLookupPopup />
+    <MiniAudioBar />
+    <SelectionActionBar />
     <FloatingMinimalButton v-if="store.settings.show_focus_button !== false" />
     <LibrarySetup
       v-if="library.visible"
@@ -374,6 +374,7 @@ import { Capacitor } from '@capacitor/core'
 import { useAppStore } from './stores/appStore'
 import { callGo, onGoEvent } from './bridge/wails'
 import { selectionForSearch, setupGlobalBibleEvents } from './composables/useBibleEvents'
+import { englishLookupState, hideEnglishLookup, triggerEnglishLookup } from './composables/useEnglishLookup'
 import { clearTooltipCache, hideTooltip, initTooltipListeners, tooltipState } from './composables/useTooltip'
 import { initOriginalHighlightListeners } from './composables/useOriginalHighlight'
 import { setupSyncScrollForActiveTabs } from './composables/useSyncScroll'
@@ -387,26 +388,32 @@ import SettingsDialog from './components/common/SettingsDialog.vue'
 import ShortcutsDialog from './components/common/ShortcutsDialog.vue'
 import VerseContextMenu from './components/common/VerseContextMenu.vue'
 import TooltipPopup from './components/common/TooltipPopup.vue'
+import EnglishLookupPopup from './components/common/EnglishLookupPopup.vue'
+import MiniAudioBar from './components/common/MiniAudioBar.vue'
+import SelectionActionBar from './components/common/SelectionActionBar.vue'
 import FloatingMinimalButton from './components/common/FloatingMinimalButton.vue'
 import BibleReaderView from './components/bibles/BibleReaderView.vue'
 import CommentaryTool from './components/tools/CommentaryTool.vue'
-import MorphologyTool from './components/tools/MorphologyTool.vue'
 import CrossReferencesTool from './components/tools/CrossReferencesTool.vue'
-import CompareChapterTool from './components/tools/CompareChapterTool.vue'
-import MultiTool from './components/tools/MultiTool.vue'
-import NotesTool from './components/tools/NotesTool.vue'
-import ReferenceToolsView from './components/tools/ReferenceToolsView.vue'
-import ReadingPlanTool from './components/tools/ReadingPlanTool.vue'
 import VerseSearchView from './components/search/VerseSearchView.vue'
-import ReferenceSearchView from './components/search/ReferenceSearchView.vue'
-import MapTool from './components/tools/MapTool.vue'
-import JourneyTool from './components/tools/JourneyTool.vue'
-import FamilyTool from './components/tools/FamilyTool.vue'
-import ScopeIndexTool from './components/tools/ScopeIndexTool.vue'
-import ParousiaView from './components/teachings/ParousiaView.vue'
-import CollectionTool from './components/tools/CollectionTool.vue'
-import NamesTool from './components/tools/NamesTool.vue'
-import AiChatView from './components/ai/AiChatView.vue'
+import { defineAsyncComponent } from 'vue'
+const MorphologyTool = defineAsyncComponent(() => import('./components/tools/MorphologyTool.vue'))
+const CompareChapterTool = defineAsyncComponent(() => import('./components/tools/CompareChapterTool.vue'))
+const MultiTool = defineAsyncComponent(() => import('./components/tools/MultiTool.vue'))
+const NotesTool = defineAsyncComponent(() => import('./components/tools/NotesTool.vue'))
+const StudyHubTool = defineAsyncComponent(() => import('./components/tools/StudyHubTool.vue'))
+const ReferenceToolsView = defineAsyncComponent(() => import('./components/tools/ReferenceToolsView.vue'))
+const ReadingPlanTool = defineAsyncComponent(() => import('./components/tools/ReadingPlanTool.vue'))
+const ReferenceSearchView = defineAsyncComponent(() => import('./components/search/ReferenceSearchView.vue'))
+const MapTool = defineAsyncComponent(() => import('./components/tools/MapTool.vue'))
+const JourneyTool = defineAsyncComponent(() => import('./components/tools/JourneyTool.vue'))
+const FamilyTool = defineAsyncComponent(() => import('./components/tools/FamilyTool.vue'))
+const ScopeIndexTool = defineAsyncComponent(() => import('./components/tools/ScopeIndexTool.vue'))
+const ParousiaView = defineAsyncComponent(() => import('./components/teachings/ParousiaView.vue'))
+const CollectionTool = defineAsyncComponent(() => import('./components/tools/CollectionTool.vue'))
+const NamesTool = defineAsyncComponent(() => import('./components/tools/NamesTool.vue'))
+const AiChatView = defineAsyncComponent(() => import('./components/ai/AiChatView.vue'))
+const WordStudyTool = defineAsyncComponent(() => import('./components/tools/WordStudyTool.vue'))
 import { favoriteToolTabTitle, isNoteToolId, isSearchTool, noteTabPayload, openQuickTool, searchToolIds, studyToolIds, toolIcon, toolLabel, toolOptions, toolShortLabel } from './utils/toolMenu'
 import { groupedBibleOptions, verseComparisonBibles } from './utils/bibleOptions'
 import { type PrintScope, shareActiveArea } from './utils/print'
@@ -588,8 +595,90 @@ watch(() => [store.activeArea1Tab, store.activeArea2Tab], () => {
   void store.saveSettings()
 })
 
-function openBiblePicker(area: 1 | 2) {
-  store.bibleSelectTargetArea = area
+type FabId = 'swap' | 'bible'
+const swapFabPos = ref<[number, number]>([18, 18])
+const bibleFabPos = ref<[number, number]>([72, 18])
+const fabDrag = { id: '' as FabId | '', moved: 0, pointer: -1 }
+let suppressFabClick: FabId | '' = ''
+
+function clampFab(x: number, y: number): [number, number] {
+  const maxX = Math.max(18, window.innerWidth - 56)
+  const maxY = Math.max(18, window.innerHeight - 120)
+  return [Math.min(maxX, Math.max(8, x)), Math.min(maxY, Math.max(8, y))]
+}
+
+function readFabPos(key: string, fallback: [number, number]): [number, number] {
+  const raw = store.settings[key]
+  const x = Number(raw?.x)
+  const y = Number(raw?.y)
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return fallback
+  return clampFab(x, y)
+}
+
+function applySavedFabPositions() {
+  swapFabPos.value = readFabPos('layout_swap_button_pos', [18, 18])
+  bibleFabPos.value = readFabPos('bible_select_button_pos', [72, 18])
+}
+
+function fabPosRef(id: FabId) {
+  if (id === 'swap') return swapFabPos
+  return bibleFabPos
+}
+
+function fabPosKey(id: FabId) {
+  if (id === 'swap') return 'layout_swap_button_pos'
+  return 'bible_select_button_pos'
+}
+
+function onFabMove(ev: PointerEvent) {
+  if (ev.pointerId !== fabDrag.pointer || !fabDrag.id) return
+  fabDrag.moved += Math.abs(ev.movementX) + Math.abs(ev.movementY)
+  const pos = fabPosRef(fabDrag.id)
+  pos.value = clampFab(pos.value[0] - ev.movementX, pos.value[1] - ev.movementY)
+}
+
+function onFabUp(ev: PointerEvent) {
+  if (ev.pointerId !== fabDrag.pointer) return
+  window.removeEventListener('pointermove', onFabMove)
+  window.removeEventListener('pointerup', onFabUp)
+  const id = fabDrag.id
+  suppressFabClick = fabDrag.moved > 6 ? id : ''
+  if (id && fabDrag.moved > 6) {
+    const pos = fabPosRef(id).value
+    store.settings[fabPosKey(id)] = { x: pos[0], y: pos[1] }
+    store.saveSettings()
+  }
+  fabDrag.id = ''
+  fabDrag.pointer = -1
+}
+
+function startFabDrag(ev: PointerEvent, id: FabId) {
+  if (ev.button !== 0) return
+  fabDrag.id = id
+  fabDrag.moved = 0
+  fabDrag.pointer = ev.pointerId
+  window.addEventListener('pointermove', onFabMove)
+  window.addEventListener('pointerup', onFabUp)
+}
+
+function onBibleFab() {
+  if (suppressFabClick === 'bible') {
+    suppressFabClick = ''
+    return
+  }
+  openBiblePicker()
+}
+
+function onSwapFab() {
+  if (suppressFabClick === 'swap') {
+    suppressFabClick = ''
+    return
+  }
+  store.swapLayout()
+}
+
+function openBiblePicker(area?: 1 | 2) {
+  if (area === 1 || area === 2) store.setBibleTargetArea(area)
   store.bibleSelectDialogOpen = true
 }
 
@@ -790,6 +879,16 @@ function onNavKey(e: KeyboardEvent) {
       store.leftDrawerOpen = !store.leftDrawerOpen
       return
     }
+    if (key === keyFor('bibleMenu')) {
+      e.preventDefault()
+      openBiblePicker()
+      return
+    }
+    if (key === keyFor('wordLookup')) {
+      e.preventDefault()
+      triggerEnglishLookup()
+      return
+    }
     if (key === keyFor('multiTool')) {
       e.preventDefault()
       store.openInArea2('MultiTool', {}, false)
@@ -888,6 +987,33 @@ watch(() => [store.activeArea1Tab, store.activeArea2Tab, layout.value], () => {
   window.setTimeout(dismissOrphanQuasarTooltips, 60)
 })
 
+let offModuleProgress: (() => void) | null = null
+let modNotifyHandle: ((props?: Record<string, any>) => void) | null = null
+
+function onModuleProgress(p: any) {
+  if (!p) return
+  const name = p.name || 'Module'
+  if (p.action === 'download') {
+    const pct = p.size > 0 && p.bytes > 0 ? ` (${Math.min(100, Math.round((p.bytes * 100) / p.size))}%)` : ''
+    const msg = `Downloading ${name}…${pct}`
+    if (!modNotifyHandle) {
+      modNotifyHandle = $q.notify({ group: false, timeout: 0, spinner: true, type: 'info', message: msg }) as any
+    } else {
+      modNotifyHandle({ message: msg, spinner: true })
+    }
+  } else if (p.action === 'done') {
+    if (modNotifyHandle) {
+      modNotifyHandle({ type: 'positive', icon: 'check_circle', spinner: false, message: `${name} ready`, timeout: 2000 })
+      modNotifyHandle = null
+    }
+  } else if (p.action === 'error') {
+    if (modNotifyHandle) {
+      modNotifyHandle({ type: 'warning', icon: 'warning', spinner: false, message: `Could not download ${name}`, caption: p.message || '', timeout: 4500 })
+      modNotifyHandle = null
+    }
+  }
+}
+
 onMounted(async () => {
   window.addEventListener('resize', () => {
     isPortrait.value = window.innerWidth < window.innerHeight
@@ -902,11 +1028,13 @@ onMounted(async () => {
   initOriginalHighlightListeners()
   offDeepLink = onGoEvent('deeplink', (link) => store.applyDeepLink(link))
   offLibrary = onGoEvent('library-progress', onLibraryProgress)
+  offModuleProgress = onGoEvent('module-progress', onModuleProgress)
   const [settings, translations] = await Promise.all([
     callGo('GetSettings'),
     callGo('GetTranslations'),
   ])
   store.settings = settings
+  applySavedFabPositions()
   store.translations = translations
   store.applyTheme()
   if (store.settings.check_library_on_launch === false) await finishBoot()
@@ -917,7 +1045,9 @@ onMounted(async () => {
       if (url) void callGo('AcceptDeepLink', url)
     })
     void CapApp.addListener('backButton', ({ canGoBack }) => {
-      if (tooltipState.value.visible) {
+      if (englishLookupState.value.visible) {
+        hideEnglishLookup()
+      } else if (tooltipState.value.visible) {
         hideTooltip()
       } else if (store.settingsDialogOpen) {
         store.settingsDialogOpen = false
@@ -945,6 +1075,7 @@ watch(() => store.libraryNonce, (n) => {
 onUnmounted(() => {
   offDeepLink?.()
   offLibrary?.()
+  offModuleProgress?.()
   window.removeEventListener('keydown', onNavKey, true)
   window.removeEventListener('bm-open-share', openShare)
   document.removeEventListener('click', onDocClickDismissTooltips, true)
@@ -952,6 +1083,12 @@ onUnmounted(() => {
 </script>
 
 <style>
+.bm-chapter {
+  line-height: var(--bm-line-height, 1.6);
+  max-width: var(--bm-max-reading-width, none);
+  margin-left: auto;
+  margin-right: auto;
+}
 .q-toolbar .bm-brand {
   flex: 0 0 auto;
   width: auto;

@@ -130,7 +130,7 @@ export function initTooltipListeners() {
   }
 
   document.addEventListener('mouseover', (e) => {
-    if (store.settings.hover_tooltip === false) return
+    if (store.settings.hover_tooltip !== true) return
     const target = (e.target as HTMLElement)?.closest?.('.tooltip-word') as HTMLElement | null
     if (!target) return
     clearTimeout(hideTimer)

@@ -6361,9 +6361,9 @@ type StudyHit struct {
 	score float64
 }
 
-// EXLBVectorPath is the title index for topics, people, and places.
-// Chinese topic titles live in their own files, exlbt_tc.db and exlbt_sc.db.
-// People and places keep every language in one file.
+// EXLBVectorPath returns the study title database path and table name for
+// topics, people, and places — preferring study_titles.sqlite with fallback to
+// legacy vectors/*.db files.
 func EXLBVectorPath(dataDir, kind, lang string) (string, string) {
 	kind = strings.ToLower(strings.TrimSpace(kind))
 	table := kind
@@ -6374,7 +6374,7 @@ func EXLBVectorPath(dataDir, kind, lang string) (string, string) {
 	if kind == "exlbt" && table != kind {
 		file = table + ".db"
 	}
-	return filepath.Join(dataDir, "vectors", file), table
+	return StudyTitlesPath(dataDir, file), table
 }
 
 func safeStudyTable(table string) bool {

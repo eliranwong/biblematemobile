@@ -12,7 +12,7 @@ export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
 cd "$ROOT/frontend"
 npm run cap:sync
 cd android
-./gradlew assembleDebug -Porg.gradle.java.installations.paths="$JAVA_HOME"
+./gradlew assembleDebug -Porg.gradle.java.installations.auto-detect=false -Porg.gradle.java.installations.paths="$JAVA_HOME" -Porg.gradle.java.installations.fromEnv=JAVA_HOME
 
 APK="$ROOT/frontend/android/app/build/outputs/apk/debug/app-debug.apk"
 echo ""

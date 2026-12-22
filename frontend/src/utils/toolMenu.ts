@@ -6,15 +6,15 @@ export const toolOptions = [
   'BookIndex', 'ChapterIndex', 'Indexes', 'Analysis', 'Summary',
   'Xrefs', 'Treasury', 'Commentary', 'Morphology', 'CompareChapter',
   'VerseComparison', 'Timelines', 'Chronology', 'Audio', 'Podcast',
-  'ReadingPlan', 'Books', 'BookNote', 'ChapterNote', 'VerseNote', 'Notepad', 'MultiTool',
+  'ReadingPlan', 'Books', 'BookNote', 'ChapterNote', 'VerseNote', 'Notepad', 'StudyHub', 'MultiTool',
   'Verses', 'Parallels', 'Promises', 'Topics', 'Relationships',
-  'Characters', 'Names', 'Maps', 'Journey', 'Locations', 'Dictionaries',
+  'Characters', 'Maps', 'Journey', 'Locations', 'Dictionaries',
   'Encyclopedias', 'Lexicons', 'Agents',
 ]
 
 export const searchToolIds = [
   'Verses', 'Parallels', 'Promises', 'Topics', 'Relationships',
-  'Characters', 'Names', 'Maps', 'Journey', 'Locations', 'Dictionaries',
+  'Characters', 'Maps', 'Journey', 'Locations', 'Dictionaries',
   'Encyclopedias', 'Lexicons',
 ]
 
@@ -70,6 +70,7 @@ export const toolLabel: Record<string, string> = {
   ChapterNote: 'Chapter Note',
   VerseNote: 'Verse Note',
   Notepad: 'Notepad',
+  StudyHub: 'Study Hub',
   MultiTool: 'Multi-Tool Workspace',
   Verses: 'Verses',
   Lexicons: 'Lexicons',
@@ -110,6 +111,7 @@ export const toolShortLabel: Record<string, string> = {
   ChapterNote: 'ChapNote',
   VerseNote: 'VerseNote',
   Notepad: 'Notepad',
+  StudyHub: 'Study Hub',
   MultiTool: 'MultiTool',
   Verses: 'Verses',
   Parallels: 'Parallels',
@@ -149,6 +151,7 @@ export const toolIcon: Record<string, string> = {
   ChapterNote: 'edit_note',
   VerseNote: 'edit_note',
   Notepad: 'note_alt',
+  StudyHub: 'workspaces',
   MultiTool: 'dashboard',
   Verses: 'search',
   Parallels: 'compare_arrows',

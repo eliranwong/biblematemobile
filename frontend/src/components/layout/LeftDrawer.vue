@@ -120,7 +120,10 @@ const docsURL = computed(() => {
 function openLink(url: string) {
   void callGo('OpenExternalURL', url)
 }
-const bibleTargetArea = ref<1 | 2>(1)
+const bibleTargetArea = computed<1 | 2>({
+  get: () => store.bibleSelectTargetArea,
+  set: (val) => store.setBibleTargetArea(val),
+})
 
 type DrawerBibleMode = { id: string; label: string; icon: string; literal?: boolean; tip?: string; tipLiteral?: boolean }
 
@@ -188,6 +191,7 @@ const studyTools = [
   { id: 'ChapterNote', label: 'Chapter Note', icon: 'edit_note' },
   { id: 'VerseNote', label: 'Verse Note', icon: 'edit_note' },
   { id: 'Notepad', label: 'Notepad', icon: 'note_alt' },
+  { id: 'StudyHub', label: 'Study Hub', icon: 'workspaces' },
   { id: 'MultiTool', label: 'Multi-Tool Workspace', icon: 'dashboard' },
 ]
 
@@ -198,7 +202,6 @@ const searchTools = [
   { id: 'Topics', label: 'Topics', icon: 'topic' },
   { id: 'Relationships', label: 'Relationships', icon: 'hub' },
   { id: 'Characters', label: 'Characters', icon: 'person' },
-  { id: 'Names', label: 'Names', icon: 'badge' },
   { id: 'Maps', label: 'Maps', icon: 'map' },
   { id: 'Journey', label: 'Journey', icon: 'route' },
   { id: 'Locations', label: 'Locations', icon: 'place' },

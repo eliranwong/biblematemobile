@@ -16,7 +16,7 @@
         <div class="bm-settings-col">
         <div class="text-subtitle2">{{ store.t('Appearance') }}</div>
         <div class="bm-grid">
-          <div class="bm-span-6">
+          <div class="bm-span-4">
             <q-select
               v-model="store.settings.ui_language"
               :options="[
@@ -31,13 +31,59 @@
               :label="store.t('Language')"
             />
           </div>
-          <div class="bm-span-6">
+          <div class="bm-span-4">
+            <q-select
+              :model-value="store.settings.english_accent === 'british' ? 'british' : 'american'"
+              :options="[
+                { label: store.t('American'), value: 'american' },
+                { label: store.t('British'), value: 'british' },
+              ]"
+              emit-value
+              map-options
+              outlined
+              dense
+              :label="store.t('English Accent')"
+              @update:model-value="store.settings.english_accent = $event"
+            />
+          </div>
+          <div class="bm-span-4">
+            <q-select
+              :model-value="store.settings.chinese_accent === 'cantonese' ? 'cantonese' : 'mandarin'"
+              :options="[
+                { label: store.t('Mandarin'), value: 'mandarin' },
+                { label: store.t('Cantonese'), value: 'cantonese' },
+              ]"
+              emit-value
+              map-options
+              outlined
+              dense
+              :label="store.t('Chinese Accent')"
+              @update:model-value="store.settings.chinese_accent = $event"
+            />
+          </div>
+          <div class="bm-span-12">
             <div class="row items-center">
               <div class="text-caption">{{ store.t('Font Size (%)') }}</div>
               <q-space />
               <div class="text-caption">{{ fontSize }}%</div>
             </div>
             <q-slider :model-value="fontSize" :min="50" :max="200" :step="5" label color="primary" @update:model-value="store.settings.font_size = $event" />
+          </div>
+          <div class="bm-span-6">
+            <div class="row items-center">
+              <div class="text-caption">{{ store.t('Line Height') }}</div>
+              <q-space />
+              <div class="text-caption">{{ (Number(store.settings.line_height) || 1.6).toFixed(1) }}</div>
+            </div>
+            <q-slider :model-value="Number(store.settings.line_height) || 1.6" :min="1.2" :max="2.2" :step="0.1" label color="primary" @update:model-value="store.settings.line_height = $event" />
+          </div>
+          <div class="bm-span-6">
+            <div class="row items-center">
+              <div class="text-caption">{{ store.t('Reading Width') }}</div>
+              <q-space />
+              <div class="text-caption">{{ (Number(store.settings.max_reading_width) || 0) >= 480 ? `${store.settings.max_reading_width}px` : store.t('Full') }}</div>
+            </div>
+            <q-slider :model-value="Number(store.settings.max_reading_width) || 0" :min="0" :max="1200" :step="40" label color="primary" @update:model-value="store.settings.max_reading_width = $event && $event < 480 ? 480 : ($event || 0)" />
           </div>
           <div class="bm-span-4">
             <q-input :model-value="colorValue('primary_color', '#827e67')" :label="store.t('Primary')" dense outlined @update:model-value="store.settings.primary_color = String($event || '')">
@@ -81,6 +127,24 @@
               </template>
             </q-input>
           </div>
+          <div class="bm-span-12 q-mt-xs">
+            <div class="text-caption q-mb-xs">{{ store.t('Highlight Category Labels') }}</div>
+            <div class="row q-col-gutter-xs">
+              <div v-for="(item, colorKey) in store.highlightPalette" :key="colorKey" class="col-6 col-sm-3">
+                <q-input
+                  :model-value="highlightLabelValue(String(colorKey))"
+                  :placeholder="store.t(item.label)"
+                  dense
+                  outlined
+                  @update:model-value="setHighlightLabel(String(colorKey), String($event || ''))"
+                >
+                  <template #prepend>
+                    <div class="bm-swatch" :style="{ background: item.swatch }" />
+                  </template>
+                </q-input>
+              </div>
+            </div>
+          </div>
         </div>
         <q-input
           :model-value="verseLimit"
@@ -104,55 +168,6 @@
             </div>
           </template>
         </q-input>
-        <div class="bm-grid">
-          <q-input
-            :model-value="tabCount(store.settings.default_number_of_tabs1)"
-            type="number"
-            outlined
-            dense
-            class="bm-span-6 bm-verse-limit"
-            :min="1"
-            :max="10"
-            :label="store.t('Bible Tabs')"
-            :hint="store.t('How many Bible tabs open when fewer than this are already open.')"
-            @update:model-value="store.settings.default_number_of_tabs1 = clampTabCount($event)"
-          >
-            <template #append>
-              <div class="bm-limit-step column">
-                <button type="button" class="bm-limit-btn" @click="stepTabCount('default_number_of_tabs1', 1)">
-                  <q-icon name="arrow_drop_up" />
-                </button>
-                <button type="button" class="bm-limit-btn" @click="stepTabCount('default_number_of_tabs1', -1)">
-                  <q-icon name="arrow_drop_down" />
-                </button>
-              </div>
-            </template>
-          </q-input>
-          <q-input
-            :model-value="tabCount(store.settings.default_number_of_tabs2)"
-            type="number"
-            outlined
-            dense
-            class="bm-span-6 bm-verse-limit"
-            :min="1"
-            :max="10"
-            :label="store.t('Tool Tabs')"
-            :hint="store.t('How many tool tabs open when fewer than this are already open.')"
-            @update:model-value="store.settings.default_number_of_tabs2 = clampTabCount($event)"
-          >
-            <template #append>
-              <div class="bm-limit-step column">
-                <button type="button" class="bm-limit-btn" @click="stepTabCount('default_number_of_tabs2', 1)">
-                  <q-icon name="arrow_drop_up" />
-                </button>
-                <button type="button" class="bm-limit-btn" @click="stepTabCount('default_number_of_tabs2', -1)">
-                  <q-icon name="arrow_drop_down" />
-                </button>
-              </div>
-            </template>
-          </q-input>
-        </div>
-
         <q-separator />
         <div class="text-subtitle2">{{ store.t('Toggle Features') }}</div>
         <div class="bm-grid items-center bm-toggles">
@@ -169,21 +184,29 @@
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Open Chapter Comparison in the Bible Area instead of the Tool Area.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
-            <q-toggle v-model="store.settings.hover_tooltip" :label="store.t('Hover Tooltip')" />
-            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show a short note when the pointer rests on a word.') }}</q-tooltip>
+            <q-toggle v-model="store.settings.show_focus_button" :label="store.t('Focus Button')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show the floating Focus Mode button.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
-            <q-toggle v-model="store.settings.show_tabs" :label="store.t('Tabs')" />
-            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Toggle Display of Tab Names') }}</q-tooltip>
+            <q-toggle v-model="store.settings.layout_swap_button" :label="store.t('Swap Layout')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Toggle Display of Swap Layout Button') }}</q-tooltip>
+          </div>
+          <div class="bm-span-4">
+            <q-toggle v-model="store.settings.bible_select_button" :label="store.t('Bible Menu')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Toggle Display of Bible Selection Button') }}</q-tooltip>
+          </div>
+          <div class="bm-span-4">
+            <q-toggle v-model="store.settings.selection_action_bar" :label="store.t('Selection Bar')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show a quick action bar whenever text is selected.') }}</q-tooltip>
+          </div>
+          <div class="bm-span-4">
+            <q-toggle v-model="store.settings.hover_tooltip" :label="store.t('Hover Tooltip')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show a short note when the pointer rests on a word.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.cache_bible_search" :label="store.t('In-Memory Search')">
               <q-tooltip>{{ store.t('Caches recently searched Bibles and the Morphology index in memory for instant search. Disable to minimize RAM usage and use concurrent streaming instead.') }}</q-tooltip>
             </q-toggle>
-          </div>
-          <div class="bm-span-4">
-            <q-toggle v-model="store.settings.keep_audio_playing" :label="store.t('Keep Audio')" />
-            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Bible Audio and the Bible Podcast keep playing until another recording starts.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.show_ahgb_bibles" :label="store.t('AHGB Bibles')" />
@@ -202,16 +225,20 @@
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Place a mark beside a verse that has a saved note.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
-            <q-toggle v-model="store.settings.show_focus_button" :label="store.t('Focus Button')" />
-            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Show the floating Focus Mode button.') }}</q-tooltip>
-          </div>
-          <div class="bm-span-4">
             <q-toggle v-model="store.settings.reverse_interlinear" :label="store.t('Reverse Interlinear')" />
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="280px">{{ store.t('On a translation, show the original word as a superscript after each tagged word. On AHGB, ARLXX, and ARLXX-a, show the English gloss the same way. When Mapped words is also on, the order is the translation, this word, then the partner.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
             <q-toggle v-model="store.settings.bigger_interlinear" :label="store.t('Larger Interlinear')" />
             <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="280px">{{ store.t('Show the reverse interlinear word and the mapped partner at the same size as the translated word, each after a space. The reverse interlinear word is not a superscript.') }}</q-tooltip>
+          </div>
+          <div class="bm-span-4">
+            <q-toggle v-model="store.settings.keep_audio_playing" :label="store.t('Keep Audio')" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Bible Audio and the Bible Podcast keep playing until another recording starts.') }}</q-tooltip>
+          </div>
+          <div class="bm-span-4">
+            <q-toggle :model-value="store.syncScrollEnabled" :label="store.t('Sync')" @update:model-value="setSyncScroll" />
+            <q-tooltip anchor="bottom middle" self="top middle" :offset="[0, 8]" max-width="260px">{{ store.t('Sync scrolling and verse selection between the Bible and Tool areas.') }}</q-tooltip>
           </div>
           <div class="bm-span-4">
             <q-toggle :model-value="store.windowFullscreen" :label="store.t('Fullscreen')" @update:model-value="store.setWindowFullscreen" />
@@ -411,15 +438,15 @@
         </q-input>
 
         <q-separator />
-        <div class="text-subtitle2">{{ store.t('Semantic Searches') }}</div>
-        <div class="text-caption text-grey-7">{{ store.t('How many closest articles or verses to keep when a search ranks by meaning.') }}</div>
+        <div class="text-subtitle2">{{ store.t('Smart Searches') }}</div>
+        <div class="text-caption text-grey-7">{{ store.t('How many closest articles or verses to keep for offline fuzzy and smart searches.') }}</div>
         <div class="bm-grid">
           <div class="bm-span-6">
-            <div class="text-caption">{{ store.t('Similar articles') }}: {{ store.settings.top_similar_entries || 5 }}</div>
+            <div class="text-caption">{{ store.t('Similar articles') }}: {{ store.settings.top_similar_entries || 20 }}</div>
             <q-slider
-              :model-value="store.settings.top_similar_entries || 5"
+              :model-value="store.settings.top_similar_entries || 20"
               :min="3"
-              :max="30"
+              :max="100"
               :step="1"
               label
               color="primary"
@@ -431,7 +458,7 @@
             <q-slider
               :model-value="store.settings.top_similar_verses || 20"
               :min="5"
-              :max="100"
+              :max="200"
               :step="1"
               label
               color="primary"
@@ -439,17 +466,6 @@
             />
           </div>
         </div>
-        <q-input
-          v-model="store.settings.ollama_server"
-          outlined
-          dense
-          clearable
-          autocomplete="off"
-          class="q-mt-sm"
-          :label="store.t('Ollama server')"
-          placeholder="http://127.0.0.1:11434"
-        />
-        <q-btn flat dense no-caps color="primary" icon="menu_book" class="q-mt-xs" :label="store.t('Ollama setup instructions')" @click="openLink(ollamaDocsURL)" />
 
         <q-separator />
         <div class="text-subtitle2">{{ store.t('BibleMate Agents') }}</div>
@@ -515,6 +531,14 @@
         <q-separator />
         <div class="text-subtitle2">{{ store.t('Data') }}</div>
             <div class="bm-inline">
+              <q-btn
+                outline
+                no-caps
+                color="primary"
+                icon="storage"
+                :label="store.t('Manage Modules')"
+                @click="manageModulesOpen = true"
+              />
               <q-btn
                 outline
                 no-caps
@@ -661,6 +685,7 @@
       </q-card-actions>
     </q-card>
   </q-dialog>
+  <ManageModulesDialog v-model="manageModulesOpen" />
 </template>
 
 <script setup lang="ts">
@@ -669,8 +694,10 @@ import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { formatBytes, useAudioDownload } from '../../composables/useAudioDownload'
 import { clearTooltipCache } from '../../composables/useTooltip'
+import { setupSyncScrollForActiveTabs } from '../../composables/useSyncScroll'
 import { paneToolOptions, toolIcon, toolLabel } from '../../utils/toolMenu'
 import { useAppStore } from '../../stores/appStore'
+import ManageModulesDialog from './ManageModulesDialog.vue'
 import { isSeptuagintReader } from '../../utils/bibleOptions'
 import {
   SHORTCUT_ITEMS,
@@ -810,6 +837,7 @@ const audioOpen = ref(false)
 const audioLabel = ref('')
 const audioOptions = ref<{ label: string; value: string }[]>([])
 const deleteAudioMode = ref(false)
+const manageModulesOpen = ref(false)
 
 async function onToggleDeleteAudio(val: boolean) {
   if (!val) {
@@ -947,18 +975,6 @@ function stepVerseLimit(delta: number) {
 }
 const verseLimit = computed(() => clampVerseLimit(store.settings.verses_limit))
 
-function clampTabCount(raw: unknown) {
-  const n = Number(raw)
-  if (!Number.isFinite(n) || n < 1) return 3
-  return Math.min(10, Math.max(1, Math.round(n)))
-}
-function tabCount(raw: unknown) {
-  return clampTabCount(raw)
-}
-function stepTabCount(key: 'default_number_of_tabs1' | 'default_number_of_tabs2', delta: number) {
-  store.settings[key] = clampTabCount(Number(store.settings[key] || 3) + delta)
-}
-
 function clampPort(raw: unknown) {
   const n = Number(raw)
   if (!Number.isFinite(n) || n <= 0) return 33355
@@ -981,6 +997,25 @@ function colorValue(key: string, fallback: string) {
   return value || fallback
 }
 
+function highlightLabelValue(colorKey: string) {
+  return String(store.settings.highlight_labels?.[colorKey] || '')
+}
+
+function setHighlightLabel(colorKey: string, val: string) {
+  if (!store.settings.highlight_labels || typeof store.settings.highlight_labels !== 'object') {
+    store.settings.highlight_labels = {}
+  }
+  const clean = val.trim()
+  if (clean) store.settings.highlight_labels[colorKey] = clean
+  else delete store.settings.highlight_labels[colorKey]
+}
+
+function setSyncScroll(val: boolean) {
+  store.syncScrollEnabled = !!val
+  store.settings.sync = store.syncScrollEnabled
+  setupSyncScrollForActiveTabs()
+}
+
 function restore() {
   if (!snapshot) return
   const next = JSON.parse(JSON.stringify(snapshot)) as Record<string, any>
@@ -988,6 +1023,8 @@ function restore() {
     if (!(key in next)) delete store.settings[key]
   }
   Object.assign(store.settings, next)
+  store.syncScrollEnabled = store.settings?.sync !== false
+  setupSyncScrollForActiveTabs()
   store.applyTheme()
 }
 
@@ -1001,6 +1038,8 @@ watch(
 watch(
   () => [
     store.settings.font_size,
+    store.settings.line_height,
+    store.settings.max_reading_width,
     store.settings.primary_color,
     store.settings.secondary_color,
     store.settings.negative_color,
@@ -1036,9 +1075,6 @@ async function saveAndClose() {
     store.settings.google_client_id = String(store.settings.google_client_id || '').trim()
     store.settings.google_client_secret = String(store.settings.google_client_secret || '').trim()
     store.settings.lxx_pair_min_conf = clampLxxConf(store.settings.lxx_pair_min_conf)
-    store.settings.default_number_of_tabs1 = clampTabCount(store.settings.default_number_of_tabs1)
-    store.settings.default_number_of_tabs2 = clampTabCount(store.settings.default_number_of_tabs2)
-    store.ensureDefaultTabs()
     await store.saveSettings()
     snapshot = JSON.parse(JSON.stringify(store.settings))
     store.settingsDialogOpen = false

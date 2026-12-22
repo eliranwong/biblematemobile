@@ -544,6 +544,9 @@ function applyNoteQuery(raw: string) {
 
 watch(content, schedulePreview)
 watch(() => [props.tab.title, props.tab.b, props.tab.c, props.tab.v], load)
+watch(() => store.noteRevision, () => {
+  if (!isNotepad.value && content.value === loaded.value) void load()
+})
 watch(() => props.tab.query, (q) => applyNoteQuery(q || ''))
 const refreshOnChange = async (report?: { error?: string }) => {
   if (content.value === loaded.value) await load()

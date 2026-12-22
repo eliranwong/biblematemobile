@@ -357,15 +357,24 @@ func syncCustomData(ctx context.Context, req Request, report *Report, emit func(
 		return err
 	}
 	archives := groupArchives(blobs, customDataPrefix)
+	saveModuleCatalog(req.CustomDir, archives)
 	manifest := loadManifest(req.CustomDir)
 
 	// Check free storage before downloading pending custom archives.
 	var pendingBytes, maxArchive int64
 	for _, item := range archives {
 		targetRel := strings.TrimSuffix(item.ZipRel, ".zip")
+		if IsLegacyVectorArchive(targetRel) {
+			continue
+		}
 		finalPath := filepath.Join(req.CustomDir, filepath.FromSlash(targetRel))
 		_, statErr := os.Stat(finalPath)
 		local := statErr == nil
+		if req.SelectiveMode && !local {
+			if cat, _, _ := ClassifyDataArchive(targetRel); cat != "" {
+				continue
+			}
+		}
 		remote := archiveSig(item.Parts)
 		recorded, has := manifest[item.ZipRel]
 		action := ResolveAction(local, false, recorded.Parts, has, remote.Parts)
@@ -396,9 +405,19 @@ func syncCustomData(ctx context.Context, req Request, report *Report, emit func(
 			return ctx.Err()
 		}
 		targetRel := strings.TrimSuffix(item.ZipRel, ".zip")
+		if IsLegacyVectorArchive(targetRel) {
+			report.Skipped++
+			continue
+		}
 		finalPath := filepath.Join(req.CustomDir, filepath.FromSlash(targetRel))
 		_, statErr := os.Stat(finalPath)
 		local := statErr == nil
+		if req.SelectiveMode && !local {
+			if cat, _, _ := ClassifyDataArchive(targetRel); cat != "" {
+				report.Skipped++
+				continue
+			}
+		}
 		remote := archiveSig(item.Parts)
 		recorded, has := manifest[item.ZipRel]
 		action := ResolveAction(local, false, recorded.Parts, has, remote.Parts)

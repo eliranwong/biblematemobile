@@ -84,12 +84,15 @@ func XrefChartCounts(groups [][][3]int) (map[int]int, map[string]int) {
 }
 
 type BibleSearchResponse struct {
-	Results          []SearchVerseResult `json:"results"`
-	BookCounts       map[int]int         `json:"book_counts"`
-	ChapterCounts    map[string]int      `json:"chapter_counts"`
-	HitCounts        map[int]int         `json:"hit_counts"`
-	HitChapterCounts map[string]int      `json:"hit_chapter_counts"`
-	LimitReached     bool                `json:"limit_reached"`
+	Results            []SearchVerseResult   `json:"results"`
+	BookCounts         map[int]int           `json:"book_counts"`
+	ChapterCounts      map[string]int        `json:"chapter_counts"`
+	HitCounts          map[int]int           `json:"hit_counts"`
+	HitChapterCounts   map[string]int        `json:"hit_chapter_counts"`
+	LimitReached       bool                  `json:"limit_reached"`
+	SmartExpansions    []SmartExpansionGroup `json:"smart_expansions,omitempty"`
+	SmartExactTerms    []string              `json:"smart_exact_terms,omitempty"`
+	SmartExpandedTerms []string              `json:"smart_expanded_terms,omitempty"`
 }
 
 // GetBibleChapter fetches chapter HTML from the Bible table, falling back to Verses table.
@@ -971,16 +974,15 @@ func SearchBibleContent(
 	refs := p.ExtractAllReferences(userInput, strings.Contains(userInput, `<ref onclick="bcv(`))
 
 	if searchMode == 3 && len(refs) == 0 {
-		if len(queryVector) == 0 || vectorDBPath == "" {
-			return resp
-		}
 		if topSimilar <= 0 {
 			topSimilar = 20
 		}
-		hits := SearchBibleVectors(vectorDBPath, queryVector, topSimilar, bookFilter)
-		for _, h := range hits {
-			refs = append(refs, parser.VerseRef{Book: h.Book, Chapter: h.Chapter, Verse: h.Verse})
-		}
+		// Offline Smart Search (BM25 + WordNet/MOEDict lemma/synonym + original-language)
+		smartRefs, meta := SearchBibleSmartWithMeta(dbPaths[0], vectorDBPath, userInput, topSimilar, bookFilter)
+		refs = append(refs, smartRefs...)
+		resp.SmartExpansions = meta.Groups
+		resp.SmartExactTerms = meta.ExactTerms
+		resp.SmartExpandedTerms = meta.ExpandedTerms
 	}
 
 	if len(refs) > 0 {

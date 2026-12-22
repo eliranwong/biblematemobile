@@ -145,7 +145,12 @@
       </template>
     </BibleSelector>
 
-    <q-scroll-area class="col q-pa-md" :class="tab.id + '_scroll'">
+    <q-scroll-area
+      class="col q-pa-md"
+      :class="tab.id + '_scroll'"
+      @touchstart.passive="onSwipeStart"
+      @touchend.passive="onSwipeEnd"
+    >
       <div
         v-if="htmlContent"
         :class="[tab.id + '_chapter', 'bm-chapter']"
@@ -198,12 +203,38 @@ const analysisSections = [
 ]
 const $q = useQuasar()
 const selector = ref<{ prevChapter: () => void; nextChapter: () => void } | null>(null)
+let swipeStartX = 0
+let swipeStartY = 0
+let swipeStartTime = 0
+
+function onSwipeStart(ev: TouchEvent) {
+  if (ev.touches.length !== 1) return
+  swipeStartX = ev.touches[0].clientX
+  swipeStartY = ev.touches[0].clientY
+  swipeStartTime = Date.now()
+}
+
+function onSwipeEnd(ev: TouchEvent) {
+  if (!swipeStartTime || ev.changedTouches.length !== 1) return
+  const dt = Date.now() - swipeStartTime
+  swipeStartTime = 0
+  if (dt > 600) return
+  const sel = window.getSelection()
+  if (sel && !sel.isCollapsed && sel.toString().trim()) return
+  const dx = ev.changedTouches[0].clientX - swipeStartX
+  const dy = ev.changedTouches[0].clientY - swipeStartY
+  if (Math.abs(dx) >= 75 && Math.abs(dx) > Math.abs(dy) * 1.8) {
+    if (dx < 0) selector.value?.nextChapter()
+    else selector.value?.prevChapter()
+  }
+}
 const htmlContent = ref('')
 const loadedChapter = ref('')
 const bookHasNote = ref(false)
 const chapterHasNote = ref(false)
 const hasStudyArticle = ref(false)
 let chapterLoad = 0
+let originalLookupWarmed = false
 
 function chapterKeyNow() {
   const bible = props.tab.bible || store.settings.primary_bible || 'NET'
@@ -262,6 +293,10 @@ async function loadChapter() {
   if (gen !== chapterLoad) return
   loadedChapter.value = chapterKey
   htmlContent.value = html || ''
+  if (!originalLookupWarmed && (originalBibleOrder.includes(bible) || /AHGB|ARLXX|BHS|OGNT|LXX|SBL|WLC|OHGB/i.test(bible))) {
+    originalLookupWarmed = true
+    void callGo('WarmOriginalLookup').catch(() => {})
+  }
   if (props.tab.b >= 1 && props.tab.b <= 39) {
     const conf = lxxMinConf(store.settings.lxx_pair_min_conf)
     const pairs = (await callGo<LXXPair[]>('GetLXXHebrewPairs', props.tab.b, props.tab.c, conf)) || []
@@ -364,7 +399,7 @@ function searchWords() {
 function searchSelection(kind: 'bible' | 'ot' | 'nt' | 'book') {
   const bible = searchBibleCode()
   const words = searchWords()
-  let head = bible
+  let head = `${bible},ALL`
   if (kind === 'ot') head = `${bible},OT`
   else if (kind === 'nt') head = `${bible},NT`
   else if (kind === 'book') head = `${bible},${store.bookName(props.tab.b, true)}`

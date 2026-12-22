@@ -57,7 +57,7 @@ func SetBibleSearchCacheMax(maxBibles int) {
 	}
 }
 
-// ClearBibleSearchCache drops all cached Bibles, morphology, study titles, lexicons, and vectors so their memory can be reclaimed.
+// ClearBibleSearchCache drops all cached Bibles, morphology, study titles, lexicons, and smart search indexes so their memory can be reclaimed.
 func ClearBibleSearchCache() {
 	bibleCacheMu.Lock()
 	bibleCacheMap = map[string]*cachedBible{}
@@ -65,7 +65,8 @@ func ClearBibleSearchCache() {
 	bibleCacheMu.Unlock()
 	ClearMorphologyCache()
 	ClearStudySearchCaches()
-	ClearVectorCaches()
+	ClearFuzzyTitleCaches()
+	ClearSmartSearchCaches()
 }
 
 type cachedVerse struct {

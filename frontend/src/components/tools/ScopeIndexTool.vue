@@ -162,7 +162,21 @@
         <div v-if="sectionOpen.vocab" class="q-pa-sm">
           <div v-if="!vocabLoaded" class="text-grey">{{ store.t('Loading...') }}</div>
           <template v-else>
-          <div class="text-caption text-weight-bold q-mb-xs">{{ store.t(isChapter ? 'Top Chapter Lemmas' : 'Top Book Lemmas') }}</div>
+          <div class="row items-center q-mb-xs">
+            <div class="text-caption text-weight-bold">{{ store.t(isChapter ? 'Top Chapter Lemmas' : 'Top Book Lemmas') }}</div>
+            <q-space />
+            <q-btn
+              v-if="vocabDeck.length"
+              outline
+              dense
+              no-caps
+              size="sm"
+              color="primary"
+              icon="style"
+              :label="`${store.t('Flashcards')} (${vocabDeck.length})`"
+              @click="openFlashcards"
+            />
+          </div>
           <q-chip
             v-for="word in vocab.top"
             :key="'top-' + word.entry"
@@ -252,6 +266,55 @@
         <q-btn flat dense no-caps icon="edit_note" :label="store.t('Book Note')" @click="openBookTool('Notes', { c: 0, v: 0, label: `${store.bookName(props.tab.b)} ${store.t('Book Note')}` })" />
       </div>
     </q-scroll-area>
+
+    <!-- Hebrew/Greek Vocabulary Flashcards Dialog -->
+    <q-dialog v-model="flashcardOpen">
+      <q-card style="width: min(92vw, 420px); max-width: 92vw">
+        <q-card-section class="row items-center q-pb-xs">
+          <div class="text-subtitle1 text-weight-bold">{{ store.t('Vocabulary Flashcards') }}</div>
+          <q-space />
+          <span class="text-caption text-grey-6 q-mr-sm">{{ flashcardMastered.size }} / {{ flashcardQueue.length }}</span>
+          <q-btn icon="close" flat round dense v-close-popup />
+        </q-card-section>
+        <q-linear-progress :value="flashcardQueue.length ? flashcardMastered.size / flashcardQueue.length : 0" color="positive" />
+        <q-card-section v-if="currentFlashcard" class="column items-center text-center q-py-lg cursor-pointer" @click="flashcardFlipped = !flashcardFlipped">
+          <div class="row items-center justify-center q-gutter-xs q-mb-sm">
+            <heb v-if="isHebrewText(currentFlashcard.lexeme)">{{ currentFlashcard.lexeme }}</heb>
+            <grk v-else-if="isGreekText(currentFlashcard.lexeme)">{{ currentFlashcard.lexeme }}</grk>
+            <span v-else class="text-h5 text-weight-bold">{{ currentFlashcard.lexeme || currentFlashcard.entry }}</span>
+            <q-btn
+              v-if="currentFlashcard.lexeme"
+              flat
+              dense
+              round
+              size="sm"
+              icon="volume_up"
+              @click.stop="speakText(currentFlashcard.lexeme)"
+            >
+              <q-tooltip>{{ store.t('Pronounce') }}</q-tooltip>
+            </q-btn>
+          </div>
+          <div v-if="!flashcardFlipped" class="text-caption text-grey-6 q-mt-sm">
+            {{ store.t('Tap card to reveal gloss') }}
+          </div>
+          <div v-else class="column items-center q-gutter-xs q-mt-sm">
+            <div class="text-body1 text-weight-medium">{{ currentFlashcard.gloss || '—' }}</div>
+            <div class="row items-center q-gutter-xs">
+              <q-chip clickable dense size="sm" outline color="primary" @click.stop="openLemma(currentFlashcard.entry); flashcardOpen = false">
+                {{ currentFlashcard.entry }}
+              </q-chip>
+              <span class="text-caption text-grey-6">{{ currentFlashcard.count }}×</span>
+            </div>
+          </div>
+        </q-card-section>
+        <q-separator />
+        <q-card-actions align="between">
+          <q-btn flat dense no-caps color="warning" icon="replay" :label="store.t('Still Learning')" @click="markFlashcard(false)" />
+          <span class="text-caption text-grey-6">{{ flashcardIdx + 1 }} / {{ flashcardQueue.length }}</span>
+          <q-btn flat dense no-caps color="positive" icon="check" :label="store.t('Got It')" @click="markFlashcard(true)" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
   </div>
 </template>
 
@@ -263,6 +326,7 @@ import { useQuasar } from 'quasar'
 import { callGo } from '../../bridge/wails'
 import { TabItem, useAppStore } from '../../stores/appStore'
 import { isOriginalChapterBible, renameBible } from '../../utils/bibleOptions'
+import { isGreekText, isHebrewText, speakText } from '../../utils/tts'
 import RelationGraph, { RelLink } from './RelationGraph.vue'
 
 interface Chip { id: string; label: string }
@@ -685,6 +749,45 @@ function lexiconId(entry: string) {
 function openLemma(entry: string) {
   const id = lexiconId(entry)
   store.openInArea2('Lexicons', { query: id, label: `${store.t('Lexicon')}: ${id}` }, true)
+}
+
+const flashcardOpen = ref(false)
+const flashcardIdx = ref(0)
+const flashcardFlipped = ref(false)
+const flashcardMastered = ref<Set<string>>(new Set())
+const flashcardQueue = ref<Lemma[]>([])
+const vocabDeck = computed<Lemma[]>(() => {
+  const seen = new Set<string>()
+  const out: Lemma[] = []
+  for (const w of [...vocab.value.top, ...vocab.value.rare]) {
+    const key = w.entry || w.lexeme
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    out.push(w)
+  }
+  return out
+})
+const currentFlashcard = computed<Lemma | null>(() => flashcardQueue.value[flashcardIdx.value] || null)
+function openFlashcards() {
+  flashcardQueue.value = [...vocabDeck.value]
+  flashcardIdx.value = 0
+  flashcardFlipped.value = false
+  flashcardMastered.value = new Set()
+  flashcardOpen.value = true
+}
+function markFlashcard(known: boolean) {
+  const cur = currentFlashcard.value
+  if (cur) {
+    const key = cur.entry || cur.lexeme
+    const next = new Set(flashcardMastered.value)
+    if (known) next.add(key)
+    else next.delete(key)
+    flashcardMastered.value = next
+  }
+  flashcardFlipped.value = false
+  if (flashcardQueue.value.length > 0) {
+    flashcardIdx.value = (flashcardIdx.value + 1) % flashcardQueue.value.length
+  }
 }
 
 function searchWord(word: string) {

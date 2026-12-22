@@ -82,6 +82,8 @@
             </q-btn>
             <span class="text-caption text-secondary">{{ visible.length }}<template v-if="limited"> / {{ matchCount }}</template> {{ store.t('verses') }}</span>
             <q-btn v-if="bookFilter != null" flat dense no-caps icon="filter_alt_off" :label="store.t('Reset Filter')" @click="clearChartFilter" />
+            <q-toggle v-if="isParallels && visible.length > 1" v-model="diffMode" dense :label="store.t('Highlight Differences')" />
+            <q-toggle v-if="isParallels && visible.length > 1" v-model="sideBySide" dense :label="store.t('Side by Side')" />
           </div>
           <div v-if="showChart && chartBars.length" class="q-px-md q-pb-sm" style="max-height: 180px; overflow: auto">
             <div v-for="bar in chartBars" :key="bar.key" class="row items-center no-wrap q-mb-xs cursor-pointer" @click="clickBar(bar)">
@@ -91,7 +93,8 @@
             </div>
           </div>
           <q-scroll-area class="col q-pa-sm">
-            <q-card v-for="v in visible" :key="`${v.b}-${v.c}-${v.v}`" flat bordered class="q-mb-sm">
+            <div :class="isParallels && sideBySide ? 'bm-synoptic-grid' : ''">
+            <q-card v-for="(v, idx) in visible" :key="`${v.b}-${v.c}-${v.v}`" flat bordered class="q-mb-sm">
               <q-card-section class="q-py-xs">
                 <div class="row items-center">
                   <q-chip clickable dense color="primary" text-color="white" icon="menu_book">
@@ -124,9 +127,10 @@
                     <q-tooltip>{{ store.t('Remove') }}</q-tooltip>
                   </q-btn>
                 </div>
-                <div class="q-mt-xs bm-chapter" v-html="v.content" />
+                <div class="q-mt-xs bm-chapter" v-html="renderParallelVerse(v, idx)" />
               </q-card-section>
             </q-card>
+            </div>
             <div v-if="!loading && !verses.length" class="text-grey text-center q-pa-lg">{{ store.t('Select an entry to view details.') }}</div>
             <div v-else-if="!loading && !visible.length" class="text-grey text-center q-pa-lg">{{ store.t('No verses match this filter.') }}</div>
           </q-scroll-area>
@@ -143,6 +147,7 @@ import { downloadBarChart } from '../../utils/chartImage'
 import { TabItem, useAppStore } from '../../stores/appStore'
 import { renameBible, verseComparisonBibles } from '../../utils/bibleOptions'
 import { containsFolded } from '../../utils/textFold'
+import { wordDiff } from '../../utils/wordDiff'
 
 interface Topic { tool: number; number: number; topic: string; key: string }
 interface Verse { ref: string; content: string; bible: string; b: number; c: number; v: number }
@@ -162,7 +167,17 @@ const filter = ref('')
 const loading = ref(false)
 const showEntries = ref(false)
 const showChart = ref(false)
+const diffMode = ref(false)
+const sideBySide = ref(false)
+const isParallels = computed(() => props.tab.title === 'Parallels')
 const limited = ref(false)
+
+function renderParallelVerse(v: Verse, idx: number) {
+  if (!isParallels.value || !diffMode.value || idx === 0 || !visible.value.length) {
+    return v.content
+  }
+  return wordDiff(visible.value[0].content, v.content, (w) => `<mark class="bm-diff">${w}</mark>`)
+}
 const bookFilter = ref<number | null>(null)
 const chapterFilter = ref<number | null>(null)
 const fullBookCounts = ref<Record<string, number>>({})
@@ -483,3 +498,17 @@ onMounted(() => {
   void loadOutlineList()
 })
 </script>
+
+<style scoped>
+.bm-synoptic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px;
+  align-items: start;
+}
+:deep(.bm-diff) {
+  background-color: rgba(245, 158, 11, 0.3);
+  padding: 0 2px;
+  border-radius: 3px;
+}
+</style>

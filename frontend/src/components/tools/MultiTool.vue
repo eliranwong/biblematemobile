@@ -104,6 +104,8 @@
               <CompareChapterTool v-else-if="pane.tool === 'CompareChapter'" :tab="pane.view" />
               <ScopeIndexTool v-else-if="pane.tool === 'BookIndex' || pane.tool === 'ChapterIndex'" :tab="pane.view" />
               <NotesTool v-else-if="pane.tool === 'Notes' || pane.tool === 'Notepad' || isNoteToolId(pane.tool)" :tab="pane.view" />
+              <StudyHubTool v-else-if="pane.tool === 'StudyHub'" :tab="pane.view" />
+              <WordStudyTool v-else-if="pane.tool === 'WordStudy'" :tab="pane.view" />
               <VerseSearchView v-else-if="pane.tool === 'Verses' || pane.tool === 'VerseComparison'" :tab="pane.view" />
               <ReadingPlanTool v-else-if="pane.tool === 'ReadingPlan'" :tab="pane.view" />
               <MapTool v-else-if="pane.tool === 'Maps'" :tab="pane.view" />
@@ -129,21 +131,24 @@ import { TabItem, useAppStore } from '../../stores/appStore'
 import { isNoteToolId, noteTabPayload, toolLabel, paneToolOptions } from '../../utils/toolMenu'
 import { verseComparisonBibles } from '../../utils/bibleOptions'
 import CommentaryTool from './CommentaryTool.vue'
-import MorphologyTool from './MorphologyTool.vue'
 import CrossReferencesTool from './CrossReferencesTool.vue'
-import CompareChapterTool from './CompareChapterTool.vue'
-import ScopeIndexTool from './ScopeIndexTool.vue'
-import ReferenceToolsView from './ReferenceToolsView.vue'
-import ReferenceSearchView from '../search/ReferenceSearchView.vue'
 import VerseSearchView from '../search/VerseSearchView.vue'
-import NotesTool from './NotesTool.vue'
-import ReadingPlanTool from './ReadingPlanTool.vue'
-import MapTool from './MapTool.vue'
-import JourneyTool from './JourneyTool.vue'
-import FamilyTool from './FamilyTool.vue'
-import CollectionTool from './CollectionTool.vue'
-import NamesTool from './NamesTool.vue'
-import AiChatView from '../ai/AiChatView.vue'
+import { defineAsyncComponent } from 'vue'
+const MorphologyTool = defineAsyncComponent(() => import('./MorphologyTool.vue'))
+const CompareChapterTool = defineAsyncComponent(() => import('./CompareChapterTool.vue'))
+const ScopeIndexTool = defineAsyncComponent(() => import('./ScopeIndexTool.vue'))
+const ReferenceToolsView = defineAsyncComponent(() => import('./ReferenceToolsView.vue'))
+const ReferenceSearchView = defineAsyncComponent(() => import('../search/ReferenceSearchView.vue'))
+const NotesTool = defineAsyncComponent(() => import('./NotesTool.vue'))
+const StudyHubTool = defineAsyncComponent(() => import('./StudyHubTool.vue'))
+const WordStudyTool = defineAsyncComponent(() => import('./WordStudyTool.vue'))
+const ReadingPlanTool = defineAsyncComponent(() => import('./ReadingPlanTool.vue'))
+const MapTool = defineAsyncComponent(() => import('./MapTool.vue'))
+const JourneyTool = defineAsyncComponent(() => import('./JourneyTool.vue'))
+const FamilyTool = defineAsyncComponent(() => import('./FamilyTool.vue'))
+const CollectionTool = defineAsyncComponent(() => import('./CollectionTool.vue'))
+const NamesTool = defineAsyncComponent(() => import('./NamesTool.vue'))
+const AiChatView = defineAsyncComponent(() => import('../ai/AiChatView.vue'))
 
 interface Pane {
   id: string
@@ -228,6 +233,7 @@ const presets: Record<string, Layout> = {
   'Book Study': { cols: 2, panels: ['Analysis', 'BookIndex'] },
   'Chapter Study': { cols: 2, panels: ['Commentary', 'Treasury', 'Summary', 'ChapterIndex'] },
   'Verse Deep Dive': { cols: 3, panels: ['Xrefs', 'Morphology', 'Indexes'] },
+  'Passage Overview': { cols: 2, panels: ['Xrefs', 'Indexes', 'Commentary', 'VerseNote'] },
   'Word & Topic Study': { cols: 3, panels: ['Lexicons', 'Dictionaries', 'Verses'] },
   'Study & Notes': { cols: 2, panels: ['Commentary', 'Notepad'] },
   'Word Study': { cols: 2, panels: ['Morphology', 'VerseNote'] },
